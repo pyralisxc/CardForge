@@ -199,6 +199,7 @@ for (const surface of ['desk', 'library', 'library-edit'] as const) {
       await locations.getByRole('button', { name: /This device/ }).click();
       await locations.getByRole('button', { name: 'Move Saved folder Set', exact: true }).click();
       const move = page.getByRole('dialog', { name: 'Move Saved folder Set' });
+      await expect(move.getByRole('button', { name: 'Save as new copy', exact: true })).toHaveCount(0);
       await move.getByRole('button', { name: 'Move here', exact: true }).click();
       await expect(page.getByText('Set moved', { exact: true })).toBeVisible();
       const readLinkedFile = async () => await page.evaluate(async ({ workId }) => {

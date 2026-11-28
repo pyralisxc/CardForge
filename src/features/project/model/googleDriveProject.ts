@@ -93,6 +93,7 @@ export interface GoogleDriveUploadCompletion {
   id: string;
   name: string;
   version: string;
+  parents?: string[];
   headRevisionId?: string;
   modifiedTime?: string;
   size?: string;
