@@ -42,6 +42,24 @@ test('Drive location Delete identifies only the selected provider copy', async (
   await expect(move.getByRole('button', { name: /Copy here|Save changes/ })).toHaveCount(0);
   expect(evidence.mutations).toEqual([]); expect(evidence.errors).toEqual([]);
 });
+
+test('linked Drive location offers an independent copy without a conflict first', async ({ page }) => {
+  const evidence = await mount(page, '?linkedLocationProof=1');
+  const dialog = page.getByRole('dialog', { name: 'Save & move Disposable linked Set' });
+  await expect(dialog.getByRole('button', { name: 'Save changes' })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Save as new' })).toBeVisible();
+  expect(evidence.mutations).toEqual([]);
+  expect(evidence.errors).toEqual([]);
+});
+
+test('linked Drive location keeps independent copy available when its baseline is unknown', async ({ page }) => {
+  const evidence = await mount(page, '?linkedLocationProof=1&missingBaseline=1');
+  const dialog = page.getByRole('dialog', { name: 'Save & move Disposable linked Set' });
+  await expect(dialog.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+  await expect(dialog.getByRole('button', { name: 'Save as new' })).toBeEnabled();
+  expect(evidence.mutations).toEqual([]);
+  expect(evidence.errors).toEqual([]);
+});
 for (const mode of ['unknown', 'confirmed', 'changed'] as const) test(`Drive disconnect review ${mode} preserves provider boundary`, async ({ page }) => {
   const evidence = await mount(page, `?disconnectProof=${mode}`);
   page.on('dialog', dialog => void dialog.accept());
