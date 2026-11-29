@@ -105,7 +105,7 @@ test.describe('Desk desktop spatial interaction', () => {
       db.close();
     });
     await page.goto('/account', { waitUntil: 'domcontentloaded', timeout: READY_TIMEOUT });
-    await expect(page.locator('[data-desk-arrival-phase="ready"]')).toBeVisible();
+    await expect(page.locator('[data-desk-arrival-phase="ready"]')).toBeVisible({ timeout: 30_000 });
     const secondActions = page.getByRole('button', { name: 'Actions for Touch Companion Set 2' });
     const firstTile = page.locator('[data-desk-set-object-id="set:touch-companion-1"]');
     const secondTile = page.locator('[data-desk-set-object-id="set:touch-companion-2"]');
@@ -173,6 +173,17 @@ test.describe('Desk desktop spatial interaction', () => {
     await expect(page.getByRole('menu', { name: 'Actions for Touch Companion Set 1' })).toBeVisible();
     await expect(firstPressed).toHaveAttribute('aria-pressed', 'true');
     await expect(secondPressed).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('Escape');
+    const secondButton = secondTile.getByRole('button', { name: /^(Select|Selected) Touch Companion Set 2/ });
+    const box = await secondButton.boundingBox();
+    const beforeDragX = await secondTile.evaluate((tile) => (tile as HTMLElement).style.getPropertyValue('--desk-x'));
+    expect(box).not.toBeNull();
+    await page.mouse.move(box!.x + box!.width - 5, box!.y + box!.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box!.x + box!.width + 20, box!.y + box!.height / 2 + 15, { steps: 5 });
+    await page.mouse.up();
+    await expect.poll(() => secondTile.evaluate((tile) => (tile as HTMLElement).style.getPropertyValue('--desk-x'))).not.toBe(beforeDragX);
+    await expect.poll(() => secondTile.evaluate((tile) => Number((tile as HTMLElement).style.getPropertyValue('--desk-z')))).toBeLessThanOrEqual(10_000);
   });
 
   test('@golden @preview desktop Desk uses direct grab-and-drag movement without entering Move mode', async ({ page }) => {

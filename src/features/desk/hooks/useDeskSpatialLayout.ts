@@ -412,7 +412,7 @@ export function useDeskSpatialLayout({
     const topZ = Math.max(0, ...authoredItems.map((position) => position.z)) + 1;
     let liftIndex = 0;
     const liftedItems = authoredItems.map((item) => selected.includes(item.id)
-      ? { ...item, z: topZ + liftIndex++ }
+      ? { ...item, z: Math.min(10_000, topZ + liftIndex++) }
       : item);
     const point = { clientX: event.clientX, clientY: event.clientY };
     dragRef.current = {
