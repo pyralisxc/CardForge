@@ -32,10 +32,21 @@ describe('Contributor access endpoint', () => {
   });
 
   it('reads an active profile without enrolling or updating it', async () => {
-    f.profile.mockResolvedValue({ status: 'active', canDraftCampaigns: false });
+    f.profile.mockResolvedValue({ status: 'active', canDraftCampaigns: false, coreGrants: { submitAssets: true, submitTemplates: true, review: true } });
     const response = await GET(request(true));
     expect(await response.json()).toMatchObject({ active: true, scopes: expect.arrayContaining(['assets.review']) });
     expect(f.upsert).not.toHaveBeenCalled();
+  });
+
+  it('reports Marketing as effective only when its saved grant and the site gate both permit it', async () => {
+    f.profile.mockResolvedValue({ status: 'active', canDraftCampaigns: true, coreGrants: { submitAssets: false, submitTemplates: false, review: false } });
+    vi.stubEnv('CARDFORGE_EXTENDED_CONTRIBUTIONS_ENABLED', 'false');
+    try {
+      expect(await (await GET(request(true))).json()).toEqual({ active: true, scopes: [] });
+      vi.stubEnv('CARDFORGE_EXTENDED_CONTRIBUTIONS_ENABLED', 'true');
+      expect(await (await GET(request(true))).json()).toEqual({ active: true, scopes: ['campaigns.draft'] });
+      expect(f.upsert).not.toHaveBeenCalled();
+    } finally { vi.unstubAllEnvs(); }
   });
 
   it('retains the existing enrollment path for ordinary access requests', async () => {

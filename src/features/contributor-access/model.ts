@@ -46,6 +46,12 @@ export interface ContributorAccessProjection {
   scopes: readonly ContributorScope[];
 }
 
+export interface ContributorCoreGrants {
+  submitAssets: boolean;
+  submitTemplates: boolean;
+  review: boolean;
+}
+
 export interface ContributorAccessSessionState {
   sessionKey: string | null;
   projection: ContributorAccessProjection;
@@ -103,19 +109,21 @@ export const resolveContributorScopes = ({
   profileStatus,
   canDraftCampaigns,
   canEditRoadmap = false,
+  coreGrants,
 }: {
   isOwner: boolean;
   profileStatus: ContributorProfileStatus | null;
   canDraftCampaigns: boolean;
   canEditRoadmap?: boolean;
+  coreGrants?: ContributorCoreGrants;
 }): ContributorScope[] => {
   if (isOwner) return [...CONTRIBUTOR_SCOPES];
   if (profileStatus !== 'active') return [];
 
   return [
-    'assets.submit',
-    'assets.review',
-    'library.submit',
+    ...(coreGrants?.submitAssets ? ['assets.submit' as const] : []),
+    ...(coreGrants?.review ? ['assets.review' as const] : []),
+    ...(coreGrants?.submitTemplates ? ['library.submit' as const] : []),
     ...(canDraftCampaigns ? ['campaigns.draft' as const] : []),
     ...(canEditRoadmap ? ['roadmap.edit' as const] : []),
   ];

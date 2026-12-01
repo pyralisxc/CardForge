@@ -882,6 +882,16 @@ test('@golden Contributor Campaigns shares the native Library search and clear w
   expect(evidence.errors).toEqual([]); expect(evidence.mutations).toEqual([]);
 });
 
+test('Marketing-only Contributor sees a draft and review submission without Owner controls', async ({ page }) => {
+  const evidence = await mount(page, '?campaignActual=1&campaignContributor=1&campaignComposer=1');
+  await page.getByRole('navigation', { name: 'Library scopes' }).getByRole('button', { name: /Campaigns/ }).click();
+  await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Submit', exact: true })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Strategy', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('tab', { name: 'Distribution', exact: true })).toHaveCount(0);
+  expect(evidence.errors).toEqual([]); expect(evidence.mutations).toEqual([]);
+});
+
 for (const design of [false, true]) test(`@golden Library native fresh Set creation retains return scope (design=${design})`, async ({ page }) => {
   const evidence = await mount(page, '?campaignActual=1');
   await page.getByRole('navigation', { name: 'Library scopes' }).getByRole('button', { name: /Campaigns/ }).click();
@@ -1093,6 +1103,24 @@ test('@golden Owner catalog Restore refreshes mounted Shared Trash without losin
   const requery = requests.slice(restore + 1).find(request => request.url.startsWith('/api/pipeline/library?scope=shared&trash=trashed'));
   expect(requery?.url).toContain('query=icon'); expect(requery?.url).toContain('page=2');
   expect(requests.filter(request => request.method === 'POST')).toHaveLength(1);
+  expect(evidence.errors).toEqual([]);
+});
+
+test('Owner People saves independently selected contribution jobs', async ({ page }) => {
+  const evidence = await mount(page, '?ownerPeople=committed');
+  await page.getByRole('button', { name: /Synthetic person person@example.invalid Connected/ }).click();
+  await expect(page.getByLabel('Submit media and resources')).toBeChecked();
+  await expect(page.getByLabel('Submit Templates and revisions')).toBeChecked();
+  await expect(page.getByLabel('Review and vote')).toBeChecked();
+  await page.getByLabel('Submit media and resources').uncheck();
+  await page.getByLabel('Review and vote').uncheck();
+  await page.getByLabel('Marketing: draft campaign packages').check();
+  await page.getByRole('button', { name: 'Save controls' }).click();
+  await expect(page.getByText('Person controls saved', { exact: true })).toBeVisible();
+  const requests = await page.evaluate(() => (window as unknown as { libraryRequests: { method:string;body?:string }[] }).libraryRequests);
+  const update = requests.find(request => request.method === 'PATCH');
+  expect(update).toBeDefined();
+  expect(JSON.parse(update!.body!).contributor).toMatchObject({ coreGrants: { submitAssets: false, submitTemplates: true, review: false }, canDraftCampaigns: true });
   expect(evidence.errors).toEqual([]);
 });
 
