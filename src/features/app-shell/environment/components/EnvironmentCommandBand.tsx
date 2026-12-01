@@ -2,7 +2,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { UNSAFE_PortalProvider } from '@clerk/nextjs';
+import { UNSAFE_PortalProvider } from '@clerk/shared/react';
 import { useCallback, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { CircleUserRound } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
