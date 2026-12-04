@@ -241,7 +241,7 @@ export const preparePipelineUpload = async ({
   };
 };
 
-const uploadIdentity = (descriptor: ValidatedUploadDescriptor) => ({
+export const uploadIdentity = (descriptor: ValidatedUploadDescriptor) => ({
   assetType: descriptor.assetType, fileName: descriptor.fileName, fileSizeBytes: descriptor.fileSizeBytes,
   mimeType: descriptor.mimeType, transportExtension: descriptor.extension === 'svg' ? 'cfsvg' : descriptor.extension,
 });
@@ -378,7 +378,7 @@ const downloadUploadedObject = async (storagePath: string): Promise<Blob> => {
   return data;
 };
 
-const assertUploadedSetPackage = async (data: Blob): Promise<void> => {
+export const assertUploadedSetPackage = async (data: Blob): Promise<void> => {
   try {
     const snapshot = await decodeCardForgeProjectPackage(data);
     const document = hydrateCardForgeProjectSnapshot(snapshot);

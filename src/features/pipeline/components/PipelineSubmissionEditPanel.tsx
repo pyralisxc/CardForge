@@ -22,6 +22,9 @@ import { contributorDraftReceipt, contributorTemplateRevisionBase } from '../lib
 import { EditSubmissionForm } from './PipelineSubmissionRows';
 import { ContributorReviewFeedback } from './ContributorReviewFeedback';
 import { ContributorRevisionContinue } from './ContributorRevisionContinue';
+import { ContributorMediaCorrection } from './ContributorMediaCorrection';
+import { ContributorMediaCorrectionDraft } from './ContributorMediaCorrectionDraft';
+import { PIPELINE_CORRECTION_STORAGE_BUCKET } from '../lib/pipelineUploadPolicy';
 
 export function PipelineSubmissionEditPanel({
   submission,
@@ -55,6 +58,7 @@ export function PipelineSubmissionEditPanel({
   const [requestedStudioDestination, setRequestedStudioDestination] = useState(submission.requestedStudioDestination ?? '');
   const [isSaving, setIsSaving] = useState(false);
   const governedDraft = submission.assetType === 'templates' && submission.status === 'draft' && (submission.baseRevisionNumber ?? 0) > 0;
+  const mediaDraft = submission.status === 'draft' && submission.sourceStorageBucket === PIPELINE_CORRECTION_STORAGE_BUCKET;
 
   const destinationOptions = getPipelineStudioDestinationOptions(submission.assetType).map((value) => ({
     value,
@@ -113,7 +117,8 @@ export function PipelineSubmissionEditPanel({
 
   if (submission.editorialReviewStatus && submission.editorialReviewStatus !== 'pending') return <>
     <ContributorReviewFeedback submissionId={submission.id} renderNext={(feedback) => feedback.revisionBase && savedTemplates && onContinueRevision
-      ? <ContributorRevisionContinue templates={savedTemplates} revisionBase={feedback.revisionBase} onContinue={onContinueRevision} renderRecovery={renderRevisionRecovery} /> : null} />
+      ? <ContributorRevisionContinue templates={savedTemplates} revisionBase={feedback.revisionBase} onContinue={onContinueRevision} renderRecovery={renderRevisionRecovery} />
+      : feedback.mediaRevisionBase ? <ContributorMediaCorrection contributorId={submission.contributorId} base={feedback.mediaRevisionBase} onCreated={onUpdated} /> : null} />
     <p>This reviewed revision is preserved. Continue changes in a new revision of your saved work.</p>
   </>;
 
@@ -125,6 +130,9 @@ export function PipelineSubmissionEditPanel({
     <button type="button" disabled={isSaving} onClick={() => void save(true)}>Submit correction for review</button>
     <button type="button" disabled={isSaving} onClick={onCancel}>Cancel</button>
   </section>;
+
+  if (mediaDraft) return <><ContributorMediaCorrectionDraft submissionId={submission.id} name={submission.name} status={submission.status} onFinished={onUpdated} />
+    <button type="button" onClick={onCancel}>Close</button></>;
 
   return <>
     {submission.status !== 'draft' ? <ContributorReviewFeedback submissionId={submission.id} /> : null}
