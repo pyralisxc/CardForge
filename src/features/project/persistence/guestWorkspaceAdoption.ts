@@ -203,7 +203,8 @@ export const adoptGuestWorkspaceForAccount = async (accountScope: string, signal
     const merge = mergeGuestWorkspaceIntoAccount(accountState, guestState);
     // Nothing new to bring across means the guest lane stays for explicit recovery.
     if (isGuestWorkspaceMergeEmpty(merge)) return false;
-    mergedValue = JSON.stringify(merge.state);
+    // Keep the persisted payload shape ({ state, version }) so the account workspace stays readable.
+    mergedValue = JSON.stringify({ ...(JSON.parse(account.value) as Record<string, unknown>), state: merge.state });
   }
 
   const guestAssets = createIndexedDbStorage(getNamespace('project-assets', GUEST_SCOPE));

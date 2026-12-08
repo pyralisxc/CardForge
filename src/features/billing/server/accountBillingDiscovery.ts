@@ -1,6 +1,7 @@
 import Stripe from 'stripe';
 
 import { getStripeCustomerIdFromMetadata } from '../lib/billing';
+import { classifySubscriptionBillingPurpose, type BillingOffering, type ClassifiedBillingPurpose } from '../lib/billingPurpose';
 import { getSupabaseServerClient } from '@/infrastructure/database/supabaseServer';
 
 const addCustomerId = (ids: Set<string>, value: unknown) => {
@@ -60,11 +61,20 @@ export interface AccountBillingSubscription {
   /** True when Stripe will not renew it: no further charge, but the paid period still runs. */
   endsAtPeriodEnd: boolean;
   livemode: boolean;
+  purpose: ClassifiedBillingPurpose;
+  offering: BillingOffering | null;
+}
+
+interface AccountBillingFacts {
+  /** Every trusted Stripe customer for the account. */
+  customerIds: string[];
+  /** Every subscription not yet closed, whether or not it is set to end. */
+  openSubscriptions: AccountBillingSubscription[];
 }
 
 export type AccountBillingDiscovery =
-  | { state: 'clear'; endingSubscriptions: AccountBillingSubscription[] }
-  | { state: 'live'; blocking: AccountBillingSubscription[]; endingSubscriptions: AccountBillingSubscription[] }
+  | ({ state: 'clear'; endingSubscriptions: AccountBillingSubscription[] } & AccountBillingFacts)
+  | ({ state: 'live'; blocking: AccountBillingSubscription[]; endingSubscriptions: AccountBillingSubscription[] } & AccountBillingFacts)
   /** Provider or mapping outage. Never evidence that the account owes or pays nothing. */
   | { state: 'unknown'; reason: 'billing_unconfigured' | 'mapping_unreadable' | 'provider_unavailable' };
 
@@ -98,7 +108,7 @@ export const discoverAccountBilling = async ({
     return { state: 'unknown', reason: 'mapping_unreadable' };
   }
   // No trusted Stripe customer is a verified absence of billing mappings.
-  if (customerIds.size === 0) return { state: 'clear', endingSubscriptions: [] };
+  if (customerIds.size === 0) return { state: 'clear', endingSubscriptions: [], customerIds: [], openSubscriptions: [] };
 
   let client = stripe;
   if (!client) {
@@ -114,19 +124,29 @@ export const discoverAccountBilling = async ({
     return { state: 'unknown', reason: 'provider_unavailable' };
   }
 
-  const toSummary = (subscription: Stripe.Subscription): AccountBillingSubscription => ({
-    id: subscription.id,
-    customerId: typeof subscription.customer === 'string' ? subscription.customer : subscription.customer.id,
-    status: subscription.status,
-    endsAtPeriodEnd: isEndingAtPeriodEnd(subscription),
-    livemode: subscription.livemode,
-  });
+  const prices = {
+    creatorPassPriceId: process.env.STRIPE_CREATOR_PASS_PRICE_ID,
+    designerPassPriceId: process.env.STRIPE_DESIGNER_PASS_PRICE_ID,
+  };
+  const toSummary = (subscription: Stripe.Subscription): AccountBillingSubscription => {
+    const { purpose, offering } = classifySubscriptionBillingPurpose({ subscription, prices });
+    return {
+      id: subscription.id,
+      customerId: typeof subscription.customer === 'string' ? subscription.customer : subscription.customer.id,
+      status: subscription.status,
+      endsAtPeriodEnd: isEndingAtPeriodEnd(subscription),
+      livemode: subscription.livemode,
+      purpose,
+      offering,
+    };
+  };
   const open = subscriptions.filter((subscription) => !CLOSED_STATUSES.has(subscription.status)).map(toSummary);
   const blocking = open.filter((subscription) => !subscription.endsAtPeriodEnd);
   const endingSubscriptions = open.filter((subscription) => subscription.endsAtPeriodEnd);
+  const facts = { customerIds: [...customerIds], openSubscriptions: open };
   return blocking.length > 0
-    ? { state: 'live', blocking, endingSubscriptions }
-    : { state: 'clear', endingSubscriptions };
+    ? { state: 'live', blocking, endingSubscriptions, ...facts }
+    : { state: 'clear', endingSubscriptions, ...facts };
 };
 
 export const stripeDashboardSubscriptionUrl = (subscription: Pick<AccountBillingSubscription, 'id' | 'livemode'>): string =>

@@ -1,9 +1,13 @@
+import { createHash } from 'node:crypto';
+
 import { currentUser } from '@clerk/nextjs/server';
 import Stripe from 'stripe';
 
 import {
   buildProductAccessCheckoutSessionParams,
+  discoverAccountBilling,
   getBillingConfigStatus,
+  getStripeCustomerIdFromMetadata,
   normalizeProductAccessOffering,
 } from '@/features/billing/server';
 import { isClerkAuthConfigured } from '@/features/account/server';
@@ -59,20 +63,52 @@ export async function POST(request: Request) {
     }
 
     const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
+
+    // Checkout with only an email creates a new Stripe customer every time, so a
+    // repeat or concurrent checkout would leave a second, unmanaged subscription.
+    // Look at the account's trusted billing first and reuse its customer.
+    const billing = await discoverAccountBilling({ clerkUserId: user.id, privateMetadata: user.privateMetadata, stripe });
+    if (billing.state === 'unknown') {
+      return createApiErrorResponse(
+        503,
+        'billing_checkout_failed',
+        'CardForge could not confirm your current billing, so checkout was not started.',
+        { nextAction: 'Try again in a moment. You have not been charged.' },
+      );
+    }
+    if (billing.openSubscriptions.some((subscription) => subscription.purpose === 'product_access' && !subscription.endsAtPeriodEnd)) {
+      return createApiErrorResponse(
+        409,
+        'billing_checkout_failed',
+        'This account already has a CardForge plan subscription.',
+        { kind: 'conflict', retryable: false, nextAction: 'Use Manage or change plan to switch plans, update payment, or cancel.' },
+      );
+    }
+    const storedCustomerId = getStripeCustomerIdFromMetadata(user.privateMetadata ?? {});
+    const customerId = storedCustomerId ?? (billing.customerIds.length === 1 ? billing.customerIds[0] : null);
+
     const primaryEmail = user.emailAddresses[0]?.emailAddress ?? null;
     const priceId = offering === 'designer_pass'
       ? process.env.STRIPE_DESIGNER_PASS_PRICE_ID!
       : process.env.STRIPE_CREATOR_PASS_PRICE_ID!;
+    const returnTo = typeof requestedReturnTo === 'string' && requestedReturnTo.length <= 2048
+      ? requestedReturnTo
+      : undefined;
+    // Stripe replays the same session for an identical request inside this
+    // window, so a double click or second tab for the same plan cannot make
+    // two customers before the first webhook arrives.
+    const replayKey = `product-checkout-${user.id}-${createHash('sha256')
+      .update(JSON.stringify({ offering, returnTo: returnTo ?? null, customerId }))
+      .digest('hex').slice(0, 24)}-${Math.floor(Date.now() / (10 * 60 * 1000))}`;
     const session = await stripe.checkout.sessions.create(buildProductAccessCheckoutSessionParams({
       appUrl: getPublicAppUrl(),
+      customerId,
       email: primaryEmail,
       offering,
       priceId,
-      returnTo: typeof requestedReturnTo === 'string' && requestedReturnTo.length <= 2048
-        ? requestedReturnTo
-        : undefined,
+      returnTo,
       userId: user.id,
-    }));
+    }), { idempotencyKey: replayKey });
 
     if (!session.url) {
       return createApiErrorResponse(
