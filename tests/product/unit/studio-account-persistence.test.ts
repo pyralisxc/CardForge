@@ -207,7 +207,9 @@ describe('Studio account-scoped persistence', () => {
     await expect(adoptGuestWorkspaceForAccount('account:returning')).resolves.toBe(true);
 
     const record = JSON.parse(String(await account.getItem('workspace'))) as { value: string };
-    const state = JSON.parse(record.value) as { cardSets: { id: string }[]; storedCards: { id: string }[]; activeCardSet: string };
+    const payload = JSON.parse(record.value) as { version: number; state: unknown };
+    expect(payload.version).toBe(4);
+    const state = payload.state as { cardSets: { id: string }[]; storedCards: { id: string }[]; activeCardSet: string };
     expect(state.cardSets.map((set) => set.id)).toEqual(['set-account', 'set-guest']);
     expect(state.storedCards.map((card) => card.id)).toEqual(['card-account', 'card-guest']);
     expect(state.activeCardSet).toBe('set-account');
