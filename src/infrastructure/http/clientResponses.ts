@@ -4,6 +4,7 @@ import {
   type BoundaryFailureKind,
   type BoundaryLimit,
 } from '@/shared/boundaryFailure';
+import { parseMutationReceipt, type MutationReceipt } from '@/shared/mutationReceipt';
 
 export class ApiClientError extends Error {
   readonly name = 'ApiClientError';
@@ -89,4 +90,24 @@ export const requireOkResponse = async (
 ): Promise<Response> => {
   if (!response.ok) throw await readApiError(response, fallback);
   return response;
+};
+
+/**
+ * Read a response that may carry the shared mutation receipt. A receipt is
+ * returned for both committed successes and uncertain 503s, so callers can
+ * never present an uncertain or committed write as a definite failure.
+ */
+export const readMutationResponse = async <Body extends Record<string, unknown>>(
+  response: Response,
+  fallback: string,
+): Promise<{ receipt: MutationReceipt | null; body: Body | null; error: ApiClientError | null }> => {
+  const error = response.ok ? null : await readApiError(response.clone(), fallback);
+  let body: Body | null = null;
+  try {
+    const parsed: unknown = await response.json();
+    body = parsed && typeof parsed === 'object' ? parsed as Body : null;
+  } catch {
+    body = null;
+  }
+  return { receipt: parseMutationReceipt(body?.receipt), body, error };
 };

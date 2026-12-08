@@ -1,11 +1,11 @@
 "use client";
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type React from 'react';
 import { Send } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
-import { readApiError } from '@/infrastructure/http/clientResponses';
+import { readMutationResponse } from '@/infrastructure/http/clientResponses';
 
 const emptyForm = {
   name: '',
@@ -34,11 +34,19 @@ export function ContactRequestForm({
   });
   const [status, setStatus] = useState<'idle' | 'submitting' | 'sent' | 'error'>('idle');
   const [message, setMessage] = useState<string | null>(null);
+  // One deliberate submission keeps one identity across retries, so a retry
+  // after a lost response cannot create a second request or email.
+  const submissionId = useRef<string | null>(null);
+  const editForm = (patch: Partial<typeof form>) => {
+    submissionId.current = null;
+    setForm((current) => ({ ...current, ...patch }));
+  };
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setStatus('submitting');
     setMessage(null);
+    submissionId.current ??= crypto.randomUUID();
 
     try {
       const response = await fetch('/api/contact/request', {
@@ -47,13 +55,23 @@ export function ContactRequestForm({
         body: JSON.stringify({
           kind,
           ...form,
+          submissionId: submissionId.current,
           pageUrl: window.location.href,
         }),
       });
-      if (!response.ok) throw await readApiError(response, 'Unable to send the request.');
+      const { receipt, error } = await readMutationResponse(response, 'Unable to send the request.');
+      if (receipt?.outcome === 'uncertain') {
+        setStatus('error');
+        setMessage('CardForge could not confirm your request was received. Press Send again: it will not create a duplicate.');
+        return;
+      }
+      if (error) throw error;
 
+      submissionId.current = null;
       setStatus('sent');
-      setMessage('Request sent. CardForge will follow up through the email you provided.');
+      setMessage(receipt?.warnings.some((warning) => warning.startsWith('notification_'))
+        ? 'Request received. CardForge will follow up through the email you provided.'
+        : 'Request sent. CardForge will follow up through the email you provided.');
       setForm({ ...emptyForm, name: defaultName ?? '', email: defaultEmail ?? '', subject: defaultSubject });
     } catch (error) {
       setStatus('error');
@@ -71,7 +89,7 @@ export function ContactRequestForm({
           tabIndex={-1}
           autoComplete="off"
           value={form.companyWebsite}
-          onChange={(event) => setForm((current) => ({ ...current, companyWebsite: event.target.value }))}
+          onChange={(event) => editForm({ companyWebsite: event.target.value })}
         />
       </label>
       <div className="flex items-center gap-3 text-[var(--cf-accent-strong)]">
@@ -87,7 +105,7 @@ export function ContactRequestForm({
             required
             className={inputClassName}
             value={form.name}
-            onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))}
+            onChange={(event) => editForm({ name: event.target.value })}
           />
         </label>
         <label className="grid gap-2 text-sm text-[var(--cf-text-muted)]">
@@ -97,7 +115,7 @@ export function ContactRequestForm({
             type="email"
             className={inputClassName}
             value={form.email}
-            onChange={(event) => setForm((current) => ({ ...current, email: event.target.value }))}
+            onChange={(event) => editForm({ email: event.target.value })}
           />
         </label>
       </div>
@@ -107,7 +125,7 @@ export function ContactRequestForm({
           required
           className={inputClassName}
           value={form.subject}
-          onChange={(event) => setForm((current) => ({ ...current, subject: event.target.value }))}
+          onChange={(event) => editForm({ subject: event.target.value })}
         />
       </label>
       <label className="mt-3 grid gap-2 text-sm text-[var(--cf-text-muted)]">
@@ -117,7 +135,7 @@ export function ContactRequestForm({
           rows={6}
           className={`resize-y ${inputClassName}`}
           value={form.message}
-          onChange={(event) => setForm((current) => ({ ...current, message: event.target.value }))}
+          onChange={(event) => editForm({ message: event.target.value })}
         />
       </label>
       <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">

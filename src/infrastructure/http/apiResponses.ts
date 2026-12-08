@@ -6,6 +6,7 @@ import {
   type BoundaryFailureKind,
   type BoundaryLimit,
 } from '@/shared/boundaryFailure';
+import type { MutationReceipt } from '@/shared/mutationReceipt';
 
 export type ApiErrorCode =
   | 'revision_recovery_invalid'
@@ -82,6 +83,8 @@ export type ApiErrorCode =
   | 'owner_email_unavailable'
   | 'owner_activity_unavailable'
   | 'owner_people_unavailable'
+  | 'owner_person_billing_active'
+  | 'owner_person_billing_unverified'
   | 'owner_person_confirmation_required'
   | 'owner_person_invalid'
   | 'owner_person_protected'
@@ -246,5 +249,38 @@ export const createNoStoreJsonResponse = <Body>(body: Body, init?: ResponseInit)
   return NextResponse.json(body, {
     ...init,
     headers,
+  });
+};
+
+/**
+ * Respond with the shared mutation receipt. A committed write is a success even
+ * when follow-up work produced warnings; an uncertain write uses the shared
+ * error body (503) and carries the receipt so clients never mistake it for a
+ * definite rejection.
+ */
+export const createMutationReceiptResponse = <Body extends Record<string, unknown>>(
+  receipt: MutationReceipt,
+  body: Body,
+  uncertain: { code: ApiErrorCode; message: string; nextAction: string },
+) => {
+  if (receipt.outcome === 'committed') {
+    return createNoStoreJsonResponse({ ok: true, ...body, receipt });
+  }
+  const correlationId = createCorrelationId();
+  return NextResponse.json({
+    ok: false,
+    error: {
+      code: uncertain.code,
+      message: uncertain.message,
+      kind: 'unavailable',
+      retryable: receipt.retryable,
+      nextAction: uncertain.nextAction,
+    },
+    correlationId,
+    ...body,
+    receipt,
+  }, {
+    status: 503,
+    headers: { 'Cache-Control': 'no-store', 'x-correlation-id': correlationId },
   });
 };

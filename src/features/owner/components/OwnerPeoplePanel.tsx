@@ -9,7 +9,7 @@ import type {
   OwnerPeoplePage,
   OwnerPerson,
 } from '@/features/owner/model/ownerOperationsClient';
-import { readApiErrorMessage } from '@/infrastructure/http/clientResponses';
+import { readApiError, readApiErrorMessage } from '@/infrastructure/http/clientResponses';
 import { formatOwnerDateTime, OwnerMetricTile } from './OwnerPanelPrimitives';
 
 type PeopleFilter = 'all' | 'contributors' | 'active' | 'needs_attention';
@@ -101,7 +101,14 @@ export function OwnerPeoplePanel({ currentOwnerId }: { currentOwnerId: string | 
     let rejected = false;
     try {
       const response = await fetch('/api/owner/people', { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-      if (!response.ok) { rejected = response.status < 500; throw new Error(await readApiErrorMessage(response, 'Person update is unconfirmed.')); }
+      if (!response.ok) {
+        rejected = response.status < 500;
+        const apiError = await readApiError(response, 'Person update is unconfirmed.');
+        // A billing block says what to do in Stripe first; keep that guidance with the message.
+        const billingBlocked = apiError.code === 'owner_person_billing_active' || apiError.code === 'owner_person_billing_unverified';
+        if (billingBlocked) rejected = true;
+        throw new Error(billingBlocked && apiError.nextAction ? `${apiError.message} ${apiError.nextAction}` : apiError.message);
+      }
       const result = await response.json() as { userId?: string; committed?: boolean | null; warnings?: string[] };
       if (method === 'DELETE') {
         if (result.committed !== true || result.userId !== body.userId || typeof body.userId !== 'string') throw new Error('Exact account deletion could not be confirmed.');
@@ -214,7 +221,7 @@ export function OwnerPeoplePanel({ currentOwnerId }: { currentOwnerId: string | 
             </div>
 
             {selected.identityState !== 'history_only' && selected.id !== currentOwnerId && !selected.isOwner ? <div className="mt-5 border border-[var(--cf-danger-border)] bg-[var(--cf-danger-surface-muted)] p-3">
-              <p className="text-sm font-semibold text-[var(--cf-danger)]">Delete Clerk account</p><p className="mt-1 text-xs leading-5 text-[#e7b3a8]">This permanently removes sign-in. CardForge retains contribution and vote attribution, then marks the contributor profile inactive.</p>
+              <p className="text-sm font-semibold text-[var(--cf-danger)]">Delete Clerk account</p><p className="mt-1 text-xs leading-5 text-[#e7b3a8]">This permanently removes sign-in. CardForge retains contribution and vote attribution, then marks the contributor profile inactive. Deletion is blocked while the account has an open Stripe subscription or its billing cannot be verified; cancel it in Stripe first.</p>
               <label className="mt-3 grid gap-1 text-xs text-[#e7b3a8]">Type {selected.email ?? selected.id}<input className={inputClassName} value={deleteConfirmation} onChange={(event) => setDeleteConfirmation(event.target.value)} /></label>
               <Button type="button" className="mt-3 bg-[#8f3024] text-white hover:bg-[#a93b2d]" disabled={busy || deleteConfirmation.trim().toLowerCase() !== (selected.email ?? selected.id).toLowerCase()} onClick={() => void mutate('DELETE', { userId: selected.id, confirmation: deleteConfirmation }, 'Clerk account deleted')}><Trash2 className="mr-2 h-4 w-4" />Delete account</Button>
             </div> : null}

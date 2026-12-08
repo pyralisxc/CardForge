@@ -42,7 +42,7 @@ export interface SendResendEmailInput {
 
 export type SendResendEmailResult =
   | { ok: true; id: string | null }
-  | { ok: false; message: string };
+  | { ok: false; message: string; status?: number };
 
 const normalizeText = (value: unknown, maxLength: number): string =>
   typeof value === 'string' ? value.trim().replace(/[ \t]+/g, ' ').slice(0, maxLength) : '';
@@ -152,7 +152,7 @@ export const sendResendEmail = async ({
 
   const body = await response.json().catch(() => ({})) as { id?: string; message?: string; error?: string };
   if (!response.ok) {
-    return { ok: false, message: body.message ?? body.error ?? 'Unable to send email.' };
+    return { ok: false, message: body.message ?? body.error ?? 'Unable to send email.', status: response.status };
   }
 
   return { ok: true, id: body.id ?? null };

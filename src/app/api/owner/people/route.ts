@@ -19,7 +19,11 @@ const ownerPeopleErrorResponse = (error: unknown) => {
   if (error instanceof AccountToolAccessError) return createApiErrorResponse(error.status, 'owner_access_required', error.message);
   const known = ownerPeopleErrorFromUnknown(error);
   return known
-    ? createApiErrorResponse(known.status, known.code, known.message)
+    ? createApiErrorResponse(known.status, known.code, known.message, {
+      ...(known.options.details ? { details: known.options.details } : {}),
+      ...(known.options.nextAction ? { nextAction: known.options.nextAction } : {}),
+      ...(known.options.kind ? { kind: known.options.kind } : {}),
+    })
     : null;
 };
 

@@ -67,6 +67,7 @@ When a project opens or a saved browser workspace loads, the existing project do
 2. `src/features/billing/lib/billing.ts` and `billingPurpose.ts` — CardForge offering configuration and the mapping from Stripe objects to CardForge product purpose.
 3. `src/features/billing/server/processStripeWebhook.ts` — verified webhook ingress.
 4. `src/features/billing/server/syncSubscriptionAccess.ts` — shared current-entitlement resolution and serialized Clerk projection, also used by `reconcileBillingState.ts` for owner recovery. Stripe lists are paginated across known account customers; event order does not choose the effective plan.
+5. `src/features/billing/server/accountBillingDiscovery.ts` — the shared customer mapping (Clerk-stored customer plus the webhook ledger) and a read-only current-state check of every trusted customer. Owner account deletion calls it first and refuses while any subscription is open (active, trialing, past due, unpaid, paused or incomplete) or billing cannot be verified; a subscription Stripe already set to end without renewal does not block. Cancellation stays a Stripe Dashboard action by the Owner; CardForge never cancels, refunds, or infers ownership from email. Checkouts not yet mapped by a webhook are not discoverable here.
 
 **CardForge owns:** projecting eligible Creator Pass and Designer Pass subscriptions into paid CardForge access plus a trusted plan marker stored with the Clerk account, and a durable billing event ledger so cross-provider writes are idempotent and auditable. The server chooses configured Stripe Price IDs; clients choose only the named offering. Billing Portal sessions receive a server-sanitized exact local Profile return and Stripe owns the actual provider exit. Designer Pass does not imply contributor access. This bridge is necessary because Stripe owns payment state while Clerk/CardForge own application access. Creator-support payments are deliberately classified separately and never grant product access.
 
@@ -203,7 +204,7 @@ When reading a workflow, start at the route/surface and follow the named owner r
 - **Creator Pass:** billing checkout route -> Stripe -> signed webhook -> billing purpose -> Clerk private metadata -> account entitlement.
 - **Business Solutions:** owner-authored plan invitation -> business contact request -> Resend -> Owner Inbox. No enterprise entitlement or self-serve checkout is created.
 - **Campaign publication:** Library Campaigns -> `marketing-content` approval -> `marketing-distribution` job -> stateless `social-publishing` provider adapter.
-- **Contact request:** contact route -> `contact` validation/store -> Resend API -> Owner Inbox.
+- **Contact request:** contact route -> `contact` validation/store -> Resend API -> Owner Inbox. The form sends one `submissionId` per deliberate submission; it is the inbox row id and the Resend `Idempotency-Key` suffix, so a retry after a lost response reuses the row and Resend's native 24-hour deduplication instead of creating a second request or email. A stored request is reported received even when the notification fails; an unconfirmed outcome returns the shared `uncertain` receipt (`src/shared/mutationReceipt.ts`).
 
 If one of these journeys starts requiring an unrelated owner or a new parallel lifecycle, stop and re-evaluate the native owner before extending it.
 

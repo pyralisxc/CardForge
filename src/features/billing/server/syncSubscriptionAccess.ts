@@ -9,7 +9,7 @@ import {
 } from '../lib/billing';
 import { acquireBillingEntitlementLock, releaseBillingEntitlementLock } from '../lib/billingEventStore';
 import { classifySubscriptionBillingPurpose, resolveCurrentProductEntitlement } from '../lib/billingPurpose';
-import { getSupabaseServerClient } from '@/infrastructure/database/supabaseServer';
+import { collectAccountStripeCustomerIds, listCustomerSubscriptions } from './accountBillingDiscovery';
 
 const objectId = (value: string | { id: string } | null) => typeof value === 'string' ? value : value?.id;
 const prices = () => ({
@@ -38,34 +38,13 @@ export const syncSubscriptionAccess = async (
     const clerk = await clerkClient();
     const user = await clerk.users.getUser(userId);
     const existingMetadata = user.privateMetadata ?? {};
-    const customerIds = new Set<string>();
-    const addCustomer = (id: unknown) => { if (typeof id === 'string' && id) customerIds.add(id); };
-    addCustomer(objectId(current.customer));
-    addCustomer(existingMetadata.cardforgeStripeCustomerId);
-    const supabase = getSupabaseServerClient();
-    if (!supabase) throw new Error('Billing storage is not configured.');
     // Checkout can create more than one Stripe customer for the same account.
     // Read the existing mapping in full so an older customer's live plan counts.
-    for (let offset = 0; ; offset += 1000) {
-      const { data, error } = await supabase.from('cardforge_billing_subscriptions')
-        .select('stripe_customer_id').eq('clerk_user_id', userId)
-        .order('stripe_subscription_id').range(offset, offset + 999);
-      if (error) throw error;
-      for (const row of data ?? []) addCustomer(row.stripe_customer_id);
-      if ((data?.length ?? 0) < 1000) break;
-    }
-    const subscriptions: Stripe.Subscription[] = [];
-    for (const customer of customerIds) {
-      let startingAfter: string | undefined;
-      for (;;) {
-        const page = await stripe.subscriptions.list({ customer, status: 'all', limit: 100, starting_after: startingAfter });
-        subscriptions.push(...page.data);
-        if (!page.has_more) break;
-        const last = page.data.at(-1)?.id;
-        if (!last || last === startingAfter) throw new Error('Stripe subscription pagination did not complete.');
-        startingAfter = last;
-      }
-    }
+    const customerIds = await collectAccountStripeCustomerIds(userId, [
+      objectId(current.customer),
+      existingMetadata.cardforgeStripeCustomerId,
+    ]);
+    const subscriptions = await listCustomerSubscriptions(stripe, customerIds);
     const resolution = resolveCurrentProductEntitlement({ current, customerSubscriptions: subscriptions, prices: prices() });
     let next: Record<string, unknown>;
     if (resolution.action === 'paid') {
