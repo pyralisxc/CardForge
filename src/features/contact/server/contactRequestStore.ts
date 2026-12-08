@@ -1,6 +1,10 @@
 import { ownerContactRequest } from '../model/ownerInboxContract';
 import type { ContactRequest } from '@/features/contact/model/contactRequest';
-import { isMissingSupabaseTableError } from '@/infrastructure/database/supabaseErrors';
+import {
+  isDefiniteSupabaseWriteRejection,
+  isMissingSupabaseTableError,
+  isSupabaseUniqueViolation,
+} from '@/infrastructure/database/supabaseErrors';
 import {
   getSupabaseServerClient,
   getSupabaseServerConfigStatus,
@@ -61,41 +65,84 @@ export const getContactRequest = async (id: string): Promise<ContactRequest | nu
   return request;
 };
 
-export const recordContactRequest = async ({
-  kind,
-  name,
-  email,
-  subject,
-  message,
-  pageUrl,
-}: {
-  kind: ContactRequest['kind'];
-  name: string;
-  email: string;
-  subject: string;
-  message: string;
-  pageUrl: string;
-}): Promise<string | null> => {
+type PublicContactRequest = Pick<ContactRequest, 'kind' | 'name' | 'email' | 'subject' | 'message'> & { pageUrl: string };
+
+/** What the store can prove about one keyed public submission. */
+export type ContactSubmissionRecord =
+  | { state: 'stored'; status: ContactRequest['status']; resendEmailId: string | null }
+  | { state: 'absent' }
+  | { state: 'conflict' }
+  | { state: 'unknown' }
+  | { state: 'not_configured' };
+
+const SUBMISSION_COLUMNS = 'id,kind,name,email,subject,message,page_url,status,resend_email_id';
+
+/** Exact-id readback. Absence is reported, never used as proof that an in-flight insert cannot finish. */
+export const readContactSubmission = async (id: string, request: PublicContactRequest): Promise<ContactSubmissionRecord> => {
   const supabase = getSupabaseServerClient();
-  if (!getSupabaseServerConfigStatus().configured || !supabase) return null;
-
-  const { data, error } = await supabase.from('cardforge_contact_requests').insert({
-    kind,
-    name,
-    email,
-    subject,
-    message,
-    page_url: pageUrl || null,
-  }).select('id').single();
-
-  if (error) {
-    if (!isMissingSupabaseTableError(error)) {
-      console.error('Failed to record contact request:', error);
+  if (!getSupabaseServerConfigStatus().configured || !supabase) return { state: 'not_configured' };
+  try {
+    const { data, error } = await supabase.from('cardforge_contact_requests').select(SUBMISSION_COLUMNS).eq('id', id).maybeSingle();
+    if (error) {
+      if (isMissingSupabaseTableError(error)) return { state: 'not_configured' };
+      console.error('Failed to read contact submission:', error);
+      return { state: 'unknown' };
     }
-    return null;
+    if (data === null) return { state: 'absent' };
+    const row = data as Pick<ContactRequestRow, 'id' | 'kind' | 'name' | 'email' | 'subject' | 'message' | 'page_url' | 'status' | 'resend_email_id'>;
+    if (row.id !== id) return { state: 'unknown' };
+    const same = row.kind === request.kind && row.name === request.name && row.email === request.email
+      && row.subject === request.subject && row.message === request.message
+      && (row.page_url ?? '') === request.pageUrl;
+    return same ? { state: 'stored', status: row.status, resendEmailId: row.resend_email_id } : { state: 'conflict' };
+  } catch (error) {
+    console.error('Contact submission readback was unavailable:', error);
+    return { state: 'unknown' };
+  }
+};
+
+/**
+ * Store one public submission under its client-chosen identity. Replaying the
+ * same identity and content returns the existing row instead of a second one.
+ * An insert whose acknowledgement is lost is reconciled by exact-id readback;
+ * if that is also unavailable the result is `unknown`, never "not stored".
+ */
+export const recordContactSubmission = async (
+  id: string,
+  request: PublicContactRequest,
+): Promise<ContactSubmissionRecord> => {
+  const supabase = getSupabaseServerClient();
+  if (!getSupabaseServerConfigStatus().configured || !supabase) return { state: 'not_configured' };
+
+  let insertError: unknown = null;
+  try {
+    const { data, error } = await supabase.from('cardforge_contact_requests').insert({
+      id,
+      kind: request.kind,
+      name: request.name,
+      email: request.email,
+      subject: request.subject,
+      message: request.message,
+      page_url: request.pageUrl || null,
+    }).select('id').single();
+    if (!error && (data as { id?: unknown } | null)?.id === id) return { state: 'stored', status: 'received', resendEmailId: null };
+    insertError = error;
+  } catch (error) {
+    insertError = error;
   }
 
-  return typeof data?.id === 'string' ? data.id : null;
+  if (isMissingSupabaseTableError(insertError)) return { state: 'not_configured' };
+  if (insertError && isDefiniteSupabaseWriteRejection(insertError) && !isSupabaseUniqueViolation(insertError)) {
+    console.error('Contact request was rejected by storage:', insertError);
+    return { state: 'absent' };
+  }
+  if (insertError && !isSupabaseUniqueViolation(insertError)) {
+    console.error('Contact request acknowledgement was unavailable:', insertError);
+  }
+  const readback = await readContactSubmission(id, request);
+  // A duplicate id proves a row exists, so absence after it is a read anomaly.
+  if (readback.state === 'absent' || readback.state === 'not_configured') return { state: 'unknown' };
+  return readback;
 };
 
 export const markContactRequestEmailResult = async ({
@@ -103,11 +150,10 @@ export const markContactRequestEmailResult = async ({
   ok,
   resendEmailId,
 }: {
-  id: string | null;
+  id: string;
   ok: boolean;
   resendEmailId?: string | null;
 }): Promise<void> => {
-  if (!id) return;
   const supabase = getSupabaseServerClient();
   if (!getSupabaseServerConfigStatus().configured || !supabase) return;
 

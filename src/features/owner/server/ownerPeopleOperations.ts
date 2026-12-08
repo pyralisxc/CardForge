@@ -11,7 +11,9 @@ import {
 } from '@/features/account/server';
 import {
   acquireBillingEntitlementLock,
+  discoverAccountBilling,
   releaseBillingEntitlementLock,
+  stripeDashboardSubscriptionUrl,
 } from '@/features/billing/server';
 import {
   CONTRIBUTOR_PROFILE_STATUSES,
@@ -31,6 +33,8 @@ export type OwnerPeopleErrorCode =
   | 'owner_access_required'
   | 'owner_operations_conflict'
   | 'owner_people_unavailable'
+  | 'owner_person_billing_active'
+  | 'owner_person_billing_unverified'
   | 'owner_person_confirmation_required'
   | 'owner_person_invalid'
   | 'owner_person_protected'
@@ -41,6 +45,7 @@ export class OwnerPeopleOperationError extends Error {
     message: string,
     public readonly status: number,
     public readonly code: OwnerPeopleErrorCode,
+    public readonly options: { details?: string[]; nextAction?: string; kind?: 'conflict' | 'unavailable' } = {},
   ) {
     super(message);
   }
@@ -372,6 +377,35 @@ export const deleteOwnerPerson = async (
     );
   }
 
+  // Stripe owns the subscription lifecycle and Billing Portal needs the account's
+  // own sign-in, so deleting the identity first would strand a billable
+  // subscription. Read every trusted customer now; never cancel or refund here.
+  const billing = await discoverAccountBilling({ clerkUserId: userId, privateMetadata: user.privateMetadata });
+  if (billing.state === 'unknown') {
+    throw new OwnerPeopleOperationError(
+      'Billing for this account could not be verified, so deletion is blocked. An unavailable billing check is not evidence that nothing is owed.',
+      503,
+      'owner_person_billing_unverified',
+      { kind: 'unavailable', nextAction: 'Try again shortly. If it persists, check Stripe for this account\'s subscriptions before deleting.' },
+    );
+  }
+  if (billing.state === 'live') {
+    const links = billing.blocking.map((subscription) => `${subscription.id} (${subscription.status}): ${stripeDashboardSubscriptionUrl(subscription)}`);
+    throw new OwnerPeopleOperationError(
+      `This account still has ${billing.blocking.length === 1 ? 'a billable Stripe subscription' : `${billing.blocking.length} billable Stripe subscriptions`}. Deleting its sign-in would remove the customer's normal way to manage or cancel billing.`,
+      409,
+      'owner_person_billing_active',
+      {
+        kind: 'conflict',
+        details: links,
+        nextAction: `Cancel ${billing.blocking.map((subscription) => `${subscription.id} (${stripeDashboardSubscriptionUrl(subscription)})`).join(', ')} in the Stripe Dashboard, then delete the account again.`,
+      },
+    );
+  }
+  const billingWarnings = billing.endingSubscriptions.length
+    ? [`Stripe subscription ${billing.endingSubscriptions.map((subscription) => subscription.id).join(', ')} was already set to end and will not renew; access paid through its current period ended with this account.`]
+    : [];
+
   try {
     await client.users.deleteUser(userId);
   } catch {
@@ -381,7 +415,7 @@ export const deleteOwnerPerson = async (
       warnings: ['Clerk account deletion is unconfirmed. Read this exact identity before any further action; do not repeat deletion automatically.'] };
   }
 
-  const warnings: string[] = [];
+  const warnings: string[] = [...billingWarnings];
   let profileReconciled = false;
   try {
     const profile = await findProfile(userId);
