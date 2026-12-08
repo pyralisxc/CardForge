@@ -203,7 +203,7 @@ When reading a workflow, start at the route/surface and follow the named owner r
 - **Creator Pass:** billing checkout route -> Stripe -> signed webhook -> billing purpose -> Clerk private metadata -> account entitlement.
 - **Business Solutions:** owner-authored plan invitation -> business contact request -> Resend -> Owner Inbox. No enterprise entitlement or self-serve checkout is created.
 - **Campaign publication:** Library Campaigns -> `marketing-content` approval -> `marketing-distribution` job -> stateless `social-publishing` provider adapter.
-- **Contact request:** contact route -> `contact` validation/store -> Resend API -> Owner Inbox.
+- **Contact request:** contact route -> `contact` validation/store -> Resend API -> Owner Inbox. The form sends one `submissionId` per deliberate submission; it is the inbox row id and the Resend `Idempotency-Key` suffix, so a retry after a lost response reuses the row and Resend's native 24-hour deduplication instead of creating a second request or email. A stored request is reported received even when the notification fails; an unconfirmed outcome returns the shared `uncertain` receipt (`src/shared/mutationReceipt.ts`).
 
 If one of these journeys starts requiring an unrelated owner or a new parallel lifecycle, stop and re-evaluate the native owner before extending it.
 
