@@ -5,7 +5,7 @@ import type React from 'react';
 import { Send } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
-import { readMutationResponse } from '@/infrastructure/http/clientResponses';
+import { submitContactRequest } from '../lib/contactRequestSubmission';
 
 const emptyForm = {
   name: '',
@@ -48,35 +48,21 @@ export function ContactRequestForm({
     setMessage(null);
     submissionId.current ??= crypto.randomUUID();
 
-    try {
-      const response = await fetch('/api/contact/request', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          kind,
-          ...form,
-          submissionId: submissionId.current,
-          pageUrl: window.location.href,
-        }),
-      });
-      const { receipt, error } = await readMutationResponse(response, 'Unable to send the request.');
-      if (receipt?.outcome === 'uncertain') {
-        setStatus('error');
-        setMessage('CardForge could not confirm your request was received. Press Send again: it will not create a duplicate.');
-        return;
-      }
-      if (error) throw error;
-
-      submissionId.current = null;
-      setStatus('sent');
-      setMessage(receipt?.warnings.some((warning) => warning.startsWith('notification_'))
-        ? 'Request received. CardForge will follow up through the email you provided.'
-        : 'Request sent. CardForge will follow up through the email you provided.');
-      setForm({ ...emptyForm, name: defaultName ?? '', email: defaultEmail ?? '', subject: defaultSubject });
-    } catch (error) {
+    const outcome = await submitContactRequest({
+      kind,
+      ...form,
+      submissionId: submissionId.current,
+      pageUrl: window.location.href,
+    });
+    setMessage(outcome.message);
+    if (outcome.status !== 'sent') {
       setStatus('error');
-      setMessage(error instanceof Error ? error.message : 'Unable to send the request. Check your connection and try again.');
+      return;
     }
+
+    submissionId.current = null;
+    setStatus('sent');
+    setForm({ ...emptyForm, name: defaultName ?? '', email: defaultEmail ?? '', subject: defaultSubject });
   };
 
   const inputClassName = 'border border-[var(--cf-border)] bg-[var(--cf-canvas)] p-3 text-[var(--cf-accent-text)] outline-none focus:border-[var(--cf-accent)]';
