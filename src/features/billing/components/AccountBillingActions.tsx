@@ -33,10 +33,11 @@ export function AccountBillingActions({
     returnTo,
     toast,
   });
-  const { handleOpenBillingPortal, isBillingPortalOpening } = useBillingPortalActions({
+  const { extraBillingOptions, handleOpenBillingPortal, isBillingPortalOpening } = useBillingPortalActions({
     isSignedIn: effectiveSignedIn,
     returnTo,
     toast,
+    loadExtraOptions: canManageBilling,
   });
 
   return (
@@ -46,13 +47,26 @@ export function AccountBillingActions({
           size="lg"
           variant="outline"
           className="min-w-[11rem] border-[var(--cf-accent)]/70 bg-[var(--cf-surface-inset)] font-semibold text-[var(--cf-accent-text)] hover:bg-[var(--cf-surface-hover)] hover:text-[var(--cf-text-strong)]"
-          onClick={handleOpenBillingPortal}
+          onClick={() => void handleOpenBillingPortal()}
           disabled={isBillingPortalOpening}
         >
           <ReceiptText className="mr-2 h-5 w-5" />
           {isBillingPortalOpening ? 'Opening billing...' : portalLabel}
         </Button>
       ) : null}
+      {canManageBilling ? extraBillingOptions.map((option) => (
+        <Button
+          key={option.customerId}
+          size="lg"
+          variant="outline"
+          className="border-[var(--cf-accent)]/70 bg-transparent text-[var(--cf-accent-text)] hover:bg-[var(--cf-surface-hover)] hover:text-[var(--cf-text-strong)]"
+          onClick={() => void handleOpenBillingPortal(option.customerId)}
+          disabled={isBillingPortalOpening}
+        >
+          <ReceiptText className="mr-2 h-5 w-5" />
+          Manage another subscription: {option.label}
+        </Button>
+      )) : null}
       {showCheckout ? (
         <Button
           size="lg"

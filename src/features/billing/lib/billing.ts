@@ -36,6 +36,8 @@ export interface BillingConfigStatus {
 
 export interface BuildProductAccessCheckoutSessionParamsInput {
   appUrl: string;
+  /** The account's existing Stripe customer, when one is already trusted. */
+  customerId?: string | null;
   email?: string | null;
   offering?: ProductAccessOffering;
   priceId: string;
@@ -288,6 +290,7 @@ export const validateCreatorSupportPrice = ({
 
 export const buildProductAccessCheckoutSessionParams = ({
   appUrl,
+  customerId,
   email,
   offering = 'creator_pass',
   priceId,
@@ -310,7 +313,9 @@ export const buildProductAccessCheckoutSessionParams = ({
 
   return {
     mode: 'subscription',
-    customer_email: email || undefined,
+    // Stripe rejects both together. A known customer keeps one billing
+    // relationship per account; email only prefills a brand-new customer.
+    ...(customerId ? { customer: customerId } : { customer_email: email || undefined }),
     client_reference_id: userId,
     line_items: [{ price: priceId, quantity: 1 }],
     success_url: createReturnUrl('success'),
