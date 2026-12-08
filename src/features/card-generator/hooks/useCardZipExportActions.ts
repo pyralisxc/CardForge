@@ -295,7 +295,14 @@ export function useCardZipExportActions({
       toast({ title: generic ? 'Spritesheet export blocked' : 'Tabletop Simulator export blocked', description: error instanceof Error ? error.message : 'Card geometry is incompatible.', variant: 'destructive' });
       return;
     }
-    const totalRenderJobs = sheets.reduce((total, sheet) => total + 1 + (sheet.hasBacks ? 1 : 0), 0);
+    // Progress counts rendered card faces (not finished sheets) so the bar moves
+    // steadily instead of sitting at 0% until the first whole sheet completes.
+    const totalRenderJobs = sheets.reduce((total, sheet) => {
+      const backFaces = !sheet.hasBacks ? 0 : generic
+        ? 1 + sheet.cards.slice(1).filter((item) => hasCardBacking(item.card)).length
+        : sheet.cards.length;
+      return total + sheet.cards.length + backFaces;
+    }, 0);
     const activity = outputActivity?.begin(`${generic ? 'PNG spritesheet' : 'Tabletop Simulator'}${setName ? ` · ${setName}` : ''}`);
     if (outputActivity && !activity) return;
     const startScope = getProjectPersistenceScope();
@@ -315,6 +322,10 @@ export function useCardZipExportActions({
       const sheetFile = (sheet: typeof sheets[number], face: 'front' | 'back') => generic ? `sheet-${String(sheet.sheetIndex + 1).padStart(3, '0')}-${face}.png` : getTabletopSimulatorSheetFileName(sheet, face);
       const renderer = createCardFaceExportRenderer(exportProfile, richTextHighlightColor, exportWatermark);
       let completed = 0;
+      const reportFaceRendered = () => {
+        completed += 1;
+        setZipProgress({ done: completed, total: totalRenderJobs }); activity?.progress(completed, totalRenderJobs, 'faces');
+      };
       const renderedSheetSizes: Array<{ sheetIndex: number; cardWidthPx: number; cardHeightPx: number }> = [];
 
       const renderSheet = async (
@@ -324,6 +335,7 @@ export function useCardZipExportActions({
       ) => {
         const firstFace = face === 'back' && hasCardBacking(sheet.cards[0].card) ? 'back' : 'front';
         const firstCanvas = await renderer.renderToCanvas(sheet.cards[0].card, firstFace);
+        reportFaceRendered();
         let cellSize: ReturnType<typeof getTabletopSimulatorCardCellSize>;
         try {
           cellSize = requestedCellSize ?? (generic
@@ -363,6 +375,7 @@ export function useCardZipExportActions({
             if (generic && face === 'back' && !hasCardBacking(item.card)) continue;
             const cardFace = face === 'back' && hasCardBacking(item.card) ? 'back' : 'front';
             const faceCanvas = await renderer.renderToCanvas(item.card, cardFace);
+            reportFaceRendered();
             const column = item.sheetCardIndex % sheet.grid.columns;
             const row = Math.floor(item.sheetCardIndex / sheet.grid.columns);
             try {
@@ -384,8 +397,6 @@ export function useCardZipExportActions({
           const sheetBlob = await new Promise<Blob | null>((resolve) => sheetCanvas.toBlob(resolve, 'image/png'));
           if (!sheetBlob) throw new Error('Tabletop Simulator spritesheet did not produce a PNG blob.');
           folder.file(sheetFile(sheet, face), sheetBlob);
-          completed += 1;
-          setZipProgress({ done: completed, total: totalRenderJobs }); activity?.progress(completed, totalRenderJobs);
           return cellSize;
         } finally {
           firstCanvas.width = 0;

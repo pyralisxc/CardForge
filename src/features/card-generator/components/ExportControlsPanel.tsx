@@ -295,7 +295,7 @@ export function ExportControlsPanel({
             </p>
             <p className="text-xs text-muted-foreground">
               {zipExportKind === 'tabletop-simulator' || zipExportKind === 'spritesheet'
-                ? `Rendering ${zipProgress.done} of ${zipProgress.total} spritesheet faces.`
+                ? `Rendering ${zipProgress.done} of ${zipProgress.total} card faces for the spritesheets.`
                 : zipExportKind === 'print-png-set'
                   ? `Rendering ${zipProgress.done} of ${zipProgress.total} bleed-bearing production faces.`
                   : `Rendering ${zipProgress.done} of ${zipProgress.total} individual card faces.`}
