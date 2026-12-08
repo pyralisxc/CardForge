@@ -83,6 +83,8 @@ export type ApiErrorCode =
   | 'owner_email_unavailable'
   | 'owner_activity_unavailable'
   | 'owner_people_unavailable'
+  | 'owner_person_billing_active'
+  | 'owner_person_billing_unverified'
   | 'owner_person_confirmation_required'
   | 'owner_person_invalid'
   | 'owner_person_protected'
