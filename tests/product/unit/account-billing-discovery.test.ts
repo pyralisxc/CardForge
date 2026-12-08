@@ -27,7 +27,7 @@ beforeEach(() => { db.rows = []; db.error = null; db.configured = true; delete p
 describe('account billing discovery', () => {
   it('is clear without calling Stripe when no customer is mapped', async () => {
     const stripe = stripeWith({});
-    expect(await discoverAccountBilling({ clerkUserId: 'u', privateMetadata: {}, stripe })).toEqual({ state: 'clear', endingSubscriptions: [] });
+    expect(await discoverAccountBilling({ clerkUserId: 'u', privateMetadata: {}, stripe })).toMatchObject({ state: 'clear', endingSubscriptions: [], openSubscriptions: [] });
     expect(stripe.subscriptions.list).not.toHaveBeenCalled();
   });
 
@@ -45,7 +45,7 @@ describe('account billing discovery', () => {
 
   it.each(['canceled', 'incomplete_expired'])('treats %s as closed', async (status) => {
     const stripe = stripeWith({ cus_a: [subscription('sub_a', 'cus_a', status)] });
-    expect(await discoverAccountBilling({ clerkUserId: 'u', privateMetadata: { cardforgeStripeCustomerId: 'cus_a' }, stripe })).toEqual({ state: 'clear', endingSubscriptions: [] });
+    expect(await discoverAccountBilling({ clerkUserId: 'u', privateMetadata: { cardforgeStripeCustomerId: 'cus_a' }, stripe })).toMatchObject({ state: 'clear', endingSubscriptions: [], openSubscriptions: [] });
   });
 
   it('does not block an active subscription Stripe has already set to end, but reports it', async () => {

@@ -5,6 +5,8 @@ import { isClerkAuthConfigured } from '@/features/account/server';
 import { createApiErrorResponse, createNoStoreJsonResponse } from '@/infrastructure/http/apiResponses';
 import {
   buildBillingPortalSessionParams,
+  collectAccountStripeCustomerIds,
+  discoverAccountBilling,
   getStripeCustomerIdFromMetadata,
 } from '@/features/billing/server';
 import { getPublicAppUrl } from '@/infrastructure/http/publicUrl';
@@ -54,17 +56,37 @@ export async function POST(request: Request) {
     const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
     const rawBody = await request.text();
     let returnTo: string | undefined;
+    let requestedCustomerId: string | undefined;
     if (rawBody.trim()) {
       try {
-        const body = JSON.parse(rawBody) as { returnTo?: unknown };
+        const body = JSON.parse(rawBody) as { returnTo?: unknown; customerId?: unknown };
         returnTo = typeof body.returnTo === 'string' && body.returnTo.length <= 2048 ? body.returnTo : undefined;
+        requestedCustomerId = typeof body.customerId === 'string' && body.customerId.trim() ? body.customerId.trim() : undefined;
       } catch {
         return createApiErrorResponse(400, 'billing_portal_failed', 'Choose a valid billing return destination.');
       }
     }
+    // A customer the account holds besides the entitlement winner, for example
+    // from an earlier checkout. Only a customer CardForge itself mapped to this
+    // account is accepted; a client-supplied id is never trusted on its own.
+    let portalCustomerId = customerId;
+    if (requestedCustomerId && requestedCustomerId !== customerId) {
+      let trusted: Set<string>;
+      try {
+        trusted = await collectAccountStripeCustomerIds(user.id, [customerId]);
+      } catch {
+        return createApiErrorResponse(503, 'billing_portal_failed', 'Billing management is temporarily unavailable.', {
+          nextAction: 'Try again in a moment.',
+        });
+      }
+      if (!trusted.has(requestedCustomerId)) {
+        return createApiErrorResponse(403, 'billing_portal_failed', 'That billing record is not connected to this account.');
+      }
+      portalCustomerId = requestedCustomerId;
+    }
     const session = await stripe.billingPortal.sessions.create(buildBillingPortalSessionParams({
       appUrl: getPublicAppUrl(),
-      customerId,
+      customerId: portalCustomerId,
       returnTo,
     }));
 
@@ -84,5 +106,34 @@ export async function POST(request: Request) {
       'billing_portal_failed',
       'Unable to open billing management.'
     );
+  }
+}
+
+const OFFERING_LABELS: Record<string, string> = { creator_pass: 'Creator Pass', designer_pass: 'Designer Pass' };
+
+/**
+ * Other billable relationships on this account that the primary Manage action
+ * does not open. Absent or unreadable billing yields no extras; the primary
+ * action is unaffected.
+ */
+export async function GET() {
+  try {
+    if (!isClerkAuthConfigured()) return createNoStoreJsonResponse({ options: [], complete: false });
+    const user = await currentUser();
+    if (!user || !process.env.STRIPE_SECRET_KEY) return createNoStoreJsonResponse({ options: [], complete: false });
+    const primary = getStripeCustomerIdFromMetadata(user.privateMetadata ?? {});
+    const billing = await discoverAccountBilling({ clerkUserId: user.id, privateMetadata: user.privateMetadata });
+    if (billing.state === 'unknown') return createNoStoreJsonResponse({ options: [], complete: false });
+    const options = billing.openSubscriptions
+      .filter((subscription) => subscription.customerId !== primary)
+      .map((subscription) => ({
+        customerId: subscription.customerId,
+        label: OFFERING_LABELS[subscription.offering ?? ''] ?? 'Other subscription',
+        status: subscription.status,
+      }));
+    return createNoStoreJsonResponse({ options, complete: true });
+  } catch (error) {
+    console.error('Failed to list billing management options:', error);
+    return createNoStoreJsonResponse({ options: [], complete: false });
   }
 }

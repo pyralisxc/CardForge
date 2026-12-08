@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import type { useToast } from '@/components/ui/use-toast';
 import { extractErrorMessage, withNextStep } from '@/shared/userFacingErrors';
@@ -12,16 +12,30 @@ interface UseBillingPortalActionsInput {
   isSignedIn: boolean;
   returnTo: string;
   toast: ToastFn;
+  /** Look for additional billing relationships to offer next to the primary action. */
+  loadExtraOptions?: boolean;
 }
 
 export function useBillingPortalActions({
   isSignedIn,
   returnTo,
   toast,
+  loadExtraOptions = false,
 }: UseBillingPortalActionsInput) {
   const [isBillingPortalOpening, setIsBillingPortalOpening] = useState(false);
+  const [extraBillingOptions, setExtraBillingOptions] = useState<{ customerId: string; label: string; status: string }[]>([]);
 
-  const handleOpenBillingPortal = async () => {
+  useEffect(() => {
+    if (!isSignedIn || !loadExtraOptions) return;
+    let active = true;
+    void fetch('/api/billing/portal')
+      .then(async (response) => (response.ok ? await response.json() as { options?: { customerId: string; label: string; status: string }[] } : null))
+      .then((payload) => { if (active && payload?.options) setExtraBillingOptions(payload.options); })
+      .catch(() => { /* The primary Manage action does not depend on this list. */ });
+    return () => { active = false; };
+  }, [isSignedIn, loadExtraOptions]);
+
+  const handleOpenBillingPortal = async (customerId?: string) => {
     if (!isSignedIn) {
       toast({
         title: 'Sign in required',
@@ -38,7 +52,7 @@ export function useBillingPortalActions({
       const response = await fetch('/api/billing/portal', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ returnTo }),
+        body: JSON.stringify({ returnTo, ...(customerId ? { customerId } : {}) }),
       });
       if (!response.ok) throw await readApiError(response, 'Unable to open billing management.');
       const payload = await response.json() as { url?: string };
@@ -60,6 +74,7 @@ export function useBillingPortalActions({
   };
 
   return {
+    extraBillingOptions,
     handleOpenBillingPortal,
     isBillingPortalOpening,
   };
