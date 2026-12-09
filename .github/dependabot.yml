@@ -2,10 +2,21 @@ version: 2
 updates:
   - package-ecosystem: npm
     directory: /
+    # Dependabot reads this file from the default branch (main) only,
+    # but version-update PRs should land on the integration branch.
+    target-branch: vercel-preview
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
     groups:
+      # Tiptap packages pin exact peer versions of @tiptap/core, so they
+      # must move in lockstep. Listed first because groups are first-match.
+      tiptap:
+        patterns: ["@tiptap/*"]
+        update-types: [minor, patch]
+      radix-ui:
+        patterns: ["@radix-ui/*"]
+        update-types: [minor, patch]
       development-minor-and-patch:
         dependency-type: development
         update-types: [minor, patch]
@@ -20,6 +31,7 @@ updates:
         update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
+    target-branch: vercel-preview
     schedule:
       interval: weekly
     groups:
