@@ -9,6 +9,7 @@ import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Boxes,
+  CircleHelp,
   Cloud,
   FileArchive,
   HardDrive,
@@ -65,12 +66,12 @@ import {
 } from '../model/desk';
 import { DeskContextRail } from './DeskContextRail';
 import { DeskQuickActions } from './DeskQuickActions';
+import { guideChipLabel, useGuide } from '@/features/guide/client';
 import { DeskOverviewSurface } from './DeskOverviewSurface';
 import { FocusedWorkSurface } from './FocusedWorkSurface';
 import { DeskPipelineTool } from './DeskPipelineTool';
 import { DeskDialogs } from './DeskDialogs';
 import { useDeskController } from '../hooks/useDeskController';
-import { useDeskGuide } from '../hooks/useDeskGuide';
 import styles from './Desk.module.css';
 
 // Tool chunks usually arrive in well under half a second; showing text right
@@ -184,7 +185,6 @@ function DeskContent({
   storageConnections,
 }: DeskProps) {
   const artifactSceneRef = useRef<ArtifactSceneHandle>(null);
-  const deskGuide = useDeskGuide();
   const transitionToDesk = useCallback((commit: () => void) => {
     if (artifactSceneRef.current) artifactSceneRef.current.returnToDesk(commit);
     else commit();
@@ -404,6 +404,7 @@ function DeskContent({
   const presentedFocusedItem = focusedItem ?? retainedEditItem;
   const presentedWork = retainedEditItem && !visibleWork.some((item) => item.id === retainedEditItem.id)
     ? [...visibleWork, retainedEditItem] : visibleWork;
+  const guide = useGuide({ scope: persistenceScope, canInvite: !projection.isLoading && Math.max(workItems.length, presentedWork.length) === 0 });
   const primarySelectedSet = visibleWork.find((item) => selectedDeskIds.includes(item.id)) ?? null;
   const creatorSurface = deriveCreatorSurfaceContext({
     session: interactionSession,
@@ -628,6 +629,7 @@ function DeskContent({
             onClick={() => projection.router.push(`/account?${new URLSearchParams({ focus: `set:${artifactEditSession.setId}`, artifact: artifactEditSession.card.uniqueId })}`)}
           /> : null}
           <EnvironmentStatus label={saveStatusLabel} compactLabel={browserSaveStatus === 'failed' ? 'Save failed' : browserSaveStatus === 'saving' ? 'Saving locally' : 'Saved locally'} tone={browserSaveStatus === 'failed' ? 'danger' : browserSaveStatus === 'saving' ? 'warning' : 'success'} onClick={requestBrowserWorkspaceRecovery} title="Open browser workspace, recovery, and backup tools" />
+          <EnvironmentStatus label={guideChipLabel(guide.state)} compactLabel="Guide" icon={CircleHelp} tone="neutral" onClick={guide.panelOpen ? guide.closePanel : guide.openPanel} title="Open the CardForge Guide" />
           <EnvironmentStatus label={storageStatusLabel} compactLabel={storageHasIssue ? 'Check storage' : storageNeedsAttention ? 'Checking storage' : 'Storage'} icon={HardDrive} tone={storageNeedsAttention ? 'warning' : 'success'} onClick={() => setStorageOpen(true)} title="Open Locations & connections" />
           <EnvironmentStatus label={projection.isLoading ? 'Refreshing workspace' : `${visibleWork.length} visible work`} compactLabel={projection.isLoading ? 'Refreshing' : `${visibleWork.length} visible`} tone={projection.isLoading ? 'warning' : 'neutral'} />
           <OutputActivityStatus />
@@ -796,8 +798,7 @@ function DeskContent({
             onDelete={setPendingDeleteWork}
             onCreate={openCreateMenu}
             onRetry={refreshDeskSources}
-            isSignedIn={isSignedIn}
-            guide={deskGuide}
+            guide={guide}
             onNavigate={projection.router.push}
           />
         </div>

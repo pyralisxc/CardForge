@@ -1,0 +1,129 @@
+/* The Guide is a dismissible card over the Desk. It never blocks the Desk and is reopened from the bottom-rail chip. */
+.card {
+  position: absolute;
+  z-index: 14;
+  bottom: 0.75rem;
+  left: 0.75rem;
+  width: min(23rem, calc(100% - 1.5rem));
+  max-height: calc(100% - 4.5rem);
+  overflow-y: auto;
+  padding: 0.75rem 0.85rem;
+  border: 1px solid var(--cf-border-strong);
+  background: var(--cf-surface);
+  color: var(--cf-text);
+  box-shadow: var(--cf-panel-shadow);
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.header button {
+  width: 2.75rem;
+  height: 2.75rem;
+  margin: -0.5rem -0.6rem -0.5rem 0;
+}
+
+.title {
+  color: var(--cf-text-strong);
+}
+
+.text {
+  margin: 0.4rem 0 0;
+}
+
+.text strong {
+  color: var(--cf-text-strong);
+}
+
+.note {
+  margin: 0.4rem 0 0;
+  color: var(--cf-text-muted);
+}
+
+.reassure {
+  margin: 0.4rem 0 0;
+  color: var(--cf-text-muted);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+}
+
+.steps {
+  margin: 0.5rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.2rem;
+  list-style: none;
+}
+
+.steps li {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--cf-text-muted);
+}
+
+.steps li[data-current='true'] {
+  color: var(--cf-text-strong);
+  font-weight: 650;
+}
+
+.steps li[data-status='done'] {
+  color: var(--cf-text-muted);
+}
+
+.mark {
+  display: inline-flex;
+  width: 1rem;
+  height: 1rem;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--cf-border-strong);
+}
+
+.mark svg {
+  width: 0.7rem;
+  height: 0.7rem;
+}
+
+.link {
+  margin-left: auto;
+  border: 0;
+  background: none;
+  color: var(--cf-accent-strong);
+  cursor: pointer;
+  text-underline-offset: 4px;
+  min-height: 2.75rem;
+}
+
+.link:hover {
+  text-decoration: underline;
+}
+
+/* Phones: show only the current and skipped steps so the Desk's own actions stay in view. */
+@media (max-width: 640px) {
+  .card {
+    padding: 0.5rem 0.7rem;
+  }
+
+  .steps li:not([data-current='true']):not([data-status='skipped']) {
+    display: none;
+  }
+
+  .note,
+  .welcomeBody {
+    display: none;
+  }
+}

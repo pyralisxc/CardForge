@@ -1,0 +1,6 @@
+export { GuideSurface } from './components/GuideSurface';
+export { useGuide } from './hooks/useGuide';
+export type { GuideController } from './hooks/useGuide';
+export { GUIDE_STEPS } from './model/guideDefinition';
+export type { GuideStepId } from './model/guideDefinition';
+export { guideChipLabel } from './model/guideProgress';
