@@ -50,6 +50,14 @@ jobs:
         run: node scripts/run-ci-check.mjs --title "Production dependency audit" -- npm audit --omit=dev --audit-level=high
       - name: Run full repository gate
         run: node scripts/run-ci-check.mjs --title "Full repository gate" -- npm run verify:full
+      - if: ${{ !cancelled() }}
+        name: Retain unit timing reports
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vitest-timing
+          path: test-results/vitest-*.json
+          if-no-files-found: ignore
+          retention-days: 7
 
   browser-route:
     runs-on: ubuntu-latest

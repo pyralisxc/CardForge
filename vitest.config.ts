@@ -13,5 +13,7 @@ export default defineConfig({
     include: ['tests/product/unit/**/*.test.{ts,tsx}'],
     setupFiles: ['./vitest.setup.ts'],
     testTimeout: 15_000,
+    // CI keeps a timing report so slow files are visible (uploaded by the verify job).
+    ...(process.env.CI ? { reporters: ['default', ['json', { outputFile: 'test-results/vitest-product.json' }]] } : {}),
   },
 });
