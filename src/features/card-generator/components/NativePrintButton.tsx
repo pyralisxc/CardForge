@@ -156,7 +156,7 @@ export function NativePrintButton({ cards, paper, margin, spacing, cutLines, dup
 
   return <div className="space-y-2">
     {plan.error ? <p role="alert" className="text-xs text-[var(--cf-danger)]">{plan.error}</p> : <details onToggle={event => setPreviewOpen(event.currentTarget.open)}>
-      <summary className="cursor-pointer text-sm font-medium">Preview {layout === 'cards' ? 'card pages' : 'print sheets'} ({plan.pages.length} pages)</summary>
+      <summary className="cursor-pointer text-sm font-medium">Preview {layout === 'cards' ? 'card pages' : 'print sheets'} ({plan.pages.length} {plan.pages.length === 1 ? 'page' : 'pages'})</summary>
       <p className="text-xs text-muted-foreground">Showing the first {Math.min(2, plan.pages.length)} pages. The browser's print dialog controls the final paper and scaling.</p>
       {previewOpen ? <div className="flex flex-wrap gap-3 overflow-auto p-2">{plan.pages.slice(0, 2).map((page, index) => <div key={index} style={{ width: 260, height: 260 * page.heightMm / page.widthMm }}><div style={{ zoom: 260 / (page.widthMm * 96 / 25.4) }}><PrintPages pages={[page]} cutLines={layout === 'sheets' && cutLines} highlightColor={highlightColor} watermark={watermark} preview /></div></div>)}</div> : null}
     </details>}
