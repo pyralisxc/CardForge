@@ -6,7 +6,7 @@ const state = vi.hoisted(() => ({
   updates: vi.fn(),
   updateProfile: vi.fn(),
   profile: null as Record<string, unknown> | null,
-  emails: [] as Array<{ emailAddress: string }>,
+  emails: [] as Array<{ emailAddress: string; verification?: { status: string } }>,
   metadata: {} as Record<string, unknown>,
 }));
 
@@ -98,14 +98,14 @@ beforeEach(() => {
 
 describe('owner grants share the Stripe projection lock', () => {
   it('refuses to claim revocation of an environment grant with no profile to deactivate', async () => {
-    state.emails = [{ emailAddress: 'person@example.test' }];
+    state.emails = [{ emailAddress: 'person@example.test', verification: { status: 'verified' } }];
     process.env.CARDFORGE_CONTRIBUTOR_ACCOUNT_EMAILS = 'person@example.test';
     await expect(updateOwnerPerson({ userId: 'user_one', action: 'revoke' })).rejects.toMatchObject({ status: 409 });
     expect(state.updates).not.toHaveBeenCalled();
   });
 
   it('reports a retained environment grant when disabling its existing profile', async () => {
-    state.emails = [{ emailAddress: 'person@example.test' }];
+    state.emails = [{ emailAddress: 'person@example.test', verification: { status: 'verified' } }];
     process.env.CARDFORGE_CONTRIBUTOR_ACCOUNT_EMAILS = 'person@example.test';
     state.profile = { clerk_user_id: 'user_one', status: 'active' };
     const result = await updateOwnerPerson({ userId: 'user_one', action: 'revoke' });
@@ -115,7 +115,7 @@ describe('owner grants share the Stripe projection lock', () => {
 
   it('uses effective deployment authority when saving an unchanged account and profile', async () => {
     state.metadata.cardforgeAccess = 'free';
-    state.emails = [{ emailAddress: 'person@example.test' }];
+    state.emails = [{ emailAddress: 'person@example.test', verification: { status: 'verified' } }];
     process.env.CARDFORGE_CONTRIBUTOR_ACCOUNT_EMAILS = 'person@example.test';
     state.profile = { clerk_user_id: 'user_one', status: 'suspended' };
     await updateOwnerPerson({ userId: 'user_one', account: { commercialPlan: 'designer', contributor: true, owner: false, note: '' },

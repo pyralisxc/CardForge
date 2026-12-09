@@ -1,10 +1,10 @@
 import { isClerkAuthConfigured } from '@/features/account/server';
-import { resolveOwnerAccess, type OwnerAccess } from '@/domain/entitlements';
+import { resolveOwnerAccess, verifiedEmailAddresses, type ClerkEmailLike, type OwnerAccess } from '@/domain/entitlements';
 import { getCurrentCardforgeUserAccess } from '@/features/account/server';
 
 interface CurrentUserLike {
   id: string;
-  emailAddresses: Array<{ emailAddress: string }>;
+  emailAddresses: ClerkEmailLike[];
   primaryEmailAddress?: { emailAddress: string } | null;
   publicMetadata?: Record<string, unknown>;
   privateMetadata?: Record<string, unknown>;
@@ -18,7 +18,7 @@ export const resolveCurrentOwnerAccess = (
     return { isOwner: false, source: 'none', userId: null, email: null };
   }
 
-  const emailAddresses = user?.emailAddresses.map((email) => email.emailAddress) ?? [];
+  const emailAddresses = verifiedEmailAddresses(user?.emailAddresses);
   const access = resolveOwnerAccess({
     authConfigured,
     isSignedIn: Boolean(user),

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({
-  user: null as null | { id: string; emailAddresses: { emailAddress: string }[]; privateMetadata: Record<string, unknown> },
+  user: null as null | { id: string; emailAddresses: { emailAddress: string }[]; primaryEmailAddress?: { emailAddress: string }; privateMetadata: Record<string, unknown> },
   discover: vi.fn(),
   collect: vi.fn(),
   checkoutCreate: vi.fn(),
@@ -39,7 +39,7 @@ beforeEach(() => {
   process.env.STRIPE_CREATOR_PASS_PRICE_ID = 'price_creator';
   process.env.STRIPE_DESIGNER_PASS_PRICE_ID = 'price_designer';
   process.env.NEXT_PUBLIC_APP_URL = 'https://cardforge.example';
-  h.user = { id: 'user_1', emailAddresses: [{ emailAddress: 'ada@example.test' }], privateMetadata: {} };
+  h.user = { id: 'user_1', emailAddresses: [{ emailAddress: 'ada@example.test' }], primaryEmailAddress: { emailAddress: 'ada@example.test' }, privateMetadata: {} };
   h.discover.mockResolvedValue(facts([], []));
   h.checkoutCreate.mockResolvedValue({ url: 'https://checkout.stripe.test/s' });
   h.portalCreate.mockResolvedValue({ url: 'https://billing.stripe.test/p' });

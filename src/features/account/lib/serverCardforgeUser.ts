@@ -6,7 +6,7 @@ import {
   resolveAccountEntitlement,
   type AccountEntitlement,
 } from '@/features/account/lib/accountEntitlement';
-import { resolveOwnerAccess, type OwnerAccess } from '@/domain/entitlements';
+import { resolveOwnerAccess, verifiedEmailAddresses, type ClerkEmailLike, type OwnerAccess } from '@/domain/entitlements';
 import { resolveWithTimeoutOrThrow } from '@/shared/asyncTimeout';
 
 const CLERK_USER_READ_TIMEOUT_MS = 3000;
@@ -15,7 +15,7 @@ type Metadata = Record<string, unknown>;
 
 interface ClerkUserLike {
   id: string;
-  emailAddresses: Array<{ emailAddress: string }>;
+  emailAddresses: ClerkEmailLike[];
   primaryEmailAddress?: { emailAddress: string } | null;
   firstName?: string | null;
   lastName?: string | null;
@@ -73,7 +73,7 @@ export const resolveOwnerAccessForServerUser = (
 };
 
 const toCardforgeUserFromClerk = (user: ClerkUserLike): CardforgeServerUser => {
-  const emailAddresses = user.emailAddresses.map((email) => email.emailAddress).filter(Boolean);
+  const emailAddresses = verifiedEmailAddresses(user.emailAddresses);
   return {
     id: user.id,
     email: user.primaryEmailAddress?.emailAddress ?? emailAddresses[0] ?? null,
