@@ -43,7 +43,6 @@ export { PublicSiteShell } from './components/PublicSiteShell';
 export { PublicSiteOwnerLiveControls, OwnerPageEditorStateContext } from './components/PublicSiteOwnerLiveControls';
 export { LiveExampleGallery } from './components/LiveExampleGallery';
 export { OutcomeHero } from './components/OutcomeHero';
-export { StudioProductProof } from './components/StudioProductProof';
 export { InteractiveStudioShowcase } from './components/InteractiveStudioShowcase';
 export { WorkflowProof } from './components/WorkflowProof';
 export { AccessComparison } from './components/AccessComparison';
