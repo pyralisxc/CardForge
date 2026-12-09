@@ -79,6 +79,14 @@ Local browser work is not a CardForge metered allowance. Do not add proactive lo
 
 Do not add speculative guards for impossible states. A new failure branch must correspond to a real I/O, trust, persistence, concurrency, provider, validation, permission, or enforced-cap boundary and must leave authored work unchanged or recoverable.
 
+## UI map and browser-check rule
+
+Do not launch a live browser to explore the product. Run the Playwright specs and inspect only a failing test's trace or screenshot (`trace: retain-on-failure`, `screenshot: only-on-failure`; never record otherwise). `tests/product/workflows/guest-journey.spec.ts` freezes the guest journey (open `.cardforge` Set, reload, PNG and Tabletop ZIP, print) at desktop and iPhone 13 widths; run it with `npx playwright test guest-journey` and add new journeys beside it, tagged `@golden` (the only tag CI runs for changed specs). Reuse `helpers/journeyGuards.ts` (console/network/overflow guards) and `helpers/projectScaleBrowser.ts` (seeded workspaces). Assert with roles, `toMatchAriaSnapshot`, and bounding-box/overflow checks, not pixel baselines.
+
+Routes (`src/app/`): `/` landing; `/account` the Desk (guest and signed-in; Sets, cards, Output, plans, profile); `/studio` template authoring; `/plans`, `/how-it-works`, `/about`, `/roadmap`, `/updates`, `/contact`, legal pages; `/sign-in`, `/sign-up`; `/owner` owner tools; `/mcp*`, `/saved-source-preview`, `/pipeline-candidate-review` preview/review surfaces; `/api/**` provider and domain routes.
+
+Selector conventions on the Desk: prefer accessible names (`getByRole`). Stable hooks: `button[data-artifact-id]` (a card), `[data-desk="overview"]`, `[data-desk-arrival-phase="ready"]`, `[data-desk-context-rail]`, `[data-artifact-edit-workspace]`, `[data-scene-artifact]`; `data-testid` only where no role fits (`single-card-export-trigger`, `single-card-export-png-front`, `layout-studio-panel`, `generator-panel`, `studio-ready`). Output opens from the `Output` button (desktop) or `More Set actions` > `Output` (mobile).
+
 ## Roadmap and completed work
 
 The CardForge Google Drive product wiki owns greater future product direction; `docs/product-direction.md` records the branch-local product model, interaction context, and relevant delivery boundaries. The live `/roadmap` and Supabase roadmap tables own publicly presented future/completed capability status and votes. Development Intelligence may describe current repository structure, but it owns no future product intent. Reconcile material differences among the blueprint, branch context, and public roadmap without presenting planned capability as shipped. When an official roadmap capability ships, mark it `shipped` so it appears as completed history while preserving votes. Do not leave completed work `planned` or `in_progress`. Delete only mistaken/duplicate rows when history has no value; normal completed roadmap records should remain shipped.
