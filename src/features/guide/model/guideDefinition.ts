@@ -7,18 +7,18 @@
 export const GUIDE_STEPS = [
   { id: 'start-deck', title: 'Start from the 52-card deck', goal: 'Make your own copy of the Standard 52-card deck. Changing your copy never changes the published original.' },
   { id: 'open-set', title: 'Open your Set', goal: 'Open the Set to work with the cards inside it. Back to Desk brings you home.' },
-  { id: 'edit-card', title: 'Change one card', goal: 'Open a card, choose Edit and change its Card Title. Only that card changes.', deeper: 'Every field on a card is editable. The title is just the easiest place to start.' },
-  { id: 'template-look', title: 'Change the look of all 52', goal: 'Open the Template these cards use and change a border color. Every card using it changes together, and their titles stay.', deeper: 'Template Design also lets you add and arrange fields and layers whenever you want more.' },
-  { id: 'generate-list', title: 'Make cards from a list', goal: 'Paste three rows and Generate adds them as new cards. Check the preview before you add them.', deeper: 'You can also match columns by hand, or revise cards you already have from a file.' },
+  { id: 'edit-card', title: 'Change one card', goal: 'Open a card, choose Edit and change its Card Title. Only that card changes.', anchor: 'edit-card', where: 'Open a Set, then select a card; Edit appears in the bar above.', deeper: 'Every field on a card is editable. The title is just the easiest place to start.' },
+  { id: 'template-look', title: 'Change the look of all 52', goal: 'Open the Template these cards use and change a border color. Every card using it changes together, and their titles stay.', anchor: 'design-template', where: 'Open a Set; Design is in the bar above.', deeper: 'Template Design also lets you add and arrange fields and layers whenever you want more.' },
+  { id: 'generate-list', title: 'Make cards from a list', goal: 'Paste three rows and Generate adds them as new cards. Check the preview before you add them.', anchor: 'generate', where: 'Open a Set; Generate is in the bar above.', deeper: 'You can also match columns by hand, or revise cards you already have from a file.' },
   { id: 'keep-copy', title: 'Keep an editable copy', goal: 'Download a .cardforge file. It reopens anywhere and doubles as your backup.' },
-  { id: 'output', title: 'Make something to print or share', goal: 'Open Output and pick PNG, PDF or ZIP files. Your Set stays on the Desk.' },
+  { id: 'output', title: 'Make something to print or share', goal: 'Open Output and pick PNG, PDF or ZIP files. Your Set stays on the Desk.', anchor: 'output', where: 'Open a Set; Output is in the bar above.' },
   { id: 'heart', title: 'Heart what you love', goal: 'Browse published Sets and assets and heart the ones you like. Hearts show creators what people enjoy.' },
   { id: 'roadmap-vote', title: 'Vote on what comes next', goal: 'Open the roadmap and vote on an item. One account gets one vote per item, which keeps the board honest. You can change or withdraw a vote later.' },
   { id: 'roadmap-suggest', title: 'Suggest a feature', goal: 'Add one focused idea to the roadmap so others can vote on it. Keep it small enough to answer with a quick yes or no.' },
 ] as const;
 
 export type GuideStepId = typeof GUIDE_STEPS[number]['id'];
-export type GuideStep = typeof GUIDE_STEPS[number];
+export interface GuideStep { id: GuideStepId; title: string; goal: string; deeper?: string; anchor?: string; where?: string }
 export const GUIDE_STEP_IDS: readonly GuideStepId[] = GUIDE_STEPS.map((step) => step.id);
 
 export const GUIDES = [
@@ -31,4 +31,4 @@ export const GUIDE_IDS: readonly GuideId[] = GUIDES.map((guide) => guide.id);
 export const DEFAULT_GUIDE_ID: GuideId = 'first-set';
 export const getGuide = (id: GuideId) => GUIDES.find((guide) => guide.id === id) ?? GUIDES[0];
 export const getGuideSteps = (id: GuideId): readonly GuideStep[] =>
-  getGuide(id).stepIds.map((stepId) => GUIDE_STEPS.find((step) => step.id === stepId)).filter((step): step is GuideStep => Boolean(step));
+  getGuide(id).stepIds.map((stepId) => (GUIDE_STEPS as readonly GuideStep[]).find((step) => step.id === stepId)).filter((step): step is GuideStep => Boolean(step));

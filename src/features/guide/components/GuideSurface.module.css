@@ -154,3 +154,22 @@
   outline: 2px solid var(--cf-accent-strong, currentColor);
   outline-offset: 2px;
 }
+
+.outline {
+  position: fixed;
+  z-index: 60;
+  pointer-events: none;
+  border: 2px solid var(--cf-accent-strong, currentColor);
+  border-radius: 0.5rem;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cf-accent-strong, currentColor) 25%, transparent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .outline {
+    animation: guide-outline-pulse 1.8s ease-in-out infinite;
+  }
+}
+
+@keyframes guide-outline-pulse {
+  50% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--cf-accent-strong, currentColor) 10%, transparent); }
+}
