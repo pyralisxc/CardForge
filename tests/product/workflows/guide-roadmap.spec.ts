@@ -17,12 +17,13 @@ test('@golden a roadmap step announced on the Roadmap shows in the Developer gui
   const panel = page.getByRole('complementary', { name: 'CardForge Guide', exact: true });
   await expect(panel).toBeVisible();
   await panel.getByRole('button', { name: 'Talk with the developers', exact: true }).click();
-  await expect(panel).toContainText('Guide · 1 of 2');
+  await expect(panel).toContainText('Guide · 1 of 3');
   await expect(panel.getByRole('listitem').filter({ hasText: 'Vote on what comes next (done)' })).toHaveCount(1);
   // The step offers a way to the Roadmap, the place where the action happens.
   await panel.getByRole('button', { name: 'Talk with the developers', exact: true }).click();
+  await panel.getByRole('button', { name: 'Skip this step', exact: true }).click(); // Heart comes first in this guide and is not part of this check
   await expect(panel.getByRole('link', { name: 'Open the Roadmap', exact: true })).toHaveAttribute('href', '/roadmap');
   // The chip follows the guide that is showing, and the choice survives reload.
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await expect(chip(page)).toHaveText(/Guide · 1 of 2/);
+  await expect(chip(page)).toHaveText(/Guide · 1 of 3/);
 });
