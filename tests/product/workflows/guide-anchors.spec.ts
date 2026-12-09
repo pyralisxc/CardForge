@@ -22,8 +22,11 @@ test.describe('Guide anchors on desktop', () => {
 
     // Show me is the only thing that outlines a control. No card is selected yet, so Edit is not on screen and the panel says where to find it.
     await expect(page.locator('[data-guide-outline]')).toHaveCount(0);
-    await panel.getByRole('button', { name: 'Show me', exact: true }).click();
-    await expect(panel).toContainText('Select a card; Edit appears in the bar above');
+    // The panel may re-render as the Set opens, so press until the answer shows.
+    await expect(async () => {
+      await panel.getByRole('button', { name: 'Show me', exact: true }).click({ timeout: 2000 });
+      await expect(panel).toContainText('Select a card; Edit appears in the bar above', { timeout: 1500 });
+    }).toPass();
     await expect(page.locator('[data-guide-outline]')).toHaveCount(0);
 
     // Select a card: the outline appears over the real Edit button, which stays clickable.

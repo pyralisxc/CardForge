@@ -20,7 +20,10 @@ export interface GuideController {
   /** Steps the person just finished and has not moved on from: the coach card shows their Done lines and Next. */
   justDone: GuideStepId[];
   /** Next: leave the Done line for the following step. */
-  next: () => void;
+  next: (following?: GuideStepId | null) => void;
+  /** The step whose control Show me is outlining. Lives here, not in the panel, because the panel remounts when a Set opens. */
+  showFor: GuideStepId | null;
+  show: (id: GuideStepId | null) => void;
   start: () => void;
   declineWelcome: () => void;
   openPanel: () => void;
@@ -42,6 +45,7 @@ export function useGuide({ scope, canInvite }: { scope: string; canInvite: boole
   const [readable, setReadable] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
   const [justDone, setJustDone] = useState<GuideStepId[]>([]);
+  const [showFor, setShowFor] = useState<GuideStepId | null>(null);
   const latest = useRef(state);
   latest.current = state;
 
@@ -50,6 +54,7 @@ export function useGuide({ scope, canInvite }: { scope: string; canInvite: boole
     setReadable(false);
     setPanelOpen(false);
     setJustDone([]);
+    setShowFor(null);
     void readProjectPreferenceSafely<unknown>(key).then((result) => {
       if (cancelled || result.kind === 'unavailable') return;
       setState(result.kind === 'available' ? parseGuideState(result.value) : INITIAL_GUIDE_STATE);
@@ -76,7 +81,9 @@ export function useGuide({ scope, canInvite }: { scope: string; canInvite: boole
     welcomeVisible: readable && canInvite && state.welcome === 'pending',
     panelOpen,
     justDone,
-    next: () => setJustDone([]),
+    next: (following) => { setJustDone([]); if (following !== undefined) setShowFor(following); },
+    showFor,
+    show: setShowFor,
     start: () => { apply(startGuide); setPanelOpen(true); },
     declineWelcome: () => apply(dismissWelcome),
     openPanel: () => setPanelOpen(true),
@@ -85,5 +92,5 @@ export function useGuide({ scope, canInvite }: { scope: string; canInvite: boole
     select: (id) => { setJustDone([]); apply((current) => selectGuide(current, id)); },
     skip: (id) => apply((current) => skipStep(current, id)),
     reopen: (id) => apply((current) => reopenStep(current, id)),
-  }), [apply, canInvite, complete, justDone, panelOpen, readable, state]);
+  }), [apply, canInvite, complete, justDone, panelOpen, readable, showFor, state]);
 }

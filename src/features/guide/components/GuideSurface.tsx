@@ -2,11 +2,10 @@
 
 import { Check, Minus, X } from 'lucide-react';
 import Link from 'next/link';
-import { useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { GuideOutline, useGuideAnchor, useGuideText } from './GuideCoachMark';
-import { GUIDES, getGuide, getGuideSteps, type GuideStep, type GuideStepId } from '../model/guideDefinition';
+import { GUIDES, getGuide, getGuideSteps, type GuideStep } from '../model/guideDefinition';
 import { doneCount, nextStepId } from '../model/guideProgress';
 import type { GuideController } from '../hooks/useGuide';
 import styles from './GuideSurface.module.css';
@@ -62,7 +61,7 @@ function GuidePanel({ guide }: { guide: GuideController }) {
   const current = steps.find((step) => step.id === currentId);
   const finished = steps.filter((step) => guide.justDone.includes(step.id));
   // Show me outlines the real control only when asked (or after Next). It never presses anything.
-  const [showFor, setShowFor] = useState<GuideStepId | null>(null);
+  const { showFor, show: setShowFor } = guide;
   const showing = !finished.length && current !== undefined && showFor === current.id;
   const anchor = useGuideAnchor(current?.path, showing);
   return <aside className={styles.card} aria-label="CardForge Guide" data-guide="panel">
@@ -85,7 +84,7 @@ function GuidePanel({ guide }: { guide: GuideController }) {
       })}
     </ol>
     {finished.length
-      ? <CoachDone steps={finished} onNext={() => { setShowFor(nextStepId(guide.state)); guide.next(); }} />
+      ? <CoachDone steps={finished} onNext={() => guide.next(nextStepId(guide.state))} />
       : current
         ? <CoachStep step={current} anchor={anchor} defined={guide.state.defined.includes(current.id)} showing={showing} onShow={() => setShowFor(current.id)} onSkip={() => guide.skip(current.id)} />
         : <p className={styles.text}>You&apos;ve been through every step of this guide. Reopen any skipped step above, or replay one whenever you like.</p>}
