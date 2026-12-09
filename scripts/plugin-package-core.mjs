@@ -5,7 +5,7 @@ import JSZip from 'jszip';
 
 const ROOT = process.cwd();
 const PRODUCTION = 'https://cardforges.com';
-const PREVIEW = 'https://card-forge-git-vercel-preview-pyralis-projects.vercel.app';
+const PREVIEW = 'https://preview.cardforges.com';
 const DATE = new Date('1980-01-01T00:00:00.000Z');
 const PRODUCTS = {
   studio: { id: 'cardforge-studio', label: 'CardForge Studio', endpoint: '/mcp',

@@ -24,7 +24,7 @@ Finished-looking results come from CardForge's own structure, not from filler. P
 
 ## Capability rule
 
-Use `get_cardforge_capabilities` when the account tier, project capability, Contributor/Owner role, or allowed workflow matters. Normal signed-in customers can use private Studio/card collaboration and connected-project tools. Forge Review, shared-library publication, and owner operations remain separately scope-gated; never imply higher privileges merely because those capabilities exist in CardForge.
+Use `get_cardforge_capabilities` when the account tier, project capability, or allowed workflow matters. Normal signed-in customers can use private Studio/card collaboration and connected-project tools. Publication and site operations are not part of this connector; never imply higher privileges.
 
 When continuing prior agent work without a known document id, use `list_agent_working_documents` before creating another draft.
 

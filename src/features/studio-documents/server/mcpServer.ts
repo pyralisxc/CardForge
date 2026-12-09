@@ -59,7 +59,7 @@ export const cardForgeMcpHandler = createMcpHandler(
       'After creation and after meaningful revisions or artwork changes, call preview_template_draft so the user can visually inspect the current canonical CardForge composition in chat. Check displayImages: response-budgeted reduced displays are not byte-identical to the full canonical artifacts described separately by renderArtifact. Inspect its assetBindings, imageElements, borderedTextElementIds, and warnings; resolve any binding warning before calling the draft finished.',
       'Use get_editable_template and update_editable_template against the current revision when another pass materially improves the design or the user requests changes. Re-preview the same draft until they are satisfied.',
       'Only after visual approval should the user open the Studio link. Opening an agent draft installs or updates the same Template in the user personal local Template library rather than publishing it or creating revision copies.',
-      'Never claim a private Template is published. Forge Review and the contribution Pipeline are separate explicit steps.',
+      'Never claim a private Template is published. This connector cannot publish or submit anything.',
     ].join(' '),
     maxSubscriptions: 0,
   },
