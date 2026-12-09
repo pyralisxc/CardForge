@@ -13,11 +13,19 @@ export const playwrightPatternsForSpecs = (specs, root = process.cwd()) => {
   });
 };
 
+// Changed specs run only their @golden tests (the guard that matters); the rest
+// of a touched file belongs to the scheduled and release-candidate lanes.
+export const playwrightArgsForSpecs = (specs, { root = process.cwd(), shard = '' } = {}) => {
+  if (shard && !/^[1-9]\d*\/[1-9]\d*$/u.test(shard)) throw new Error(`Invalid shard: ${shard}`);
+  return ['test', ...playwrightPatternsForSpecs(specs, root), '--grep', '@golden', '--workers=1', '--pass-with-no-tests', ...(shard ? [`--shard=${shard}`] : [])];
+};
+
 if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
   try {
-    const patterns = playwrightPatternsForSpecs(JSON.parse(process.env.CHANGED_BROWSER_SPECS ?? '[]'));
-    if (patterns.length) {
-      const result = spawnSync(process.execPath, ['node_modules/@playwright/test/cli.js', 'test', ...patterns, '--workers=1'], { stdio: 'inherit' });
+    const specs = JSON.parse(process.env.CHANGED_BROWSER_SPECS ?? '[]');
+    if (specs.length) {
+      const args = playwrightArgsForSpecs(specs, { shard: process.env.CARDFORGE_BROWSER_SHARD ?? '' });
+      const result = spawnSync(process.execPath, ['node_modules/@playwright/test/cli.js', ...args], { stdio: 'inherit' });
       if (result.error) throw result.error;
       process.exitCode = result.status ?? 1;
     }

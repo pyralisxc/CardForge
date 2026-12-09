@@ -53,8 +53,14 @@ const HIGH_RISK_FEATURES = new Map([
 
 const toPosixPath = (value) => value.replaceAll('\\', '/').replace(/^\.\//u, '');
 
+// Server-only code (route handlers, MCP, feature `server/` folders) is proven by
+// the unit/infrastructure lanes; browser journeys run against seeded fixtures and
+// never exercise it, so it must not start the browser lane.
+const SERVER_ONLY_PATH = /^src\/(?:app\/(?:api|mcp)\/|features\/[^/]+\/server\/)/u;
+
 export const specializedJobsForPath = (inputPath) => {
   const filePath = toPosixPath(inputPath);
+  if (SERVER_ONLY_PATH.test(filePath)) return [];
   const browserSurface = (
     /^src\//u.test(filePath)
     || /^tests\/product\/(?:fixtures|hosted-smoke|workflows)\//u.test(filePath)
@@ -80,6 +86,7 @@ const FEATURE_SMOKE = {
   'template-editor': ['design', 'desk', 'output'],
   'card-generator': ['output', 'design', 'desk'],
   'studio-documents': ['output', 'account'],
+  'public-site': ['site'], marketing: ['site'], 'marketing-content': ['site'], roadmap: ['site'], contact: ['site'], legal: ['site'], 'brand-presentation': ['site'], 'business-identity': ['site'],
 };
 
 // Unknown and shared browser surfaces deliberately run all small smoke journeys.
@@ -89,13 +96,33 @@ export const browserSmokeForPaths = (changedPaths, { all = false } = {}) => {
   for (const changedPath of changedPaths) {
     const filePath = toPosixPath(changedPath);
     if (specializedJobsForPath(filePath).length === 0) continue;
+    // A changed spec runs itself (its @golden tests); it does not drag in the whole smoke set.
+    if (filePath.startsWith(SMOKE_ROOT) && filePath.endsWith('.spec.ts')) continue;
     const feature = /^src\/features\/([^/]+)\//u.exec(filePath)?.[1];
-    const groups = !filePath.includes('/server/') && feature && FEATURE_SMOKE[feature];
+    const groups = feature && FEATURE_SMOKE[feature];
     const files = groups ? groups.flatMap((group) => BROWSER_SMOKE[group].map((file) => SMOKE_ROOT + file)) : ALL_BROWSER_SMOKE;
     for (const file of files) selected.add(file);
   }
   return [...selected].sort();
 };
+
+// Rough shard sizing: about 16 browser tests per shard, at most 4 shards. The
+// per-test cost is not yet measured; adjust once CI timing reports exist.
+const TESTS_PER_SHARD = 16;
+const MAXIMUM_SHARDS = 4;
+
+const countTaggedTests = async (root, files, tag) => {
+  let count = 0;
+  for (const file of files) {
+    try {
+      const source = await readFile(path.join(root, file), 'utf8');
+      count += source.split('\n').filter((line) => /\btest(?:\.\w+)?\(/u.test(line) && line.includes(tag)).length;
+    } catch { count += TESTS_PER_SHARD; }
+  }
+  return count;
+};
+
+export const browserShardCount = (testCount) => Math.min(MAXIMUM_SHARDS, Math.max(1, Math.ceil(testCount / TESTS_PER_SHARD)));
 
 const areaForFeature = (feature) => FEATURE_AREAS.find(({ features }) => features.includes(feature));
 
@@ -219,6 +246,9 @@ export const buildAffectedVerification = async ({ root, changedPaths, allBrowser
 
   const changedBrowserSpecs = normalizedPaths.filter((file) => file.startsWith('tests/product/workflows/') && file.endsWith('.spec.ts') && existsSync(path.join(root, file)));
   const browserSmoke = browserSmokeForPaths(normalizedPaths, { all: allBrowserSmoke }).filter((file) => !changedBrowserSpecs.includes(file));
+  const browserShards = browserShardCount(
+    await countTaggedTests(root, browserSmoke, '@preview') + await countTaggedTests(root, changedBrowserSpecs, '@golden'),
+  );
   const riskOrder = { routine: 0, product: 1, high: 2 };
   const risk = classifications.reduce(
     (highest, classification) => riskOrder[classification.risk] > riskOrder[highest] ? classification.risk : highest,
@@ -234,6 +264,7 @@ export const buildAffectedVerification = async ({ root, changedPaths, allBrowser
     providerVerification: [...new Set(classifications.map(({ providerVerification }) => providerVerification).filter(Boolean))].sort(),
     browserSmoke,
     changedBrowserSpecs,
+    browserShards,
     specializedJobs: [...new Set(normalizedPaths.flatMap(specializedJobsForPath))].sort(),
     fullGateRequired: normalizedPaths.length > 0,
   };
@@ -276,7 +307,8 @@ const printResult = (result) => {
   console.log(`Provider verification: ${result.providerVerification.join(', ') || 'none'}`);
   console.log(`Specialized CI: ${result.specializedJobs.join(', ') || 'none'}`);
   console.log(`Browser smoke: ${result.browserSmoke.join(', ') || 'none'}`);
-  console.log(`Changed browser specs: ${result.changedBrowserSpecs.join(', ') || 'none'}`);
+  console.log(`Changed browser specs (@golden only): ${result.changedBrowserSpecs.join(', ') || 'none'}`);
+  console.log(`Browser shards: ${result.browserShards}`);
   console.log(`Full gate before PR: ${result.fullGateRequired ? 'yes' : 'no'}`);
   if (result.docs.length > 0) console.log(`Read: ${result.docs.join(', ')}`);
   if (result.tests.length > 0) {
@@ -328,6 +360,8 @@ if (isDirectExecution) {
         `browser_golden=${result.browserSmoke.length + result.changedBrowserSpecs.length > 0}`,
         `browser_smoke_files=${result.browserSmoke.join(' ')}`,
         `browser_changed_specs=${JSON.stringify(result.changedBrowserSpecs)}`,
+        `browser_shards=${JSON.stringify(Array.from({ length: result.browserShards }, (_, index) => index + 1))}`,
+        `browser_shard_total=${result.browserShards}`,
         `risk=${result.risk}`,
         `changed_count=${result.changedPaths.length}`,
         '',

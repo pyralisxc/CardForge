@@ -43,14 +43,23 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: node scripts/run-ci-check.mjs --title "Dependency install" -- npm ci
-      - name: Audit production dependencies
+      - name: Audit production dependencies (advisory)
+        # Advisory: a registry advisory or outage must not block unrelated PRs.
+        # The failure still shows in the step summary; Dependabot owns the fix.
+        continue-on-error: true
         run: node scripts/run-ci-check.mjs --title "Production dependency audit" -- npm audit --omit=dev --audit-level=high
       - name: Run full repository gate
         run: node scripts/run-ci-check.mjs --title "Full repository gate" -- npm run verify:full
 
-  browser-golden:
+  browser-route:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 5
+    outputs:
+      browser_golden: ${{ steps.route.outputs.browser_golden }}
+      browser_smoke_files: ${{ steps.route.outputs.browser_smoke_files }}
+      browser_changed_specs: ${{ steps.route.outputs.browser_changed_specs }}
+      browser_shards: ${{ steps.route.outputs.browser_shards }}
+      browser_shard_total: ${{ steps.route.outputs.browser_shard_total }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -62,35 +71,70 @@ jobs:
         run: node scripts/report-affected-verification.mjs --base "$CARDFORGE_VERIFY_BASE" --github-output
       - if: steps.route.outputs.browser_golden != 'true'
         run: echo "No browser-owned surface changed; browser setup and tests were skipped." >> "$GITHUB_STEP_SUMMARY"
-      - if: steps.route.outputs.browser_golden == 'true'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+
+  browser-shard:
+    needs: browser-route
+    if: needs.browser-route.outputs.browser_golden == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.browser-route.outputs.browser_shards) }}
+    env:
+      # Browser journeys run against a production build so route compilation never
+      # happens inside a test timeout. The access mode reproduces the dev-server default.
+      CARDFORGE_E2E_SERVER: production
+      CARDFORGE_E2E_BROWSER: 'true'
+      CARDFORGE_ACCESS_MODE: contributor
+      NEXT_PUBLIC_CARDFORGE_ACCESS_MODE: contributor
+      CARDFORGE_BROWSER_SHARD: ${{ matrix.shard }}/${{ needs.browser-route.outputs.browser_shard_total }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
           cache: npm
-      - if: steps.route.outputs.browser_golden == 'true'
-        name: Install dependencies
+      - name: Install dependencies
         run: node scripts/run-ci-check.mjs --title "Browser dependency install" -- npm ci
-      - if: steps.route.outputs.browser_golden == 'true'
-        name: Install test browsers
+      - name: Install test browsers
         run: node scripts/run-ci-check.mjs --title "Browser install" -- npx playwright install --with-deps chromium chrome
-      - if: steps.route.outputs.browser_smoke_files != ''
+      - name: Build production app
+        run: node scripts/run-ci-check.mjs --title "Browser production build" -- npm run build
+      - if: needs.browser-route.outputs.browser_smoke_files != ''
         name: Run affected browser smoke
         env:
-          BROWSER_SMOKE_FILES: ${{ steps.route.outputs.browser_smoke_files }}
-        run: node scripts/run-ci-check.mjs --title "Affected browser smoke" -- npm run smoke:preview -- $BROWSER_SMOKE_FILES
-      - if: steps.route.outputs.browser_changed_specs != '[]'
-        name: Run changed browser specifications
+          BROWSER_SMOKE_FILES: ${{ needs.browser-route.outputs.browser_smoke_files }}
+        run: node scripts/run-ci-check.mjs --title "Affected browser smoke (shard ${{ matrix.shard }})" -- npm run smoke:preview -- $BROWSER_SMOKE_FILES --shard="$CARDFORGE_BROWSER_SHARD" --pass-with-no-tests
+      - if: needs.browser-route.outputs.browser_changed_specs != '[]'
+        name: Run changed browser specifications (@golden only)
         env:
-          CHANGED_BROWSER_SPECS: ${{ steps.route.outputs.browser_changed_specs }}
-        run: node scripts/run-ci-check.mjs --title "Changed browser specifications" -- node scripts/run-changed-browser-specs.mjs
-      - if: ${{ !cancelled() && steps.route.outputs.browser_golden == 'true' }}
+          CHANGED_BROWSER_SPECS: ${{ needs.browser-route.outputs.browser_changed_specs }}
+        run: node scripts/run-ci-check.mjs --title "Changed browser specifications (shard ${{ matrix.shard }})" -- node scripts/run-changed-browser-specs.mjs
+      - if: ${{ !cancelled() }}
         name: Retain browser review evidence
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: golden-browser-report
+          name: golden-browser-report-${{ matrix.shard }}
           path: playwright-report/
           if-no-files-found: ignore
           retention-days: 7
+
+  # Stable aggregate check: keeps the `browser-golden` name for branch protection
+  # while the work fans out across shards (or is skipped when no browser surface changed).
+  browser-golden:
+    needs: [browser-route, browser-shard]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require routing and every shard to pass or be skipped
+        env:
+          ROUTE_RESULT: ${{ needs.browser-route.result }}
+          SHARD_RESULT: ${{ needs.browser-shard.result }}
+        run: |
+          echo "route=$ROUTE_RESULT shards=$SHARD_RESULT"
+          [ "$ROUTE_RESULT" = success ] && { [ "$SHARD_RESULT" = success ] || [ "$SHARD_RESULT" = skipped ]; }
 
   native-catalog-trash:
     if: github.event_name == 'pull_request'

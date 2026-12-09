@@ -1,6 +1,9 @@
 import { defineConfig, devices } from '@playwright/test';
 
 const baseURL = process.env.CARDFORGE_E2E_BASE_URL || 'http://localhost:9002';
+// CI runs the browser lane against a production build (`next build` first) so
+// route compilation never happens inside a test timeout. Local runs keep `npm run dev`.
+const productionServer = process.env.CARDFORGE_E2E_SERVER === 'production';
 const chromiumExecutablePath = process.env.CARDFORGE_E2E_CHROMIUM_EXECUTABLE_PATH?.trim();
 
 export default defineConfig({
@@ -13,7 +16,7 @@ export default defineConfig({
     timeout: 10_000,
   },
   webServer: process.env.CARDFORGE_E2E_SKIP_WEBSERVER ? undefined : {
-    command: 'npm run dev',
+    command: productionServer ? 'npm run start -- -p 9002' : 'npm run dev',
     env: { CARDFORGE_E2E_BROWSER: 'true' },
     url: baseURL,
     reuseExistingServer: true,

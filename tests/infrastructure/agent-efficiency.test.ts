@@ -11,8 +11,9 @@ import {
   classifyChangedPath,
   specializedJobsForPath,
   browserSmokeForPaths,
+  browserShardCount,
 } from '../../scripts/report-affected-verification.mjs';
-import { playwrightPatternsForSpecs } from '../../scripts/run-changed-browser-specs.mjs';
+import { playwrightArgsForSpecs, playwrightPatternsForSpecs } from '../../scripts/run-changed-browser-specs.mjs';
 import { compactFailureTail, formatCiSummary } from '../../scripts/run-ci-check.mjs';
 import { collectVerificationSources, isTestDeclaration } from '../../scripts/report-test-inventory.mjs';
 
@@ -161,8 +162,9 @@ describe('agent verification routing', () => {
   it('routes runtime, shared and browser-owned changes to the browser job', () => {
     expect(specializedJobsForPath('src/features/desk/components/Desk.tsx')).toEqual(['browser-golden']);
     expect(specializedJobsForPath('src/app/account/page.tsx')).toEqual(['browser-golden']);
-    expect(specializedJobsForPath('src/features/billing/server/processStripeWebhook.ts')).toEqual(['browser-golden']);
-    expect(specializedJobsForPath('src/app/api/studio-documents/[documentId]/route.ts')).toEqual(['browser-golden']);
+    expect(specializedJobsForPath('src/features/billing/server/processStripeWebhook.ts')).toEqual([]);
+    expect(specializedJobsForPath('src/app/api/studio-documents/[documentId]/route.ts')).toEqual([]);
+    expect(specializedJobsForPath('src/app/mcp/route.ts')).toEqual([]);
     expect(specializedJobsForPath('src/domain/rendering/model.ts')).toEqual(['browser-golden']);
     expect(specializedJobsForPath('src/infrastructure/security/guard.ts')).toEqual(['browser-golden']);
     expect(specializedJobsForPath('docs/testing.md')).toEqual([]);
@@ -181,8 +183,7 @@ describe('agent verification routing', () => {
     expect(browserSmokeForPaths(['src/features/unmapped/client.ts'])).toEqual(browserSmokeForPaths(['package-lock.json']));
     expect(browserSmokeForPaths(['src/features/pipeline/client/catalog.ts'])).toContain('tests/product/workflows/studio-controls.spec.ts');
     expect(browserSmokeForPaths(['src/features/card-rendering/client.ts'])).toContain('tests/product/workflows/desk-tool-context.spec.ts');
-    expect(browserSmokeForPaths(['src/features/public-site/components/PublicSiteShell.tsx'])).toEqual(browserSmokeForPaths(['package-lock.json']));
-    expect(browserSmokeForPaths(['docs/testing.md'])).toEqual([]);
+        expect(browserSmokeForPaths(['docs/testing.md'])).toEqual([]);
     expect(browserSmokeForPaths(['docs/testing.md'], { all: true })).toEqual(browserSmokeForPaths(['package-lock.json']));
   });
 
@@ -193,8 +194,22 @@ describe('agent verification routing', () => {
       'tests/product/workflows/unsafe name.spec.ts',
     ] });
     expect(result.changedBrowserSpecs).toEqual(['tests/product/workflows/output-handoff.spec.ts']);
-    expect(result.browserSmoke).not.toContain('tests/product/workflows/output-handoff.spec.ts');
-    expect(result.browserSmoke.length).toBeGreaterThan(0);
+    expect(result.browserSmoke).toEqual([]);
+    expect(result.browserShards).toBe(1);
+  });
+
+  it('keeps server-only changes out of the browser lane and sizes shards', async () => {
+    const serverOnly = await buildAffectedVerification({ root: process.cwd(), changedPaths: ['src/features/billing/server/processStripeWebhook.ts', 'src/app/api/account/route.ts'] });
+    expect(serverOnly.specializedJobs).toEqual([]);
+    expect(serverOnly.browserSmoke).toEqual([]);
+    expect(browserSmokeForPaths(['src/features/public-site/components/PublicSiteShell.tsx'])).toEqual(['tests/product/workflows/website-updates.spec.ts']);
+    expect(browserShardCount(1)).toBe(1);
+    expect(browserShardCount(33)).toBe(3);
+    expect(browserShardCount(500)).toBe(4);
+    expect(playwrightArgsForSpecs(['tests/product/workflows/output-handoff.spec.ts'], { shard: '2/3' })).toEqual([
+      'test', 'tests/product/workflows/output-handoff\\.spec\\.ts$', '--grep', '@golden', '--workers=1', '--pass-with-no-tests', '--shard=2/3',
+    ]);
+    expect(() => playwrightArgsForSpecs(['tests/product/workflows/output-handoff.spec.ts'], { shard: '2;rm' })).toThrow('Invalid shard');
   });
 
   it('writes compact pass/failure summaries instead of requiring the full log for triage', () => {
@@ -256,6 +271,9 @@ describe('agent verification routing', () => {
     expect(ci).toContain('npm run smoke:preview');
     expect(ci).toContain('CARDFORGE_BROWSER_ALL');
     expect(ci).toContain('browser_smoke_files');
+    expect(ci).toContain('CARDFORGE_E2E_SERVER: production');
+    expect(ci).toContain('fromJSON(needs.browser-route.outputs.browser_shards)');
+    expect(ci.split('Audit production dependencies (advisory)')[1]?.split('- name:')[0]).toContain('continue-on-error: true');
     expect(deploymentSmoke).toContain('types: [vercel.deployment.success]');
     expect(deploymentSmoke).toContain("github.event.client_payload.git.ref == 'vercel-preview'");
     expect(deploymentSmoke).toContain("github.event.client_payload.git.ref == 'main'");
