@@ -335,14 +335,16 @@ function AccountProfileContent({
         <>
           <EnvironmentStatus label={guideLink.label} compactLabel="Guide" icon={CircleHelp} onClick={guideLink.open} title="Open the CardForge Guide" />
           <EnvironmentStatus label="Storage" icon={HardDrive} onClick={() => openUtility('storage')} title="Open Locations & connections" />
-          <EnvironmentStatus
-            label={snapshot.identityLabel}
-            tone={snapshot.identityTone}
-          />
-          <EnvironmentStatus
-            label={snapshot.planLabel}
-            tone={snapshot.accessTone}
-          />
+          <span className="hidden md:contents">
+            <EnvironmentStatus
+              label={snapshot.identityLabel}
+              tone={snapshot.identityTone}
+            />
+            <EnvironmentStatus
+              label={snapshot.planLabel}
+              tone={snapshot.accessTone}
+            />
+          </span>
         </>
       )}
       footerContent={<span>{isSignedIn ? accountEmail : 'Keep Sets in this browser or save them to a location you choose'}</span>}
@@ -350,7 +352,7 @@ function AccountProfileContent({
       onAction={runAction}
       onCloseDetail={() => {}}
     >
-      <>
+      <div className="p-5 max-md:px-3 max-md:pb-6 max-md:pt-3.5">
         <EnvironmentSurfaceHeader
           eyebrow="Profile"
           title={isSignedIn ? accountName : 'Your CardForge profile'}
@@ -454,7 +456,7 @@ function AccountProfileContent({
             </section>
           </EnvironmentToolLayer>
         ) : null}
-      </>
+      </div>
     </EnvironmentShell>
   );
 }

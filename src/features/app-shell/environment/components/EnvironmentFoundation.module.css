@@ -1239,7 +1239,8 @@
     display: flex !important;
   }
 
-  .shell[data-has-persistent-status="true"][data-presentation-mode]:not([data-presentation-mode="browse"]) .selectionDock {
+  /* The footer note never fits beside the phone status chips; chips own the rail. */
+  .shell[data-has-persistent-status="true"] .selectionDock {
     display: none !important;
   }
 
