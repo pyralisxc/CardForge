@@ -1,6 +1,7 @@
 "use client";
 
 import { Check, Minus, X } from 'lucide-react';
+import Link from 'next/link';
 
 import { Button } from '@/components/ui/button';
 import { GuideOutline, useGuideAnchor } from './GuideCoachMark';
@@ -54,6 +55,7 @@ function GuidePanel({ guide }: { guide: GuideController }) {
             ? <p className={styles.note}>Look for the highlighted control. <button type="button" className={styles.link} onClick={anchor.hide}>Hide highlight</button></p>
             : <p className={styles.note}>{current.where}</p>
           : null}
+        {current.href ? <p className={styles.note}><Link className={styles.link} href={current.href}>{current.hrefLabel ?? 'Show me'}</Link></p> : null}
         {current.deeper ? <p className={styles.note}>{current.deeper}</p> : null}
         <div className={styles.actions}>
           <Button type="button" size="sm" variant="outline" onClick={() => guide.skip(current.id)}>Skip this step</Button>

@@ -13,12 +13,12 @@ export const GUIDE_STEPS = [
   { id: 'keep-copy', title: 'Keep an editable copy', goal: 'Download a .cardforge file. It reopens anywhere and doubles as your backup.' },
   { id: 'output', title: 'Make something to print or share', goal: 'Open Output and pick PNG, PDF or ZIP files. Your Set stays on the Desk.', anchor: 'output', where: 'Open a Set; Output is in the bar above.' },
   { id: 'heart', title: 'Heart what you love', goal: 'Browse published Sets and assets and heart the ones you like. Hearts show creators what people enjoy.' },
-  { id: 'roadmap-vote', title: 'Vote on what comes next', goal: 'Open the roadmap and vote on an item. One account gets one vote per item, which keeps the board honest. You can change or withdraw a vote later.' },
-  { id: 'roadmap-suggest', title: 'Suggest a feature', goal: 'Add one focused idea to the roadmap so others can vote on it. Keep it small enough to answer with a quick yes or no.' },
+  { id: 'roadmap-vote', title: 'Vote on what comes next', goal: 'Open the roadmap and vote on an item. One account gets one vote per item, which keeps the board honest. You can change or withdraw a vote later.', href: '/roadmap', hrefLabel: 'Open the Roadmap' },
+  { id: 'roadmap-suggest', title: 'Suggest a feature', goal: 'Add one focused idea to the roadmap so others can vote on it. Keep it small enough to answer with a quick yes or no.', href: '/roadmap', hrefLabel: 'Open the Roadmap' },
 ] as const;
 
 export type GuideStepId = typeof GUIDE_STEPS[number]['id'];
-export interface GuideStep { id: GuideStepId; title: string; goal: string; deeper?: string; anchor?: string; where?: string }
+export interface GuideStep { id: GuideStepId; title: string; goal: string; deeper?: string; anchor?: string; where?: string; href?: string; hrefLabel?: string }
 export const GUIDE_STEP_IDS: readonly GuideStepId[] = GUIDE_STEPS.map((step) => step.id);
 
 export const GUIDES = [
