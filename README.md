@@ -159,6 +159,7 @@ Follow one chain: **Drive wiki intent → this revision's product/source context
 - **Development Intelligence (external):** rebuildable repository topology plus durable accepted semantic/review authority. Its graph evidence is derived from current source and remains distinct from CardForge product intent.
 - `docs/product-direction.md`: branch-local product context only, meaning the direction in brief, what this revision offers, the visual system, product constraints, and any decision Drive has superseded. Cross-version direction, surface geography and authority belong to the Drive pages it points at; it is not a second roadmap or a second UX protocol.
 - `docs/integrations.md`: provider-native ownership and human journey traces.
+- `docs/connectors.md`: one page per external connector (Clerk, Stripe, Supabase, Google Drive/Picker, Vercel, GitHub, MCP/plugins) with owner, UI path, env vars, expiry deadlines and verification.
 - `docs/operations.md`: current release, provider, roadmap, and recovery procedures, including Google Drive and Picker setup and reconnect.
 - `docs/risk-register.md`: unresolved or explicitly accepted risks only.
 
