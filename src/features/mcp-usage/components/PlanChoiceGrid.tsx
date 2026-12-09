@@ -16,12 +16,15 @@ export function PlanChoiceGrid({
   currentPlanKey,
   creatorHref,
   designerHref,
+  accessAlreadyActive = false,
   featuredPlanKey = 'creator',
 }: {
   plans: McpAllowance[];
   currentPlanKey?: McpUsagePlanKey;
   creatorHref?: string;
   designerHref?: string;
+  /** Signed-in account already has paid-equivalent access (owner, contributor, or comp) and has nothing to purchase. */
+  accessAlreadyActive?: boolean;
   featuredPlanKey?: McpUsagePlanKey;
 }) {
   return (
@@ -68,6 +71,8 @@ export function PlanChoiceGrid({
             <div className="mt-auto pt-5">
               {isCurrent ? (
                 <span className="inline-flex min-h-11 w-full items-center justify-center border border-[var(--cf-success-border)] px-4 font-semibold text-[var(--cf-success)]">Your current plan</span>
+              ) : accessAlreadyActive && (plan.planKey === 'creator' || plan.planKey === 'designer') ? (
+                <span role="status" className="inline-flex min-h-11 w-full items-center justify-center border border-[var(--cf-border)] px-4 text-center text-sm font-semibold text-[var(--cf-text-subtle)]">This account already has paid access, so there is nothing to purchase here.</span>
               ) : checkoutPriceUnavailable ? (
                 <span className="inline-flex min-h-11 w-full items-center justify-center border border-[var(--cf-border)] px-4 text-center font-semibold text-[var(--cf-text-subtle)]">Checkout price unavailable</span>
               ) : (
