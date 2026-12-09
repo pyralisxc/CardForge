@@ -6,7 +6,7 @@ export { StudioSaveMoveDialog } from '../components/StudioSaveMoveDialog';
 export { TemplateUpdateReviewDialog } from '../components/TemplateUpdateReviewDialog';
 export { SetUpdates, UpdateAttentionFilter } from '../components/SetUpdates';
 export { WorkspaceUpdatesProvider } from '../components/WorkspaceUpdatesProvider';
-export { WorkspaceUpdateNotices } from '../components/WorkspaceUpdateNotices';
+export { WorkspaceUpdateNotices, UpdatePreferencesFields } from '../components/WorkspaceUpdateNotices';
 export { useWorkspaceUpdates } from '../hooks/useWorkspaceUpdates';
 export { SetDirection } from '../components/SetDirection';
 export { CardRemovalUndo } from '../components/CardRemovalUndo';

@@ -1,27 +1,30 @@
 "use client";
 
+import type { ReactNode } from 'react';
 import { useEditorPreferences } from '../hooks/useEditorPreferences';
 import { STUDIO_AUTOSAVE_DELAYS_SECONDS, type StudioAutosaveDelaySeconds } from '@/features/experience-settings/client';
 
 import type { ProjectPersistenceScope } from '@/features/project/client/persistence-workspace';
 
-export function SavingPreferencesPanel({
+export function PreferencesPanel({
   persistenceScope,
   defaultAutosaveDelaySeconds,
   accountState,
   onOpenLocations,
+  updatePreferences,
 }: {
   persistenceScope: ProjectPersistenceScope;
   defaultAutosaveDelaySeconds: StudioAutosaveDelaySeconds;
   accountState: 'signed-in' | 'guest' | 'unavailable';
   onOpenLocations: (opener: HTMLElement) => void;
+  updatePreferences?: ReactNode;
 }) {
   const preferences = useEditorPreferences(persistenceScope);
   return (
-    <section aria-labelledby="saving-preferences-heading" className="mt-4 space-y-4 border border-[var(--cf-border)] bg-[var(--cf-surface)] p-4">
+    <section id="preferences" aria-labelledby="preferences-heading" className="mt-4 space-y-4 border border-[var(--cf-border)] bg-[var(--cf-surface)] p-4">
       <div>
-        <h2 id="saving-preferences-heading" className="font-serif text-xl text-[var(--cf-text-strong)]">Saving preferences</h2>
-        <p className="mt-2 text-sm text-[var(--cf-text-muted)]">Your work is kept in this browser. Save a Set to a chosen location to keep another copy.</p>
+        <h2 id="preferences-heading" className="font-serif text-xl text-[var(--cf-text-strong)]">Preferences</h2>
+        <p className="mt-2 text-sm text-[var(--cf-text-muted)]">Saving and update checks for this account in this browser. Your work is kept in this browser; save a Set to a chosen location to keep another copy. Export settings stay with each Set.</p>
       </div>
       <details>
       <summary className="cursor-pointer text-sm font-semibold text-[var(--cf-text-strong)]">Google Drive autosave settings</summary>
@@ -46,6 +49,10 @@ export function SavingPreferencesPanel({
       <p className="text-sm text-[var(--cf-text-muted)]">Only a Set already linked to Drive can autosave while focused on Desk. Other destinations still require their explicit Save action. Browser recovery is not a confirmed Drive save or a backup. Turning autosave off cancels this tab’s pending saves, not an upload already sent to Drive.</p>
       </div>
       </details>
+      {updatePreferences ? <details>
+        <summary className="cursor-pointer text-sm font-semibold text-[var(--cf-text-strong)]">Update checks</summary>
+        <div className="mt-3">{updatePreferences}</div>
+      </details> : null}
     </section>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { Bell, BellOff, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -66,17 +67,23 @@ export function WorkspaceUpdateNotices({ pipelineReview }: { pipelineReview?: Pi
         </article>)}
       </div> : <p className="py-4 text-sm text-muted-foreground">No Set update notices to show. Dismissed notices do not clear unfinished Set reviews.</p>}
       <div className="space-y-3 border-t pt-3"><UpdateSourceStatus /><Button type="button" size="sm" variant="outline" disabled={updates.sourceChecking} onClick={() => { updates.refreshLocal(); void updates.checkSources(); }}>Check for updates</Button></div>
-      <details className="border-t pt-3 text-sm">
-        <summary className="cursor-pointer font-medium">Update preferences</summary>
-        <fieldset disabled={!preferences.ready} className="mt-3 space-y-3">
-          <label className="flex items-start gap-2"><input type="checkbox" className="mt-0.5" checked={preferences.notificationsEnabled} onChange={(event) => preferences.setNotificationsEnabled(event.target.checked)} /><span>Show update notices</span></label>
-          <label className="flex items-start gap-2"><input type="checkbox" className="mt-0.5" checked={preferences.automaticChecks} onChange={(event) => preferences.setAutomaticChecks(event.target.checked)} /><span>Check published sources while active</span></label>
-          <label className="flex flex-wrap items-center justify-between gap-2"><span>Check every</span><select className="rounded-md border bg-background px-2 py-1" value={preferences.intervalSeconds} disabled={!preferences.automaticChecks} onChange={(event) => { const seconds = Number(event.target.value); if (isUpdateCheckInterval(seconds)) preferences.setIntervalSeconds(seconds); }}>{UPDATE_CHECK_INTERVALS.map((seconds) => <option key={seconds} value={seconds}>{seconds / 60} minutes</option>)}</select></label>
-        </fieldset>
-        {preferences.error ? <p role="alert" className="mt-3 text-xs text-destructive">{preferences.error}</p> : null}
-        {!preferences.ready ? <Button size="sm" variant="outline" className="mt-2" onClick={preferences.retry}>Retry preferences</Button> : null}
-        <p className="mt-3 text-xs text-muted-foreground">Preferences and read/dismiss state are kept for this account in this browser, separately from the review choices in your files. Dismissing a notice never resolves a review.</p>
-      </details>
+      <p className="border-t pt-3 text-sm"><Link href="/account?section=profile#preferences" prefetch={false} className="underline" onClick={() => setOpen(false)}>Update preferences</Link> <span className="text-xs text-muted-foreground">are in Profile › Preferences.</span></p>
     </PopoverContent>
   </Popover>;
 }
+
+/** Update notice and check settings, owned by the Profile Preferences page. */
+export function UpdatePreferencesFields() {
+  const { preferences } = useWorkspaceUpdates();
+  return <div className="space-y-3 text-sm">
+    <fieldset disabled={!preferences.ready} className="space-y-3">
+      <label className="flex items-start gap-2"><input type="checkbox" className="mt-0.5" checked={preferences.notificationsEnabled} onChange={(event) => preferences.setNotificationsEnabled(event.target.checked)} /><span>Show update notices</span></label>
+      <label className="flex items-start gap-2"><input type="checkbox" className="mt-0.5" checked={preferences.automaticChecks} onChange={(event) => preferences.setAutomaticChecks(event.target.checked)} /><span>Check published sources while active</span></label>
+      <label className="flex flex-wrap items-center gap-2"><span>Check every</span><select className="rounded-md border bg-background px-2 py-1" value={preferences.intervalSeconds} disabled={!preferences.automaticChecks} onChange={(event) => { const seconds = Number(event.target.value); if (isUpdateCheckInterval(seconds)) preferences.setIntervalSeconds(seconds); }}>{UPDATE_CHECK_INTERVALS.map((seconds) => <option key={seconds} value={seconds}>{seconds / 60} minutes</option>)}</select></label>
+    </fieldset>
+    {preferences.error ? <p role="alert" className="text-xs text-destructive">{preferences.error}</p> : null}
+    {!preferences.ready ? <Button size="sm" variant="outline" onClick={preferences.retry}>Retry preferences</Button> : null}
+    <p className="text-xs text-muted-foreground">Preferences and read/dismiss state are kept for this account in this browser, separately from the review choices in your files. Dismissing a notice never resolves a review.</p>
+  </div>;
+}
+

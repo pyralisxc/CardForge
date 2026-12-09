@@ -44,7 +44,8 @@ import { AccountMcpUsageSection } from '@/features/mcp-usage/client/account';
 import type { McpAllowance } from '@/features/mcp-usage/client/plans';
 import type { StudioAutosaveDelaySeconds } from '@/features/experience-settings/client';
 import type { ProjectPersistenceScope } from '@/features/project/client/persistence-workspace';
-import { SavingPreferencesPanel } from '@/features/editor-preferences/client';
+import { PreferencesPanel } from '@/features/editor-preferences/client';
+import { UpdatePreferencesFields } from '@/features/project/client/ui';
 import { AccountZoneFrame, StorageLocationsTool, useAccountLibraryProjection } from '@/features/storage-management/client';
 
 import { ContributorProfilePanel } from './ContributorProfilePanel';
@@ -351,7 +352,7 @@ function AccountProfileContent({
         <EnvironmentSurfaceHeader
           eyebrow="Profile"
           title={isSignedIn ? accountName : 'Your CardForge profile'}
-          body="See where your Sets are saved, manage your account and plan, and choose your saving preferences."
+          body="See where your Sets are saved, manage your account and plan, and choose your preferences."
         />
         <AccountProfileSnapshot
           accountLabel={snapshot.accountLabel}
@@ -371,7 +372,7 @@ function AccountProfileContent({
           <EnvironmentBoundaryNotice title="Contributor access is unavailable"
             message={contributorAccess.error} actionLabel="Retry" onAction={contributorAccess.retry} />
         ) : null}
-        <div inert={Boolean(activeUtility)}><SavingPreferencesPanel persistenceScope={persistenceScope} defaultAutosaveDelaySeconds={defaultAutosaveDelaySeconds} accountState={isSignedIn ? 'signed-in' : entitlement.isLoadingEntitlement || entitlementUnavailable ? 'unavailable' : 'guest'} onOpenLocations={(opener) => openUtility('storage', opener)} /></div>
+        <div inert={Boolean(activeUtility)}><PreferencesPanel updatePreferences={<UpdatePreferencesFields />} persistenceScope={persistenceScope} defaultAutosaveDelaySeconds={defaultAutosaveDelaySeconds} accountState={isSignedIn ? 'signed-in' : entitlement.isLoadingEntitlement || entitlementUnavailable ? 'unavailable' : 'guest'} onOpenLocations={(opener) => openUtility('storage', opener)} /></div>
         {!activeUtility && isSignedIn ? (
           <div className="mt-4">
             <AccountMcpUsageSection presentation="summary" onOpenDetails={openBilling} />
