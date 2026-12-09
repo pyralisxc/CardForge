@@ -16,6 +16,9 @@ export interface ContributorProfileRow {
   owner_note?: string | null;
   can_draft_campaigns?: boolean | null;
   can_edit_roadmap?: boolean | null;
+  can_submit_assets?: boolean | null;
+  can_review_assets?: boolean | null;
+  can_submit_library?: boolean | null;
 }
 
 export interface ContributorProfileIdentity {
@@ -33,6 +36,9 @@ export interface ContributorProfileCapabilities {
   status: ContributorProfileStatus;
   canDraftCampaigns: boolean;
   canEditRoadmap: boolean;
+  canSubmitAssets: boolean;
+  canReviewAssets: boolean;
+  canSubmitLibrary: boolean;
 }
 
 export class ContributorAccessStoreError extends Error {
@@ -42,7 +48,7 @@ export class ContributorAccessStoreError extends Error {
 }
 
 const PROFILE_COLUMNS =
-  'clerk_user_id,email,status,first_name,last_name,monthly_submission_limit_override,monthly_published_requirement_override,owner_note,can_draft_campaigns,can_edit_roadmap';
+  'clerk_user_id,email,status,first_name,last_name,monthly_submission_limit_override,monthly_published_requirement_override,owner_note,can_draft_campaigns,can_edit_roadmap,can_submit_assets,can_review_assets,can_submit_library';
 const normalizeShortText = (value: unknown, maxLength: number): string =>
   typeof value === 'string' ? value.trim().replace(/[ \t]+/g, ' ').slice(0, maxLength) : '';
 
@@ -168,6 +174,9 @@ export const getContributorProfileCapabilities = async (
     status: 'inactive',
     canDraftCampaigns: false,
     canEditRoadmap: false,
+    canSubmitAssets: false,
+    canReviewAssets: false,
+    canSubmitLibrary: false,
   };
   if (!contributorId) return failClosed;
   if (!supabase) {
@@ -176,7 +185,7 @@ export const getContributorProfileCapabilities = async (
 
   const { data, error } = await supabase
     .from('cardforge_contributor_profiles')
-    .select('status,can_draft_campaigns,can_edit_roadmap')
+    .select('status,can_draft_campaigns,can_edit_roadmap,can_submit_assets,can_review_assets,can_submit_library')
     .eq('clerk_user_id', contributorId)
     .limit(1);
   if (error) {
@@ -188,6 +197,10 @@ export const getContributorProfileCapabilities = async (
     status: normalizeStatus(row?.status),
     canDraftCampaigns: Boolean(row?.can_draft_campaigns),
     canEditRoadmap: Boolean(row?.can_edit_roadmap),
+    // A missing row or column fails closed; stored rows default to true.
+    canSubmitAssets: row?.can_submit_assets === true,
+    canReviewAssets: row?.can_review_assets === true,
+    canSubmitLibrary: row?.can_submit_library === true,
   };
 };
 
@@ -271,6 +284,7 @@ export const updateContributorProfileControl = async ({
   canEditRoadmap,
   expectedCanEditRoadmap,
   expectedProfileStatus,
+  coreGrants,
   monthlySubmissionLimitOverride,
   monthlyPublishedRequirementOverride,
   ownerNote,
@@ -281,6 +295,8 @@ export const updateContributorProfileControl = async ({
   canEditRoadmap?: boolean;
   expectedCanEditRoadmap?: boolean;
   expectedProfileStatus?: ContributorProfileStatus;
+  /** Omitted keys keep their stored value. */
+  coreGrants?: { canSubmitAssets?: boolean; canReviewAssets?: boolean; canSubmitLibrary?: boolean };
   monthlySubmissionLimitOverride: number | null;
   monthlyPublishedRequirementOverride: number | null;
   ownerNote: string;
@@ -299,6 +315,9 @@ export const updateContributorProfileControl = async ({
       status,
       can_draft_campaigns: status === 'active' && canDraftCampaigns,
       ...(status !== 'active' ? { can_edit_roadmap: false } : canEditRoadmap === undefined ? {} : { can_edit_roadmap: canEditRoadmap }),
+      ...(typeof coreGrants?.canSubmitAssets === 'boolean' ? { can_submit_assets: coreGrants.canSubmitAssets } : {}),
+      ...(typeof coreGrants?.canReviewAssets === 'boolean' ? { can_review_assets: coreGrants.canReviewAssets } : {}),
+      ...(typeof coreGrants?.canSubmitLibrary === 'boolean' ? { can_submit_library: coreGrants.canSubmitLibrary } : {}),
       monthly_submission_limit_override: normalizeOverride(monthlySubmissionLimitOverride, 1, 250),
       monthly_published_requirement_override: normalizeOverride(monthlyPublishedRequirementOverride, 0, 100),
       owner_note: normalizeShortText(ownerNote, 500),

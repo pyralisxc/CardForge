@@ -229,7 +229,7 @@ After analytics/privacy/domain changes:
 
 ## Marketing, contributors, and Meta
 
-`CARDFORGE_EXTENDED_CONTRIBUTIONS_ENABLED` and `CARDFORGE_META_PUBLISHING_ENABLED` are independent and default false. Owner approval remains mandatory.
+Campaign drafting is granted per person by the Owner (People > Contributor controls). `CARDFORGE_META_PUBLISHING_ENABLED` defaults false. Owner approval remains mandatory.
 
 For Pipeline/catalog changes, apply required forward migrations before a bundle that depends on them, run `npm run pipeline:sync-defaults`, verify expected registry destinations/tiers, then deploy. Never restore retired asset categories or deleted/tombstoned assets as rollback.
 

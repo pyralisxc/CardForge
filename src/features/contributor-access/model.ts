@@ -103,19 +103,25 @@ export const resolveContributorScopes = ({
   profileStatus,
   canDraftCampaigns,
   canEditRoadmap = false,
+  canSubmitAssets = true,
+  canReviewAssets = true,
+  canSubmitLibrary = true,
 }: {
   isOwner: boolean;
   profileStatus: ContributorProfileStatus | null;
   canDraftCampaigns: boolean;
   canEditRoadmap?: boolean;
+  canSubmitAssets?: boolean;
+  canReviewAssets?: boolean;
+  canSubmitLibrary?: boolean;
 }): ContributorScope[] => {
   if (isOwner) return [...CONTRIBUTOR_SCOPES];
   if (profileStatus !== 'active') return [];
 
   return [
-    'assets.submit',
-    'assets.review',
-    'library.submit',
+    ...(canSubmitAssets ? ['assets.submit' as const] : []),
+    ...(canReviewAssets ? ['assets.review' as const] : []),
+    ...(canSubmitLibrary ? ['library.submit' as const] : []),
     ...(canDraftCampaigns ? ['campaigns.draft' as const] : []),
     ...(canEditRoadmap ? ['roadmap.edit' as const] : []),
   ];
