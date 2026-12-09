@@ -1,4 +1,5 @@
 import { parseEmailList } from './emailList';
+import { verifiedEmailAddresses, type ClerkEmailLike } from './verifiedEmail';
 
 type OwnerEnvironment = Partial<Record<'CARDFORGE_OWNER_ACCOUNT_EMAILS', string>>;
 type AccountMetadata = Record<string, unknown>;
@@ -45,3 +46,16 @@ export const resolveOwnerAccess = ({
     ? { isOwner: true, source: 'environment' }
     : { isOwner: false, source: 'none' };
 };
+
+/** Owner access for a signed-in Clerk user record; only verified emails can grant it. */
+export const resolveOwnerAccessForClerkUser = (user: {
+  emailAddresses: readonly ClerkEmailLike[];
+  publicMetadata?: Record<string, unknown>;
+  privateMetadata?: Record<string, unknown>;
+}): OwnerAccess => resolveOwnerAccess({
+  authConfigured: true,
+  isSignedIn: true,
+  emailAddresses: verifiedEmailAddresses(user.emailAddresses),
+  publicMetadata: user.publicMetadata,
+  privateMetadata: user.privateMetadata,
+});
