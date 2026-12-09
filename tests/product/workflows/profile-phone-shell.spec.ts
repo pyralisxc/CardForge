@@ -30,3 +30,24 @@ for (const width of [320, 390]) {
     expect(rowBox!.y + rowBox!.height, 'first utility row is not covered by the status bar').toBeLessThanOrEqual(statusBox!.y + 1);
   });
 }
+
+for (const viewport of [{ width: 390, height: 560 }, { width: 1280, height: 520 }]) {
+  test(`@golden Profile content scrolls to its last utility at ${viewport.width}px`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.goto('/account?section=profile', { waitUntil: 'networkidle' });
+
+    const scroller = page.locator('[data-profile-scroll]');
+    await expect(scroller).toBeVisible();
+    const metrics = await scroller.evaluate((element) => ({ scrollHeight: element.scrollHeight, clientHeight: element.clientHeight }));
+    expect(metrics.scrollHeight, 'content is taller than the viewport, so it must be scrollable').toBeGreaterThan(metrics.clientHeight);
+
+    await scroller.hover();
+    await page.mouse.wheel(0, 400);
+    await expect.poll(() => scroller.evaluate((element) => element.scrollTop), 'wheel scrolls the Profile content').toBeGreaterThan(0);
+
+    const lastRow = page.locator('[id^="environment-object-profile-"]').last();
+    await lastRow.scrollIntoViewIfNeeded();
+    const [rowBox, statusBox] = await Promise.all([lastRow.boundingBox(), page.locator('footer[aria-label="Environment status"]').boundingBox()]);
+    expect(rowBox!.y + rowBox!.height, 'last utility row is reachable above the status bar').toBeLessThanOrEqual(statusBox!.y + 1);
+  });
+}
