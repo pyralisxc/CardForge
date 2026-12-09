@@ -1,0 +1,68 @@
+name: Nightly browser suite
+
+# Runs the WHOLE Playwright suite (not just changed @golden specs) once a day so
+# specs that rot while their files are untouched are caught within a day.
+# Non-blocking: it is not a required check and never runs on pull requests.
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: nightly-browser
+  cancel-in-progress: true
+
+jobs:
+  browser-full:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    env:
+      CARDFORGE_E2E_SERVER: production
+      CARDFORGE_E2E_BROWSER: 'true'
+      CARDFORGE_ACCESS_MODE: contributor
+      NEXT_PUBLIC_CARDFORGE_ACCESS_MODE: contributor
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: vercel-preview
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium chrome
+      - run: npm run build
+      - name: Run every browser spec (shard ${{ matrix.shard }}/4)
+        run: npx playwright test --workers=1 --shard=${{ matrix.shard }}/4
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nightly-browser-report-${{ matrix.shard }}
+          path: playwright-report/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  report:
+    needs: browser-full
+    if: ${{ always() && needs.browser-full.result == 'failure' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Open or update the rot issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="Nightly browser suite failing"
+          n=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number -q '.[0].number')
+          body="The full browser suite failed on vercel-preview: $RUN_URL (shard reports are attached to the run)."
+          if [ -n "$n" ]; then gh issue comment "$n" -R "$GITHUB_REPOSITORY" --body "$body"
+          else gh issue create -R "$GITHUB_REPOSITORY" --title "$title" --body "$body"; fi
