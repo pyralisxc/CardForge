@@ -6,3 +6,4 @@ export type { GuideStepId } from './model/guideDefinition';
 export { guideChipLabel } from './model/guideProgress';
 export { notifyGuideStep } from './lib/guideEvents';
 export { useGuideZoneLink, GUIDE_OPEN_PARAM } from './hooks/useGuideZoneLink';
+export { GuideStepRecorder } from './components/GuideStepRecorder';
