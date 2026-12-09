@@ -39,9 +39,7 @@ import { usePipelineReviewNotices } from '@/features/pipeline/client/review-noti
 import type { ProjectPersistenceScope } from '@/features/project/client/persistence-workspace';
 import { useCardEditLifecycle } from '@/features/project/client/useCardEditLifecycle';
 import {
-  requestBrowserWorkspaceRecovery,
   useBrowserStoragePersistence,
-  useBrowserWorkspaceSaveStatus,
   useProjectDownload,
 } from '@/features/project/client/ui';
 import {
@@ -189,7 +187,6 @@ function DeskContent({
   }, []);
   const { toast } = useToast();
   const pipelineNotices = usePipelineReviewNotices(experience.signedIn && experience.contributor.canReview, persistenceScope);
-  const browserSaveStatus = useBrowserWorkspaceSaveStatus();
   const browserStoragePersistence = useBrowserStoragePersistence();
   const [generationRevisionScopeIds, setGenerationRevisionScopeIds] = useState<string[]>([]);
   const [designIntent, setDesignIntent] = useState<DesignToolIntent | null>(null);
@@ -521,11 +518,6 @@ function DeskContent({
     setId: focusedLocalSetId,
     toast,
   });
-  const saveStatusLabel = browserSaveStatus === 'saving'
-    ? 'Saving local working copy…'
-    : browserSaveStatus === 'failed'
-      ? 'Local working copy not saved'
-      : 'Local working copy saved';
   const protectLocalWork = async () => {
     const nextStatus = await browserStoragePersistence.requestPersistence();
     if (nextStatus === 'persistent') {
@@ -637,7 +629,6 @@ function DeskContent({
             title={`Return to your unsaved card in ${artifactEditItem?.name ?? 'its Set'}`}
             onClick={() => projection.router.push(`/account?${new URLSearchParams({ focus: `set:${artifactEditSession.setId}`, artifact: artifactEditSession.card.uniqueId })}`)}
           /> : null}
-          <EnvironmentStatus label={saveStatusLabel} compactLabel={browserSaveStatus === 'failed' ? 'Save failed' : browserSaveStatus === 'saving' ? 'Saving locally' : 'Saved locally'} tone={browserSaveStatus === 'failed' ? 'danger' : browserSaveStatus === 'saving' ? 'warning' : 'success'} onClick={requestBrowserWorkspaceRecovery} title="Open browser workspace, recovery, and backup tools" />
           <EnvironmentStatus label={storageStatusLabel} compactLabel={storageHasIssue ? 'Check storage' : storageNeedsAttention ? 'Checking storage' : 'Storage'} icon={HardDrive} tone={storageNeedsAttention ? 'warning' : 'success'} onClick={() => setStorageOpen(true)} title="Open Locations & connections" />
           <EnvironmentStatus label={projection.isLoading ? 'Refreshing workspace' : `${visibleWork.length} visible work`} compactLabel={projection.isLoading ? 'Refreshing' : `${visibleWork.length} visible`} tone={projection.isLoading ? 'warning' : 'neutral'} />
           <OutputActivityStatus />

@@ -633,8 +633,8 @@ test.describe('mobile Library location tools', () => {
     await expect(status).toBeVisible();
     await expect(statusItems.getByRole('button', { name: 'Quick actions', exact: true })).toBeVisible();
     expect(await statusItems.evaluate((node) => ['auto', 'scroll'].includes(getComputedStyle(node).overflowX))).toBe(true);
-    await expect(status.getByRole('button', { name: 'Local working copy saved Saved locally', exact: true })).toBeVisible();
-    await expect(status.getByText('Saved locally', { exact: true })).toBeVisible();
+    await expect(status.getByRole('button', { name: 'This browser · Saved', exact: true })).toBeVisible();
+    await expect(status.getByText('This browser', { exact: true })).toBeVisible();
     await expect(status.getByText('Private creator desk', { exact: true })).toBeHidden();
     expect(await status.locator(':scope > div:first-child > *').evaluateAll((items) => items.every((item) => item.scrollWidth <= item.clientWidth + 1))).toBe(true);
 
@@ -658,7 +658,7 @@ test.describe('mobile Library location tools', () => {
     await expect(page.getByRole('button', { name: 'Back to Desk', exact: true })).toBeVisible();
     const setSearch = page.getByRole('button', { name: 'Search cards in this Set', exact: true });
     expect(Math.abs((await setSearch.boundingBox())!.x - deskSearchX)).toBeLessThanOrEqual(1);
-    for (const control of [statusItems.getByRole('button', { name: 'Local working copy saved Saved locally', exact: true }), statusItems.getByTitle('Open Locations & connections')]) {
+    for (const control of [statusItems.getByRole('button', { name: 'This browser · Saved', exact: true }), statusItems.getByTitle('Open Locations & connections')]) {
       await expect.poll(() => control.evaluate((node) => {
         const bounds = node.getBoundingClientRect(); const rail = node.closest('[data-environment-rail]')!.getBoundingClientRect();
         return bounds.left >= rail.left && bounds.right <= rail.right;

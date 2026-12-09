@@ -1,11 +1,11 @@
 "use client";
 
 import type { ComponentProps, ReactNode } from 'react';
-import { CircleHelp } from 'lucide-react';
+import { CircleHelp, HardDrive } from 'lucide-react';
 
 import { PublicAuthControls } from '@/features/account/client/auth';
 import { EnvironmentShell, EnvironmentStatus } from '@/features/app-shell/client/environment';
-import { WorkspaceUpdateNotices } from '@/features/project/client/ui';
+import { WorkspaceUpdateNotices, requestBrowserWorkspaceRecovery, useBrowserWorkspaceSaveStatus } from '@/features/project/client/ui';
 
 type ShellProps = ComponentProps<typeof EnvironmentShell>;
 
@@ -15,6 +15,20 @@ export interface AccountZoneFrameProps extends Omit<ShellProps, 'brand' | 'viewp
   /** Zone chips only. They reach the rail through here and nowhere else. */
   statusContent?: ReactNode;
   pipelineReview?: ComponentProps<typeof WorkspaceUpdateNotices>['pipelineReview'];
+}
+
+/** The one "This browser" chip: whether the working copy in this browser is saved, and the way into its recovery and backup tools. */
+function ThisBrowserChip() {
+  const status = useBrowserWorkspaceSaveStatus();
+  const state = status === 'saving' ? 'Saving' : status === 'failed' ? 'Not saved' : 'Saved';
+  return <EnvironmentStatus
+    label={`This browser · ${state}`}
+    compactLabel="This browser"
+    icon={HardDrive}
+    tone={status === 'failed' ? 'danger' : status === 'saving' ? 'warning' : 'success'}
+    onClick={requestBrowserWorkspaceRecovery}
+    title="Open this browser's workspace, recovery, and backup tools"
+  />;
 }
 
 /**
@@ -33,6 +47,7 @@ export function AccountZoneFrame({ guide, statusContent, pipelineReview, childre
       accountControl={<><WorkspaceUpdateNotices pipelineReview={pipelineReview} /><PublicAuthControls /></>}
       statusContent={<>
         <EnvironmentStatus label={guide.label} compactLabel="Guide" icon={CircleHelp} onClick={guide.onClick} title="Open the CardForge Guide" />
+        <ThisBrowserChip />
         {statusContent}
       </>}
     >
