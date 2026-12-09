@@ -18,7 +18,6 @@ import {
 import {
   ENVIRONMENT_ZONES,
   deriveCreatorSurfaceContext,
-  EnvironmentBoundaryNotice,
   EnvironmentShell,
   EnvironmentSearch,
   isActionApplicable,
@@ -51,7 +50,7 @@ import {
 import {
   getAccountLibraryWorkPreview,
   SetTrashDialog,
-  StorageLocationProvider,
+  StorageLocationsTool,
   WorkLocationDialog,
   type AccountLibraryItem,
 } from '@/features/storage-management/client';
@@ -801,20 +800,19 @@ function DeskContent({
             onNavigate={projection.router.push}
           />
         </div>
-        {storageOpen ? <EnvironmentToolLayer
+        {storageOpen ? <StorageLocationsTool
           id="desk-storage-title"
           eyebrow="Desk tool"
-          title="Locations & connections"
-          summary="Inspect storage health and choose project locations without leaving the Desk."
           closeLabel="Close locations and connections"
           onClose={() => setStorageOpen(false)}
           manageHistory={false}
-          railOwned
-        >
-          <StorageLocationProvider key={persistenceScope} projection={projection} isSignedIn={isSignedIn} canUseProjectFiles={experience.capabilities.canUseProjectFiles} onDeviceRemoved={(id) => { if (id === focusedLocalSetId) resetToDesk(); }}>
-            {storageConnections ?? <EnvironmentBoundaryNotice title="Location tools are unavailable" message="CardForge could not compose the location controls. Existing work remains unchanged." />}
-          </StorageLocationProvider>
-        </EnvironmentToolLayer> : null}
+          persistenceScope={persistenceScope}
+          projection={projection}
+          isSignedIn={isSignedIn}
+          canUseProjectFiles={experience.capabilities.canUseProjectFiles}
+          onDeviceRemoved={(id) => { if (id === focusedLocalSetId) resetToDesk(); }}
+          storageConnections={storageConnections}
+        /> : null}
         {pipelineSubmitSetId ? <EnvironmentToolLayer
           id="desk-pipeline-submit-title"
           eyebrow="Desk tool"
