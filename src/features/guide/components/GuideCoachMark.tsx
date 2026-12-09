@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 
+import { type GuideTargetId } from '../model/guideTargets';
 import styles from './GuideSurface.module.css';
 
 /** The one anchor convention: a real control carries data-guide-anchor="<id>". */
@@ -10,7 +11,7 @@ const HIGHLIGHTED_ATTRIBUTE = 'data-guide-highlighted';
 
 interface Frame { top: number; left: number; width: number; height: number }
 
-const findAnchor = (id: string): HTMLElement | null => {
+export const findGuideAnchor = (id: string): HTMLElement | null => {
   for (const element of document.querySelectorAll<HTMLElement>(`[${GUIDE_ANCHOR_ATTRIBUTE}="${CSS.escape(id)}"]`)) {
     const box = element.getBoundingClientRect();
     if (box.width > 0 && box.height > 0) return element;
@@ -23,7 +24,7 @@ const findAnchor = (id: string): HTMLElement | null => {
  * events), follows scroll, resize and layout changes, and reports whether the anchor is on screen so
  * the panel can say where to go instead when it is not. Escape hides the outline for this step.
  */
-export function useGuideAnchor(anchorId: string | undefined, enabled: boolean): { visible: boolean; frame: Frame | null; hide: () => void } {
+export function useGuideAnchor(anchorId: GuideTargetId | undefined, enabled: boolean): { visible: boolean; frame: Frame | null; hide: () => void } {
   const [frame, setFrame] = useState<Frame | null>(null);
   const [hiddenFor, setHiddenFor] = useState<string | null>(null);
   const hidden = hiddenFor === anchorId;
@@ -35,7 +36,7 @@ export function useGuideAnchor(anchorId: string | undefined, enabled: boolean): 
     let marked: HTMLElement | null = null;
     const measure = () => {
       raf = 0;
-      const element = findAnchor(anchorId);
+      const element = findGuideAnchor(anchorId);
       if (element !== marked) {
         marked?.removeAttribute(HIGHLIGHTED_ATTRIBUTE);
         element?.setAttribute(HIGHLIGHTED_ATTRIBUTE, 'true');
@@ -82,3 +83,13 @@ export function GuideOutline({ frame }: { frame: Frame }) {
     style={{ top: frame.top - pad, left: frame.left - pad, width: frame.width + pad * 2, height: frame.height + pad * 2 }}
   />;
 }
+
+/** The name a person sees on the real control (its accessible name, else its text), or null when it is not on screen. */
+export const readGuideAnchorLabel = (id: GuideTargetId): string | null => {
+  const element = findGuideAnchor(id);
+  if (!element) return null;
+  const name = element.getAttribute('aria-label')?.trim() || element.textContent?.trim() || element.getAttribute('title')?.trim();
+  return name || null;
+};
+
+

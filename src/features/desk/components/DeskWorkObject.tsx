@@ -155,6 +155,7 @@ export function DeskWorkObject(props: DeskWorkObjectProps) {
         if (intent === 'open') { event.preventDefault(); openSet(); }
         else if (intent === 'select' || intent === 'select-additive') { event.preventDefault(); props.onSelect(props.item, { additive: props.arrangeMode || intent === 'select-additive' }); }
       }}
+      data-guide-anchor={props.item.references.localSetId ? 'set.open' : undefined}
       aria-label={`${props.selected ? 'Selected' : 'Select'} ${props.item.name}. Drag to move; press Enter to open.`}
     >
       <div className={styles.workVisual} data-desk-set-stack data-card-face={face}>{props.preview(face)}</div>
