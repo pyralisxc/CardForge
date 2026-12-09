@@ -113,6 +113,11 @@ export function OwnerPlanPricesPanel() {
                 <Button size="sm" disabled={!draft || saving === plan.planKey} onClick={() => void send('PUT', plan.planKey, draft)}>
                   {saving === plan.planKey ? 'Saving…' : 'Use this price'}
                 </Button>
+                {plan.source === 'env' && plan.priceId && current ? (
+                  <Button size="sm" variant="outline" disabled={saving === plan.planKey} onClick={() => void send('PUT', plan.planKey, plan.priceId!)}>
+                    Save this price here
+                  </Button>
+                ) : null}
                 {plan.source === 'link' ? (
                   <Button size="sm" variant="outline" disabled={saving === plan.planKey} onClick={() => void send('DELETE', plan.planKey)}>
                     Go back to server setting
