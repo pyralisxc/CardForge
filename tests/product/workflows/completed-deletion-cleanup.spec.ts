@@ -36,7 +36,11 @@ test('@golden @preview cleans confirmed deleted card artwork, saves recovery, an
     db.close(); return value;
   });
   expect(recovered).toContain(deletedUrl);
-  await page.getByRole('button', { name: /^Select 100 Card Scale Set/ }).press('Enter');
+  // A production build paints the Desk before React hydrates, so an early Enter is dropped; retry until the Set opens.
+  await expect(async () => {
+    await page.getByRole('button', { name: /^Select 100 Card Scale Set/ }).press('Enter');
+    await expect(page.locator('button[data-artifact-id="scale-card-1"]')).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
   await page.locator('button[data-artifact-id="scale-card-1"]').press('Enter');
   await expect(page.getByLabel('100 Card Scale Set focused Artifact viewport', { exact: true }).locator('[data-freeform-element-id="scale-artwork"]')).toHaveCount(1);
   await expect(page.locator('[data-freeform-element-id="scale-template-title"]').filter({ visible: true }).first()).toBeVisible();
@@ -107,7 +111,10 @@ test('@golden @preview repair save failure gates the editor and retry commits wi
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(page.getByText('Deleted artwork cleared', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Select 100 Card Scale Set/ })).toBeVisible();
-  await page.getByRole('button', { name: /^Select 100 Card Scale Set/ }).press('Enter');
+  await expect(async () => {
+    await page.getByRole('button', { name: /^Select 100 Card Scale Set/ }).press('Enter');
+    await expect(page.locator('button[data-artifact-id="scale-card-1"]')).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
   await page.locator('button[data-artifact-id="scale-card-1"]').press('Enter');
   await expect(page.getByLabel('100 Card Scale Set focused Artifact viewport', { exact: true })
     .locator('[data-freeform-element-id="scale-artwork"]')).toHaveCount(1);
