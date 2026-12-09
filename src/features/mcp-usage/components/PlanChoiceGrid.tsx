@@ -19,6 +19,7 @@ export function PlanChoiceGrid({
   creatorHref,
   designerHref,
   accessAlreadyActive = false,
+  hasSubscription = false,
   featuredPlanKey = 'creator',
 }: {
   plans: McpAllowance[];
@@ -27,6 +28,8 @@ export function PlanChoiceGrid({
   designerHref?: string;
   /** Signed-in account already has paid-equivalent access (owner, contributor, or comp) and has nothing to purchase. */
   accessAlreadyActive?: boolean;
+  /** Signed-in account pays for a plan: other paid cards offer Upgrade or Switch instead of a new checkout. */
+  hasSubscription?: boolean;
   featuredPlanKey?: McpUsagePlanKey;
 }) {
   return (
@@ -77,6 +80,8 @@ export function PlanChoiceGrid({
                 <PlanAccessActiveButton planName={plan.displayName} />
               ) : checkoutPriceUnavailable ? (
                 <span className="inline-flex min-h-11 w-full items-center justify-center border border-[var(--cf-border)] px-4 text-center font-semibold text-[var(--cf-text-subtle)]">Checkout price unavailable</span>
+              ) : hasSubscription && (plan.planKey === 'creator' || plan.planKey === 'designer') ? (
+                <Link href={`/account?section=profile&utility=billing&switch=${plan.planKey}#account-and-billing`} prefetch={false} className="inline-flex min-h-11 w-full items-center justify-center border border-[var(--cf-accent-strong)] bg-[var(--cf-accent-strong)] px-4 text-center font-bold text-[var(--cf-accent-contrast)] transition-colors hover:brightness-110">{plan.planKey === 'designer' ? 'Upgrade to Designer' : 'Switch to Creator'}</Link>
               ) : plan.planKey === 'creator' || plan.planKey === 'designer' ? (
                 <PlanChoiceAction offering={plan.planKey === 'designer' ? 'designer_pass' : 'creator_pass'} fallbackHref={href} label={plan.ctaLabel} className={`inline-flex min-h-11 w-full items-center justify-center border px-4 text-center font-bold transition-colors ${isFeatured ? 'border-[var(--cf-accent-strong)] bg-[var(--cf-accent-strong)] text-[var(--cf-accent-contrast)] hover:brightness-110' : 'border-[var(--cf-accent)] text-[var(--cf-accent-text)] hover:bg-[var(--cf-surface-hover)]'}`} />
               ) : (

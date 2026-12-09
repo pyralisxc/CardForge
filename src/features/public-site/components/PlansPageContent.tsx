@@ -3,7 +3,8 @@
 import Link from 'next/link';
 import { ArrowRight, CreditCard, UserPlus, Wrench } from 'lucide-react';
 
-import { PlanChoiceGrid, type McpAllowance } from '@/features/mcp-usage/client/plans';
+import type { McpAllowance } from '@/features/mcp-usage/client/plans';
+import { AccountAwarePlanGrid } from './AccountAwarePlanGrid';
 import { useSiteContent } from './PublicSitePresentationContext';
 
 export function PlansPageContent({ plans }: { plans: McpAllowance[] }) {
@@ -52,7 +53,7 @@ export function PlansPageContent({ plans }: { plans: McpAllowance[] }) {
         <div className="mx-auto max-w-7xl">
           <h2 data-site-content-slug="plans.compare.heading" id="plans-comparison-heading" className="font-[var(--public-font-display)] text-3xl font-semibold md:text-4xl">{siteContent['plans.compare.heading']}</h2>
           <p data-site-content-slug="plans.compare.body" className="mt-3 mb-7 max-w-3xl text-base leading-7 text-[var(--public-muted-text)]">{siteContent['plans.compare.body']}</p>
-          <PlanChoiceGrid plans={plans} />
+          <AccountAwarePlanGrid plans={plans} />
           <p data-site-content-slug="plans.beta.note" className="mt-5 max-w-4xl border-l-2 border-[var(--public-brass)] pl-4 text-sm leading-6 text-[var(--public-muted-text)]">{siteContent['plans.beta.note']}</p>
         </div>
       </section>
