@@ -197,10 +197,10 @@ export const getContributorProfileCapabilities = async (
     status: normalizeStatus(row?.status),
     canDraftCampaigns: Boolean(row?.can_draft_campaigns),
     canEditRoadmap: Boolean(row?.can_edit_roadmap),
-    // A missing row or column fails closed; stored rows default to true.
-    canSubmitAssets: row?.can_submit_assets === true,
-    canReviewAssets: row?.can_review_assets === true,
-    canSubmitLibrary: row?.can_submit_library === true,
+    // Grants default to true (migration default); a missing row is already gated by status.
+    canSubmitAssets: Boolean(row) && row?.can_submit_assets !== false,
+    canReviewAssets: Boolean(row) && row?.can_review_assets !== false,
+    canSubmitLibrary: Boolean(row) && row?.can_submit_library !== false,
   };
 };
 
