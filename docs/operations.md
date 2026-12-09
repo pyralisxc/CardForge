@@ -415,13 +415,13 @@ Preview client:
 
 `CardForge Connected Storage Preview`
 
-Preview authorized JavaScript origin:
+Preview authorized JavaScript origin (moved from the old vercel.app alias to preview.cardforges.com on 2026-12-08; the Google console must match, see docs/connectors.md):
 
-`https://card-forge-git-vercel-preview-pyralis-projects.vercel.app`
+`https://preview.cardforges.com`
 
 Preview authorized redirect URI:
 
-`https://card-forge-git-vercel-preview-pyralis-projects.vercel.app/api/project-sources/google-drive/callback`
+`https://preview.cardforges.com/api/project-sources/google-drive/callback`
 
 If `www.cardforges.com` is ever allowed to initiate OAuth independently rather than redirecting to the canonical origin, add its exact callback separately. Do not add wildcard redirect URIs.
 
@@ -452,7 +452,7 @@ Add `https://www.cardforges.com/*` only if that hostname serves the application 
 
 Preview:
 
-- `https://card-forge-git-vercel-preview-pyralis-projects.vercel.app/*`
+- `https://preview.cardforges.com/*`
 - `https://docs.google.com/*`
 
 Do not permit one-off Vercel deployment hosts or ordinary feature branches. Google Picker renders from an iframe hosted on `docs.google.com`; omitting that website restriction can cause Google to reject the API key inside the Picker.

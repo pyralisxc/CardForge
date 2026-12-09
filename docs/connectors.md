@@ -1,0 +1,119 @@
+# External connectors and their lifecycles
+
+One page that answers, for every external service CardForge depends on: who owns it, where it is configured, which env vars it uses, what expires or must be refreshed, and how to verify it works. It **routes** to the detailed runbooks instead of repeating them: `docs/operations.md` (release/recovery and Google setup), `docs/integrations.md` (code seams), `docs/operations.md` → "Google Drive setup and reconnect" (Google setup steps), `ORCHESTRATION.md` (branches/CI).
+
+Rules for this page: record only facts that were verified (code, repo, Vercel env metadata, provider docs). Anything not verified says **unknown**. Never write secret values here. Update the "Deadlines" table whenever a credential is created, rotated, or a provider changes state. Env var *values* are never readable from Git; the Vercel project holds them (Project → Settings → Environment Variables).
+
+Owner of every connector below: **Cameron (Pyralis)**, who signs in by hand. Agents never hold provider credentials.
+
+## Environments at a glance
+
+| | Production | Preview (staging) |
+|---|---|---|
+| Git branch | `main` | `vercel-preview` |
+| URL | `https://cardforges.com` | `https://preview.cardforges.com` (Vercel domain bound to branch `vercel-preview`; old alias `card-forge-git-vercel-preview-pyralis-projects.vercel.app` is no longer the canonical origin) |
+| `NEXT_PUBLIC_APP_URL` | `https://cardforges.com` | set to `https://preview.cardforges.com` (Vercel env last edited 2026-12-08) |
+| Clerk | production instance `ins_3GVR7AEctqBma6sg1j5K05r66lN` | development instance `ins_3E5x4aQ02rkPk0Vh2EHUNiIOIMm` (app `app_3E5x4ZR97Ova0xeYdbEuAwZN3NN`, "CardForge Studio") |
+| Stripe | live | sandbox/test |
+| Supabase | `mpmmhjjhdxjedbmuctiv` ("Card Forge") | `mjdugheniazuiqoefnnb` ("Card Forge Staging") |
+| Google Cloud | `CardForge Production` project | `CardForge Preview` project (Testing audience) |
+
+**Hostname-change checklist.** Whenever the Preview or Production origin changes, every provider that stores an origin must be updated. This is the usual cause of "worked before, fails now": Google OAuth redirect URI and JS origin, Google Picker API key website restrictions, Clerk redirects / allowed origins, Stripe webhook endpoint URL and return URLs, Clerk webhook endpoint URL, MCP connector URL in Claude/ChatGPT, and `NEXT_PUBLIC_APP_URL`.
+
+## Deadlines and expiries (single table)
+
+| Item | Rule / date | Status |
+|---|---|---|
+| Google Drive refresh token, Preview | Google limits refresh tokens to **7 days** for External apps in *Testing* status ([OAuth app states](https://developers.google.com/identity/protocols/oauth2/production-readiness/overview)). After 7 days Drive returns `invalid_grant` and the user must reconnect Drive in Library → Locations. | Recurring every 7 days while Preview stays in Testing. Not a bug. |
+| Google OAuth, Production | Published External / In production on 2026-09-21, scope `drive.file` only. | No expiry; re-verify if branding/domain changes. |
+| Google Preview OAuth client secret / Picker key | Last edited in Vercel 2026-09-23 / 2026-09-24. No provider-enforced expiry. | Rotation date: unknown (none scheduled). |
+| `CARDFORGE_STORAGE_TOKEN_ENCRYPTION_KEY` | Rotating makes stored Drive refresh tokens unreadable, so every user must reconnect. Preview and Production must differ. | Preview created 2026-08-24. No rotation planned. |
+| Clerk `CLERK_WEBHOOK_SIGNING_SECRET` (Preview) | Created in Vercel 2026-12-09. Changes only if the webhook endpoint is recreated or the secret rolled. | No expiry known. Production webhook: **unknown / not yet verified**. |
+| Stripe webhook secret (Preview) | Created 2026-08-24; changes only if the endpoint is recreated or rolled. | No expiry known. |
+| Stripe restricted key swap (Vercel) | Optional owner task; replaces the full test secret key. | Pending, no date. |
+| Stripe live webhook / live prices | Production values: **unknown** (not verified from this repo). | Verify before 0.1.0 release. |
+| Clerk CIMD (MCP sign-in from Claude) | Must be *published* once on the Clerk instance, per instance. Preview dev instance: required before Claude can connect. | Verify; see Clerk section. |
+| Clerk development instance | Dev instances are not for real users; Production instance used for `main`. | Prod instance "untouched" as of 2026-12-09. |
+| Supabase prod migrations | Applied by hand, never `db push`. Pending for 0.1.0: `20261209190000_plan_price_links`, `20261209200000_plan_price_link_functions` (waiting for owner go). | See Supabase section. |
+| Release plan | Code freeze/seal estimate ~Dec 15, release ~Dec 17. **Estimates, not approved.** | Owner decides. |
+| Dependabot majors | Deferred list kept in project notes; minors/patches land on Preview first. | Land before the seal. |
+| Claude/ChatGPT plugin zips | Version-pinned; rebuild with `npm run plugin:package:preview` after endpoint or host changes. | On change. |
+
+## Clerk (authentication)
+
+- **Owns:** sign-in, sessions, OAuth for the MCP endpoints (`/mcp`, `/mcp/contributor`, `/mcp/owner`), account deletion events.
+- **Where configured:** dashboard.clerk.com → app "CardForge Studio" → switch instance (Development / Production) at the top of the dashboard.
+  - Webhooks: **Developer → Webhooks** (not Configure). CardForge listens at `/api/clerk/webhook` for `user.deleted` (`src/app/api/clerk/webhook/route.ts`, `src/features/owner/server/clerkUserDeletedWebhook.ts`).
+  - Redirects: **Customization → Account Portal → Redirects**. Invitation links need `redirect_url=https://preview.cardforges.com/sign-up` or the Account Portal fallback host; the dev instance had `home/sign_in/sign_up` paths unset on 2026-12-09.
+  - MCP sign-in from Claude: **OAuth applications → Settings → Client onboarding → Publish CIMD support** (Client ID Metadata Documents, generally available since 2026-09). Then after the first connect, set Client admission to "Pre-registered and previously connected clients".
+  - Sign-up restriction: `auth_access_control.sign_up_mode=restricted` on the dev instance (set 2026-12-08). The Allowlist is not enabled (an empty allowlist locks everyone out).
+- **Env vars:** `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`, `CLERK_WEBHOOK_SIGNING_SECRET`, `NEXT_PUBLIC_CLERK_SIGN_IN_URL`, `NEXT_PUBLIC_CLERK_SIGN_UP_URL`, `CARDFORGE_OWNER_ACCOUNT_EMAILS` (owner identity; verified emails only).
+- **Expires / refresh:** webhook secret only if the endpoint is recreated. Dev and prod instances have separate keys; Preview must never use prod keys.
+- **Verify:** Clerk dashboard → Webhooks → endpoint → *Testing* tab sends a sample event (expect HTTP 200). Sign in at the Preview origin. `curl -i https://preview.cardforges.com/mcp` returns 401 with a `resource_metadata` pointer. Further notes: project memory `preview-clerk-access.md`, `claude-mcp-connector.md`.
+
+## Stripe (billing)
+
+- **Owns:** Creator Pass, Designer Pass, support checkout, customers, subscriptions, Billing Portal, webhooks, and the owner-managed plan price links.
+- **Where configured:** dashboard.stripe.com, toggle **Test mode / Sandbox** for Preview. Webhooks: **Workbench → Webhooks**. Webhook route: `/api/billing/webhook`; listen for `checkout.session.completed` and `customer.subscription.*`.
+- **Env vars:** `STRIPE_SECRET_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_CREATOR_PASS_PRICE_ID`, `STRIPE_DESIGNER_PASS_PRICE_ID`, `STRIPE_SUPPORT_MONTHLY_{1,5,10,20}_PRICE_ID`, `STRIPE_SUPPORT_CURRENCY`, `STRIPE_SUPPORT_PORTAL_URL`. Preview values are branch-scoped to `vercel-preview` in Vercel (verified present 2026-12-09, values not readable).
+- **Preview objects:** sandbox Creator price `price_1U7nTi9l4G37K6th7Amjpayw`, Designer price `price_1U7oS19l4G37K6thK4ncrkkA`, webhook `we_1U7nfP9l4G37K6thc6b6VJYR` (from `docs/operations.md`).
+- **Needs attention:** the Preview webhook endpoint URL must match the Preview origin. If it still points at the old `*.vercel.app` alias, update it or events stop arriving. The owner noted this was not yet set for `preview.cardforges.com`; confirm in Workbench → Webhooks. Whether the old endpoint still delivers to the old alias is **unknown**.
+- **Expires:** no expiry. Restricted-key swap is optional and pending.
+- **Verify:** Workbench → Webhooks → endpoint → resend a recent event; require HTTP 200 and one idempotent ledger row (procedure in `docs/operations.md`).
+
+## Supabase (database and storage)
+
+- **Owns:** shared product state, Studio documents, media buckets, plan price links, Edge Function `purge-assistant-drafts` with `pg_cron`.
+- **Where configured:** supabase.com/dashboard → project. Staging `mjdugheniazuiqoefnnb` receives migrations automatically from `vercel-preview` through the GitHub integration. Production `mpmmhjjhdxjedbmuctiv` is **applied by hand**; the ledger versions are apply timestamps, not filenames, so never run `supabase db push` against production. Migration `20260923194000` is deliberately absent from the prod ledger; do not apply it.
+- **Env vars:** `SUPABASE_URL`, `SUPABASE_SECRET_KEY` (`SUPABASE_SERVICE_ROLE_KEY` is a legacy fallback), `CARDFORGE_CONTRIBUTOR_ASSET_BUCKET`.
+- **Expires:** keys rotate only on owner action. Free-plan project pausing: **unknown** (check the plan in the dashboard).
+- **Verify:** `list_migrations` (Supabase MCP) against the intended ref; confirm the project ref before any write. Stale prod-host URLs inside staging rows are accepted by owner decision (2026-12-09).
+
+## Google Drive and Picker
+
+- **Owns:** user Drive OAuth (`drive.file`, `openid`, `email` only) and the native folder/file Picker. Detailed setup and the verification checklist stay in `docs/operations.md` → "Google Drive setup and reconnect".
+- **Where configured:** console.cloud.google.com, one project per environment (`CardForge Preview`, `CardForge Production`). Menu names below come from that runbook and Google's Auth Platform layout; re-confirm them on screen when you next open the console.
+  - OAuth client: **Google Auth Platform → Clients → CardForge Connected Storage Preview → Authorized JavaScript origins / Authorized redirect URIs**.
+  - Picker key: **APIs & Services → Credentials → API keys → CardForge Google Picker Preview → Application restrictions → Websites** and **API restrictions → Google Picker API**.
+  - Test users: **Google Auth Platform → Audience → Test users** (Preview only).
+  - APIs: **APIs & Services → Library** → Google Drive API, Google Picker API enabled.
+- **Required values for `preview.cardforges.com`:**
+  - Authorized JavaScript origin: `https://preview.cardforges.com`
+  - Authorized redirect URI: `https://preview.cardforges.com/api/project-sources/google-drive/callback` (built from `NEXT_PUBLIC_APP_URL` in `googleDriveProjectStore.ts`, so it must match exactly, no trailing slash)
+  - Picker key website restrictions: `https://preview.cardforges.com/*` and `https://docs.google.com/*`
+  - The old `card-forge-git-vercel-preview-pyralis-projects.vercel.app` entries can be removed once the move is verified.
+- **Env vars:** `CARDFORGE_GOOGLE_STORAGE_CLIENT_ID`, `CARDFORGE_GOOGLE_STORAGE_CLIENT_SECRET`, `CARDFORGE_GOOGLE_PICKER_API_KEY`, `CARDFORGE_STORAGE_TOKEN_ENCRYPTION_KEY`. `CARDFORGE_GOOGLE_CLOUD_PROJECT_NUMBER` is obsolete (App ID is derived from the client id); it still exists in Preview and can be deleted.
+- **Expires / refresh:** Preview refresh token every 7 days (see deadlines). CardForge stores only `invalid_grant` as reconnect-required.
+- **Verify, and tell failures apart:**
+  1. Library → Locations shows Drive connected (if not: reconnect; `redirect_uri_mismatch` on Google's page means the redirect URI above is missing).
+  2. Click Choose project folder. If Google's Picker dialog shows an API-key or "origin" error, or never opens, the **Picker key restriction** lacks the current origin. The app reports `Unable to prepare Google Drive selection` when `/api/project-sources/google-drive/picker-config` fails (expired token, missing key env var, or client id not parseable).
+  3. Picker opens, you pick, then CardForge says "did not authorize CardForge to open it": the Picker key and OAuth client are in different Google Cloud projects.
+  - Browser DevTools → Network → `picker-config` shows which case you are in without any secret being exposed to anyone else.
+
+## Vercel (hosting, domains, env)
+
+- **Owns:** deployments, domains, environment variables, deployment protection. Team `team_zVCGtHmdwYLDIJgA1mt8c7Nm`, project `card-forge` (`prj_395tFBFCrHJC2hP55haUKgas2cSC`).
+- **Where configured:** vercel.com → card-forge → **Settings → Domains** (`preview.cardforges.com` bound to Git branch `vercel-preview`; `cardforges.com` production, `www` redirects to apex) and **Settings → Environment Variables** (Preview entries are scoped to branch `vercel-preview`). DNS: `cardforges.com` uses Vercel nameservers with a wildcard ALIAS, so no DNS record is needed for new subdomains.
+- **Env vars:** see `.env.example` for the full catalog; Preview-scoped keys verified present 2026-12-09: Clerk webhook secret, Google (client id/secret, Picker key, token key, project number), Stripe (secret, webhook secret, both pass prices), Supabase (URL, secret key), owner emails, extended contributions flag, `NEXT_PUBLIC_APP_URL`. Clerk publishable/secret keys and other keys may come from non-branch-scoped Preview entries: **not verified**.
+- **Expires:** Vercel login protection on the stable Preview hostname is off. Deployment protection on other deployment URLs may still apply.
+- **Verify:** `vercel.deployment.success` repository dispatch drives `deployment-smoke.yml`; open the Preview origin without a Vercel session.
+
+## GitHub (CI, CodeQL, Dependabot)
+
+- **Owns:** source, CI (`ci.yml` required `verify`), `deployment-smoke.yml`, `production-health.yml` (every six hours), `plugin-package.yml`, `vercel-deployment-cleanup.yml`, `verified-font-proof.yml`, CodeQL advanced workflow (`.github/workflows/codeql.yml` on `main` and `vercel-preview`, weekly cron).
+- **Where configured:** github.com/pyralisxc/CardForge → **Settings → Code security** (Dependabot alerts/security updates, secret scanning + push protection enabled 2026-12-09). **Default CodeQL setup must stay off** or advanced-workflow SARIF uploads fail. Dependabot config is read from `main` only, so changes to `.github/dependabot.yml` reach it at promotion. `main` has a ruleset ("Updates"); `vercel-preview` branch protection is off (optional).
+- **Env/secrets:** repository secret `VERCEL_AUTOMATION_BYPASS_SECRET` (smoke tests). No Vercel CLI token.
+- **Expires:** Actions major versions are Dependabot-managed. Stale main-based Dependabot PRs (457, 505, 867, 868) close after promotion.
+- **Verify:** Actions tab green on the head SHA; Security → Code scanning shows a Preview scan.
+
+## MCP and plugins (Claude and ChatGPT)
+
+- **Owns:** three MCP endpoints per origin: Studio `/mcp`, Contributor `/mcp/contributor`, Owner `/mcp/owner`. Auth is Clerk OAuth (see Clerk). Plugin packages are built by `npm run plugin:package:preview` from `plugins/cardforge-studio` and `plugins/cardforge-owner`.
+- **Where configured:** in Claude, **Customize → Plugins → Add → Upload plugin** (zip) or **Customize → Connectors → Add custom connector** with the exact endpoint URL; in ChatGPT, Plugins → Add → Add custom MCP server (web) or archive import (desktop only).
+- **Needs attention:** plugin packaging still pins the old `*.vercel.app` Preview host in `scripts/plugin-package-core.mjs`, `scripts/plugin-review-packet-core.mjs` and `src/features/plugin-distribution/server/retainedReleaseCommands.ts`; zips built from it point at the old alias. Update those to `preview.cardforges.com` (separate PR, tests pin it) before rebuilding. Whether the MCP protected-resource metadata matches the `/mcp` URL exactly is **unverified** in Claude (only fix if Claude errors).
+- **Expires:** OAuth sessions per Clerk settings (duration **unknown**). Delete-capable tools exist on `/mcp`; block them per tool in connector settings.
+- **Verify:** `ListConnectors` shows `connected`; call `get_cardforge_capabilities` and confirm environment = preview.
+
+## Other providers (not yet documented in depth)
+
+Resend (email: `RESEND_API_KEY`, `CARDFORGE_EMAIL_FROM`), Meta (Facebook/Instagram marketing, `CARDFORGE_META_*`, publishing flag off), Google Analytics / Search Console / PostHog reporting keys, and OpenAI plugin domain verification (`OPENAI_APPS_CHALLENGE_TOKEN`) are configured per `.env.example` and `docs/operations.md`. Their expiry rules are **unknown** and should be added here when each is next touched.

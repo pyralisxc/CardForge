@@ -17,6 +17,7 @@ The durable truth sources are:
 - `docs/architecture.md` for this revision's documented implementation ownership and invariants, subject to source and execution verification;
 - `docs/product-direction.md` for the branch-local product and interaction contract and its context, not proof of implemented behavior;
 - `docs/integrations.md` for provider seams;
+- `docs/connectors.md` for every external connector's owner, UI path, env vars, expiry/refresh deadlines and verification (start here for "why did a provider stop working");
 - `docs/operations.md` for current release/recovery/provider procedure;
 - `docs/risk-register.md` for unresolved or explicitly accepted risk.
 
