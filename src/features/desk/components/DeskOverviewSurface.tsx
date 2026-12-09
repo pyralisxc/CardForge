@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react';
-import { FolderPlus, LayoutGrid, Loader2, Maximize2, Minus, Plus, SlidersHorizontal } from 'lucide-react';
+import { CircleHelp, FolderPlus, LayoutGrid, Loader2, Maximize2, Minus, Plus, SlidersHorizontal } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -26,6 +26,7 @@ import type { DeskPosition } from '../hooks/useDeskSpatialLayout';
 import { getDeskSelectionLabel, type DeskOrganizationFacet, type DeskSourceFacet } from '../model/desk';
 import type { DeskSavedView, DeskTagMatch, DeskViewId } from '../hooks/useDeskViewPreferences';
 import type { DeskWorldSize } from '../model/deskSpatialGeometry';
+import { DeskGuide } from './DeskGuide';
 import { DeskWorkObject } from './DeskWorkObject';
 import styles from './Desk.module.css';
 
@@ -111,9 +112,12 @@ export interface DeskOverviewSurfaceProps {
   onCreate: () => void;
   onRetry: () => void;
   onNavigate: (href: string) => void;
+  isSignedIn: boolean;
+  guide: { auto: boolean; manual: boolean; show: () => void; close: () => void };
 }
 
 export function DeskOverviewSurface(props: DeskOverviewSurfaceProps) {
+  const guideVisible = !props.focusedItemId && (props.guide.manual || (props.guide.auto && !props.isLoading && props.workItemsCount === 0));
   const [viewName, setViewName] = useState('');
   const [includeSearch, setIncludeSearch] = useState(true);
   const [savingView, setSavingView] = useState(false);
@@ -285,9 +289,11 @@ export function DeskOverviewSurface(props: DeskOverviewSurfaceProps) {
           <div className={styles.mobileDeskFilterPanel} aria-label="Desk views and filters">{renderDeskFilters()}</div>
         </details>
         {!props.focusedItemId ? <Button type="button" size="sm" variant={touchMultiSelect ? 'secondary' : 'ghost'} aria-pressed={touchMultiSelect} onClick={() => setTouchMultiSelect((enabled) => !enabled)} title="Add items to selection by tapping; tap again to finish">{touchMultiSelect ? 'Done selecting' : 'Select multiple'}</Button> : null}
+        {!props.focusedItemId ? <Button type="button" size="icon" variant="ghost" aria-label="Show the getting started guide" title="Getting started guide" aria-pressed={guideVisible} onClick={guideVisible ? props.guide.close : props.guide.show}><CircleHelp aria-hidden="true" /></Button> : null}
         {fullViewControls}
         <div className={`${styles.spatialControls} ${styles.compactSpatialControls}`} aria-label="Compact Desk view controls">{compactViewControls}</div>
       </div>
+      {guideVisible ? <DeskGuide isSignedIn={props.isSignedIn} onClose={props.guide.close} /> : null}
       {sourceStatusDetails.length ? <details className={styles.sourceStatusNotice}>
         <summary>{sourceStatusSummary}</summary>
         <ul>{sourceStatusDetails.map((source) => <li key={source.id}><strong>{source.label}</strong><span>{source.failure?.message ?? sourcePhaseLabel[source.phase] ?? 'Status unavailable'}</span></li>)}</ul>

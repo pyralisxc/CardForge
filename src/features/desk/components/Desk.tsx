@@ -70,6 +70,7 @@ import { FocusedWorkSurface } from './FocusedWorkSurface';
 import { DeskPipelineTool } from './DeskPipelineTool';
 import { DeskDialogs } from './DeskDialogs';
 import { useDeskController } from '../hooks/useDeskController';
+import { useDeskGuide } from '../hooks/useDeskGuide';
 import styles from './Desk.module.css';
 
 // Tool chunks usually arrive in well under half a second; showing text right
@@ -183,6 +184,7 @@ function DeskContent({
   storageConnections,
 }: DeskProps) {
   const artifactSceneRef = useRef<ArtifactSceneHandle>(null);
+  const deskGuide = useDeskGuide();
   const transitionToDesk = useCallback((commit: () => void) => {
     if (artifactSceneRef.current) artifactSceneRef.current.returnToDesk(commit);
     else commit();
@@ -794,6 +796,8 @@ function DeskContent({
             onDelete={setPendingDeleteWork}
             onCreate={openCreateMenu}
             onRetry={refreshDeskSources}
+            isSignedIn={isSignedIn}
+            guide={deskGuide}
             onNavigate={projection.router.push}
           />
         </div>
