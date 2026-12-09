@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 
-import { PlanChoiceGrid, type McpAllowance } from '@/features/mcp-usage/client/plans';
+import type { McpAllowance } from '@/features/mcp-usage/client/plans';
+import { AccountAwarePlanGrid } from './AccountAwarePlanGrid';
 import { useSiteContent } from './PublicSitePresentationContext';
 
 export function AccessComparison({ plans }: { plans: McpAllowance[] }) {
@@ -21,7 +22,7 @@ export function AccessComparison({ plans }: { plans: McpAllowance[] }) {
             Check your access
           </Link>
         </div>
-        <div className="mt-7"><PlanChoiceGrid plans={plans} /></div>
+        <div className="mt-7"><AccountAwarePlanGrid plans={plans} /></div>
         <p data-site-content-slug="landing.access.developer-note" className="mt-4 text-sm leading-6 text-[var(--public-muted-text)]">
           {siteContent['landing.access.developer-note']}
         </p>
