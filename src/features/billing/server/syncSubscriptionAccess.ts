@@ -9,13 +9,10 @@ import {
 } from '../lib/billing';
 import { acquireBillingEntitlementLock, releaseBillingEntitlementLock } from '../lib/billingEventStore';
 import { classifySubscriptionBillingPurpose, resolveCurrentProductEntitlement } from '../lib/billingPurpose';
+import { getProductAccessPriceConfiguration } from './planCatalogServer';
 import { collectAccountStripeCustomerIds, listCustomerSubscriptions } from './accountBillingDiscovery';
 
 const objectId = (value: string | { id: string } | null) => typeof value === 'string' ? value : value?.id;
-const prices = () => ({
-  creatorPassPriceId: process.env.STRIPE_CREATOR_PASS_PRICE_ID,
-  designerPassPriceId: process.env.STRIPE_DESIGNER_PASS_PRICE_ID,
-});
 
 // Both webhook delivery and owner repair project current Stripe state through
 // this one account lock. The ledger supplies identities, never entitlement state.
@@ -24,9 +21,10 @@ export const syncSubscriptionAccess = async (
   stripe: Stripe,
   checkoutSessionId?: string,
 ): Promise<'paid' | 'free' | 'unchanged'> => {
+  const priceConfiguration = await getProductAccessPriceConfiguration();
   const initial = await stripe.subscriptions.retrieve(subscriptionId);
   const userId = initial.metadata?.clerkUserId;
-  if (!userId || classifySubscriptionBillingPurpose({ subscription: initial, prices: prices() }).purpose !== 'product_access') {
+  if (!userId || classifySubscriptionBillingPurpose({ subscription: initial, prices: priceConfiguration }).purpose !== 'product_access') {
     return 'unchanged';
   }
   const token = await acquireBillingEntitlementLock({ clerkUserId: userId });
@@ -45,11 +43,11 @@ export const syncSubscriptionAccess = async (
       existingMetadata.cardforgeStripeCustomerId,
     ]);
     const subscriptions = await listCustomerSubscriptions(stripe, customerIds);
-    const resolution = resolveCurrentProductEntitlement({ current, customerSubscriptions: subscriptions, prices: prices() });
+    const resolution = resolveCurrentProductEntitlement({ current, customerSubscriptions: subscriptions, prices: priceConfiguration });
     let next: Record<string, unknown>;
     if (resolution.action === 'paid') {
       const subscription = resolution.subscription as Stripe.Subscription;
-      const classification = classifySubscriptionBillingPurpose({ subscription, prices: prices() });
+      const classification = classifySubscriptionBillingPurpose({ subscription, prices: priceConfiguration });
       if (classification.offering !== 'creator_pass' && classification.offering !== 'designer_pass') {
         throw new Error('The active product subscription no longer matches a configured CardForge plan.');
       }

@@ -1,5 +1,3 @@
-import 'server-only';
-
 import type { PaidPlanKey, PlanPriceLink, StripeMode } from '@/features/billing/lib/planCatalog';
 import { getSupabaseServerClient } from '@/infrastructure/database/supabaseServer';
 

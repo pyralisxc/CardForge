@@ -99,7 +99,7 @@ export class BillingGrantConfirmationRequiredError extends Error {
   }
 }
 
-const readEnvironment = (env?: BillingEnvironment): BillingEnvironment => env ?? {
+export const readBillingEnvironment = (env?: BillingEnvironment): BillingEnvironment => env ?? {
   STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY,
   STRIPE_CREATOR_PASS_PRICE_ID: process.env.STRIPE_CREATOR_PASS_PRICE_ID,
   STRIPE_DESIGNER_PASS_PRICE_ID: process.env.STRIPE_DESIGNER_PASS_PRICE_ID,
@@ -116,7 +116,7 @@ const readEnvironment = (env?: BillingEnvironment): BillingEnvironment => env ??
 };
 
 export const getBillingConfigStatus = (env?: BillingEnvironment): BillingConfigStatus => {
-  const source = readEnvironment(env);
+  const source = readBillingEnvironment(env);
   const appUrl = getConfiguredPublicAppUrl(source);
   const sharedValues: Array<[string, string | undefined]> = [
     ['STRIPE_SECRET_KEY', source.STRIPE_SECRET_KEY],
@@ -206,7 +206,7 @@ const normalizeHttpsUrl = (value: string | undefined): string | null => {
 export const getCreatorSupportOfferConfiguration = (
   env?: BillingEnvironment,
 ): CreatorSupportOfferConfiguration | null => {
-  const source = readEnvironment(env);
+  const source = readBillingEnvironment(env);
   const currency = normalizeCurrency(source.STRIPE_SUPPORT_CURRENCY);
   const portalUrl = normalizeHttpsUrl(source.STRIPE_SUPPORT_PORTAL_URL);
   if (

@@ -1,5 +1,6 @@
 import Stripe from 'stripe';
 
+import { getProductAccessPriceConfiguration } from './planCatalogServer';
 import { getStripeCustomerIdFromMetadata } from '../lib/billing';
 import { classifySubscriptionBillingPurpose, type BillingOffering, type ClassifiedBillingPurpose } from '../lib/billingPurpose';
 import { getSupabaseServerClient } from '@/infrastructure/database/supabaseServer';
@@ -125,10 +126,7 @@ export const discoverAccountBilling = async ({
     return { state: 'unknown', reason: 'provider_unavailable' };
   }
 
-  const prices = {
-    creatorPassPriceId: process.env.STRIPE_CREATOR_PASS_PRICE_ID,
-    designerPassPriceId: process.env.STRIPE_DESIGNER_PASS_PRICE_ID,
-  };
+  const prices = await getProductAccessPriceConfiguration();
   const toSummary = (subscription: Stripe.Subscription): AccountBillingSubscription => {
     const { purpose, offering } = classifySubscriptionBillingPurpose({ subscription, prices });
     return {

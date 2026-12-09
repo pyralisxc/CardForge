@@ -6,6 +6,7 @@ import { unstable_cache } from 'next/cache';
 import Stripe from 'stripe';
 
 import { resolveWithTimeout } from '@/shared/asyncTimeout';
+import { getResolvedPlanPrices } from '@/features/billing/server/planCatalogServer';
 import { createStripeClient } from '@/features/billing/server/stripeClient';
 
 export type ProductAccessPricePlan = 'creator' | 'designer';
@@ -177,8 +178,9 @@ const loadStripeProductAccessPrices = async ({
 
 export const getCurrentProductAccessPricePresentation = async (): Promise<ProductAccessPricePresentationMap> => {
   const stripeSecretKey = process.env.STRIPE_SECRET_KEY?.trim() ?? '';
-  const creatorPriceId = process.env.STRIPE_CREATOR_PASS_PRICE_ID?.trim() || null;
-  const designerPriceId = process.env.STRIPE_DESIGNER_PASS_PRICE_ID?.trim() || null;
+  const resolvedPrices = await getResolvedPlanPrices();
+  const creatorPriceId = resolvedPrices.current.creator;
+  const designerPriceId = resolvedPrices.current.designer;
   const fallback = createFallback({
     creatorPriceId,
     designerPriceId,

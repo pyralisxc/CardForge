@@ -14,6 +14,9 @@ export type ClassifiedBillingPurpose = BillingPurpose | 'unmatched';
 export interface BillingPriceConfiguration {
   creatorPassPriceId?: string | null;
   designerPassPriceId?: string | null;
+  /** Owner-linked and retired prices that still belong to each plan. */
+  creatorPassAcceptedPriceIds?: readonly string[];
+  designerPassAcceptedPriceIds?: readonly string[];
   supportCurrency?: string | null;
   supportMonthlyPriceIds?: Partial<Record<SupportMonthlyAmountCents, string | null>>;
 }
@@ -78,11 +81,12 @@ export const classifyBillingPurpose = ({
     && (offering === 'creator_pass' || offering === 'designer_pass')
     && mode === 'subscription'
   ) {
-    const priceOffering = priceId === prices.creatorPassPriceId
-      ? 'creator_pass'
-      : priceId === prices.designerPassPriceId
-        ? 'designer_pass'
-        : null;
+    const isCreator = priceId === prices.creatorPassPriceId
+      || Boolean(prices.creatorPassAcceptedPriceIds?.includes(priceId));
+    const isDesigner = priceId === prices.designerPassPriceId
+      || Boolean(prices.designerPassAcceptedPriceIds?.includes(priceId));
+    // A price claimed by both plans is ambiguous, so it never grants either.
+    const priceOffering = isCreator === isDesigner ? null : isCreator ? 'creator_pass' : 'designer_pass';
     if (priceOffering) {
       return { accepted: true, purpose, offering: priceOffering, reason: null };
     }
