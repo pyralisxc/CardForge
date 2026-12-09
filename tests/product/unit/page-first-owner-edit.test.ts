@@ -111,7 +111,7 @@ describe('consolidated page-first Owner editor', () => {
     expect(html).toContain('data-site-navigation-id="about"');
     expect(html).toContain('data-site-navigation-id="plans"');
     expect(html).toContain('data-site-configuration-field="primaryCtaLabel"');
-    expect(html).toContain('href="/about"');
+    expect(html).toContain('href="/how-it-works"');
     const hero = renderToStaticMarkup(createElement(OutcomeHero, {
       headline: 'Build', body: 'Design complete Sets.', support: 'Create',
       primaryActionHref: '/account', primaryActionLabel: 'Open your Desk',

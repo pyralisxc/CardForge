@@ -5,7 +5,7 @@ import type { SiteMediaGroup, SiteMediaSlot } from './siteMedia';
 /** First-party presentation only. Existing product, account and provider routes remain code-owned. */
 export const RESERVED_SITE_PAGE_SLUGS = new Set([
   'about', 'accessibility', 'account', 'api', 'cameron', 'card-assets', 'contact',
-  'contributor-terms', 'contributors', 'creator-pass-terms', 'integrations', 'mcp',
+  'contributor-terms', 'contributors', 'creator-pass-terms', 'downloads', 'how-it-works', 'integrations', 'mcp',
   'mcp-card-set-preview', 'mcp-template-preview', 'owner', 'plans', 'privacy',
   'refund', 'updates', 'roadmap', 'sign-in', 'sign-up', 'studio', 'supporter-terms', 'terms',
   'robots', 'sitemap', 'favicon', '_next', '.well-known',
@@ -36,6 +36,7 @@ export const getOwnerSitePageContext = (
 ): OwnerSitePageContext => {
   if (currentPath === '/plans') return { label: 'Plans', contentGroups: ['plans', 'shell'], mediaGroups: ['brand'], authoredPage: null, mediaSlots: [] };
   if (currentPath === '/about') return { label: 'About', contentGroups: ['about', 'shell'], mediaGroups: ['brand'], authoredPage: null, mediaSlots: [] };
+  if (currentPath === '/how-it-works') return { label: 'How it works', contentGroups: ['shell'], mediaGroups: ['brand'], authoredPage: null, mediaSlots: [] };
   if (currentPath === '/cameron') return { label: 'Founder', contentGroups: ['founder', 'shell'], mediaGroups: ['brand', 'founder'], authoredPage: null, mediaSlots: [] };
   if (currentPath === '/contributors') return { label: 'Contributor Program', contentGroups: ['contributor', 'shell'], mediaGroups: ['brand'], authoredPage: null, mediaSlots: [] };
   if (currentPath === '/updates') return {label:'Updates',contentGroups:['shell'],mediaGroups:['brand'],authoredPage:null,mediaSlots:[]};

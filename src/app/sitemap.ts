@@ -10,6 +10,7 @@ export const dynamic = 'force-dynamic';
 const publicRoutes = [
   '/',
   '/about',
+  '/how-it-works',
   '/plans',
   '/contributors',
   '/roadmap',

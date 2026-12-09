@@ -162,7 +162,7 @@ export const validateWebsiteUrlDisposition = (
      throw new WebsitePresentationValidationError('Choose a valid internal redirect for each removed public page.');
    }
    // Destination must exist after activation, not merely be syntactically valid.
-   const builtin = ['/','/about','/plans','/roadmap','/contributors','/cameron','/contact','/account'];
+   const builtin = ['/','/about','/how-it-works','/plans','/roadmap','/contributors','/cameron','/contact','/account'];
    if (!builtin.includes(value.destination) && !nextSlugs.has(value.destination.slice(1))) {
      throw new WebsitePresentationValidationError('Redirect destinations must be live in the selected revision.');
    }
@@ -175,7 +175,7 @@ export const validateWebsiteUrlDisposition = (
 export const resolveWebsiteRedirectChain = (
  previous: WebsiteUrlDisposition, added: WebsiteUrlDisposition, publishedSlugs: ReadonlySet<string>,
 ): WebsiteUrlDisposition => {
- const builtin=new Set(['/','/about','/plans','/roadmap','/contributors','/cameron','/contact','/account']);
+ const builtin=new Set(['/','/about','/how-it-works','/plans','/roadmap','/contributors','/cameron','/contact','/account']);
  const proposed={...previous,...added};
  const effective:WebsiteUrlDisposition={};
  for(const slug of Object.keys(proposed)){
