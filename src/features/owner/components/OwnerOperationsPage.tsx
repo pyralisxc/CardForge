@@ -22,6 +22,7 @@ const OwnerPeoplePanel = dynamic(() => import('./OwnerPeoplePanel').then((module
 const OwnerInboxPanel = dynamic(() => import('./OwnerInboxPanel').then((module) => module.OwnerInboxPanel), { loading: panelFallback });
 const OwnerLegalPanel = dynamic(() => import('./OwnerLegalPanel').then((module) => module.OwnerLegalPanel), { loading: panelFallback });
 const OwnerAnalyticsPanel = dynamic(() => import('@/features/analytics/client/owner').then((module) => module.OwnerAnalyticsPanel), { loading: panelFallback });
+const OwnerPlanPricesPanel = dynamic(() => import('@/features/billing/client/owner').then((module) => module.OwnerPlanPricesPanel), { loading: panelFallback });
 const OwnerBillingPanel = dynamic(() => import('@/features/billing/client/owner').then((module) => module.OwnerBillingPanel), { loading: panelFallback });
 const OwnerMcpUsagePanel = dynamic(() => import('@/features/mcp-usage/client/owner').then((module) => module.OwnerMcpUsagePanel), { loading: panelFallback });
 const OwnerRolesPanel = dynamic(() => import('./OwnerGovernancePanels').then((module) => module.OwnerRolesPanel), { loading: panelFallback });
@@ -154,7 +155,7 @@ export function OwnerProfileOperations({ initialWorkspace = 'overview' }: OwnerP
                 <TabsContent value="analytics" className="mt-0"><OwnerAnalyticsPanel publicAppUrl={payload.integrationStatus.site.publicAppUrl} /></TabsContent>
                 <TabsContent value="people" className="mt-0"><OwnerPeoplePanel currentOwnerId={payload.ownerAccess.userId} /></TabsContent>
                 <TabsContent value="billing" className="mt-0"><OwnerBillingPanel /></TabsContent>
-                <TabsContent value="plans" className="mt-0"><OwnerMcpUsagePanel /></TabsContent>
+                <TabsContent value="plans" className="mt-0 space-y-4"><OwnerPlanPricesPanel /><OwnerMcpUsagePanel /></TabsContent>
                 <TabsContent value="inbox" className="mt-0"><OwnerInboxPanel /></TabsContent>
               </Tabs>
             </TabsContent>

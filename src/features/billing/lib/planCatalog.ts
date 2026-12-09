@@ -80,3 +80,61 @@ export const planForPriceId = (resolved: ResolvedPlanPrices, priceId: string): P
   const hits = (['creator', 'designer'] as const).filter((plan) => resolved.accepted[plan].includes(priceId));
   return hits.length === 1 ? hits[0] : null;
 };
+
+export interface CatalogPrice {
+  priceId: string;
+  productId: string;
+  productName: string;
+  productActive: boolean;
+  amountCents: number | null;
+  currency: string;
+  interval: string;
+  intervalCount: number;
+  lookupKey: string | null;
+  nickname: string | null;
+}
+
+export type PlanHealthSeverity = 'error' | 'warning';
+export interface PlanHealthIssue {
+  planKey: PaidPlanKey | null;
+  severity: PlanHealthSeverity;
+  message: string;
+}
+
+/** Owner-facing problems with the current plan-to-price links. Pure so it is easy to test. */
+export const buildPlanHealth = ({
+  resolved,
+  catalog,
+  catalogLoaded,
+}: {
+  resolved: ResolvedPlanPrices;
+  catalog: readonly CatalogPrice[];
+  catalogLoaded: boolean;
+}): PlanHealthIssue[] => {
+  const issues: PlanHealthIssue[] = [];
+  const byId = new Map(catalog.map((price) => [price.priceId, price]));
+  for (const plan of ['creator', 'designer'] as const) {
+    const label = plan === 'creator' ? 'Creator' : 'Designer';
+    const priceId = resolved.current[plan];
+    if (!priceId) {
+      issues.push({ planKey: plan, severity: 'error', message: `${label} has no price, so nobody can buy it.` });
+      continue;
+    }
+    if (!catalogLoaded) continue;
+    const price = byId.get(priceId);
+    if (!price) {
+      issues.push({ planKey: plan, severity: 'error', message: `${label}'s price is not an active recurring price in this Stripe mode. New checkouts will fail.` });
+    } else if (!price.productActive) {
+      issues.push({ planKey: plan, severity: 'warning', message: `${label}'s Stripe product is archived.` });
+    }
+  }
+  if (resolved.current.creator && resolved.current.creator === resolved.current.designer) {
+    issues.push({ planKey: null, severity: 'error', message: 'Creator and Designer use the same price. Choose different prices.' });
+  }
+  const creator = resolved.current.creator ? byId.get(resolved.current.creator) : undefined;
+  const designer = resolved.current.designer ? byId.get(resolved.current.designer) : undefined;
+  if (creator && designer && creator.currency !== designer.currency) {
+    issues.push({ planKey: null, severity: 'warning', message: 'Creator and Designer prices use different currencies.' });
+  }
+  return issues;
+};

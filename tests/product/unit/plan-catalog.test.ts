@@ -80,3 +80,42 @@ describe('classifier with linked and retired prices', () => {
     expect(classify('price_x', prices).accepted).toBe(false);
   });
 });
+
+import { buildPlanHealth, type CatalogPrice } from '@/features/billing/lib/planCatalog';
+
+describe('plan health', () => {
+  const price = (over: Partial<CatalogPrice>): CatalogPrice => ({
+    priceId: 'price_a', productId: 'prod_a', productName: 'A', productActive: true, amountCents: 899,
+    currency: 'usd', interval: 'month', intervalCount: 1, lookupKey: null, nickname: null, ...over,
+  });
+  const resolve = (creator: string | null, designer: string | null) => resolvePlanPrices({
+    links: [], mode: 'test',
+    env: { STRIPE_CREATOR_PASS_PRICE_ID: creator, STRIPE_DESIGNER_PASS_PRICE_ID: designer },
+  });
+
+  it('is clean for two distinct active prices', () => {
+    const issues = buildPlanHealth({
+      resolved: resolve('price_a', 'price_b'),
+      catalog: [price({}), price({ priceId: 'price_b' })],
+      catalogLoaded: true,
+    });
+    expect(issues).toEqual([]);
+  });
+
+  it('flags a missing price, a price not in the catalog, and a shared price', () => {
+    expect(buildPlanHealth({ resolved: resolve(null, 'price_b'), catalog: [], catalogLoaded: false })[0].planKey).toBe('creator');
+    const gone = buildPlanHealth({ resolved: resolve('price_a', 'price_b'), catalog: [price({ priceId: 'price_b' })], catalogLoaded: true });
+    expect(gone.map((issue) => issue.planKey)).toEqual(['creator']);
+    const shared = buildPlanHealth({ resolved: resolve('price_a', 'price_a'), catalog: [price({})], catalogLoaded: true });
+    expect(shared.some((issue) => issue.message.includes('same price'))).toBe(true);
+  });
+
+  it('warns on mixed currencies and archived products', () => {
+    const issues = buildPlanHealth({
+      resolved: resolve('price_a', 'price_b'),
+      catalog: [price({ productActive: false }), price({ priceId: 'price_b', currency: 'eur' })],
+      catalogLoaded: true,
+    });
+    expect(issues.map((issue) => issue.severity)).toEqual(['warning', 'warning']);
+  });
+});
