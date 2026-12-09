@@ -522,6 +522,8 @@ test.describe('mobile Library location tools', () => {
     const setSearch = page.getByRole('button', { name: 'Search cards in this Set', exact: true });
     expect(Math.abs((await setSearch.boundingBox())!.x - deskSearchX)).toBeLessThanOrEqual(1);
     for (const control of [statusItems.getByRole('button', { name: 'Local working copy saved Saved locally', exact: true }), statusItems.getByTitle('Open Locations & connections')]) {
+      // The rail scrolls horizontally; its items fit differently per font, so reveal before measuring.
+      await control.scrollIntoViewIfNeeded();
       await expect.poll(() => control.evaluate((node) => {
         const bounds = node.getBoundingClientRect(); const rail = node.closest('[data-environment-rail]')!.getBoundingClientRect();
         return bounds.left >= rail.left && bounds.right <= rail.right;
