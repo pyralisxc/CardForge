@@ -31,6 +31,7 @@ export type ApiErrorCode =
   | 'billing_plan_change_failed'
   | 'billing_not_configured'
   | 'billing_portal_failed'
+  | 'plan_prices_failed'
   | 'billing_status_unavailable'
   | 'support_checkout_failed'
   | 'support_checkout_unconfigured'
