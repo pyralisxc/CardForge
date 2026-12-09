@@ -26,7 +26,7 @@ export default async function ContributorsPage() {
           { name: 'Home', path: '/' },
           { name: 'Contributors', path: '/contributors' },
         ])} />
-        <ContributorProgramPage initialAuthConfigured={authConfigured} supportEmail={businessIdentity.supportEmail} />
+        <ContributorProgramPage initialAuthConfigured={authConfigured} />
       </ConfiguredPublicSiteShell>
     </CardForgeAppProviders>
   );

@@ -10,7 +10,6 @@ import type {
   OwnerPerson,
 } from '@/features/owner/model/ownerOperationsClient';
 import { readApiError, readApiErrorMessage } from '@/infrastructure/http/clientResponses';
-import { CONTRIBUTOR_SCOPE_LABELS, resolveContributorScopes } from '@/features/contributor-access/client';
 import { formatOwnerDateTime, OwnerMetricTile } from './OwnerPanelPrimitives';
 
 type PeopleFilter = 'all' | 'contributors' | 'active' | 'needs_attention';
@@ -30,6 +29,19 @@ type PersonDraft = {
   monthlyPublishedRequirementOverride: string;
   contributorNote: string;
 };
+
+type ContributorState = 'off' | 'invited' | 'active' | 'suspended';
+
+/** One control for what used to be two: the account Contributor flag and the profile status. */
+const contributorState = (draft: PersonDraft): ContributorState => (
+  !draft.contributorAuthority || draft.profileStatus === 'inactive' ? 'off' : draft.profileStatus
+);
+
+const applyContributorState = (draft: PersonDraft, state: ContributorState): PersonDraft => (
+  state === 'off'
+    ? { ...draft, contributorAuthority: false, profileStatus: 'inactive' }
+    : { ...draft, contributorAuthority: true, profileStatus: state }
+);
 
 const CORE_GRANTS = [
   { key: 'canSubmitAssets', label: 'Submit library assets' },
@@ -216,26 +228,29 @@ export function OwnerPeoplePanel({ currentOwnerId }: { currentOwnerId: string | 
 
             {selected.identityState !== 'history_only' ? <div className="mt-4 grid gap-3">
               <label className="grid gap-1 text-xs text-[var(--cf-text-muted)]">Extra access grant<select className={inputClassName} value={draft.commercialPlan} onChange={(event) => setDraft((current) => current ? { ...current, commercialPlan: event.target.value as PersonDraft['commercialPlan'] } : current)}><option value="" disabled>Confirm the previous grant</option><option value="free">No extra access</option><option value="creator">Creator Pass</option><option value="designer">Designer Pass</option></select><span>Paid subscriptions remain active. Removing this grant does not cancel Stripe billing.</span>{selected.ownerCommercialPlan === null ? <span role="status">This older record combined a manual plan with Stripe billing. Confirm the intended extra grant before saving; billing repair will preserve it until confirmed.</span> : null}</label>
-              <label className="flex min-h-11 items-center justify-between gap-3 border border-[var(--cf-border-subtle)] bg-[var(--cf-surface-inset)] p-3 text-sm text-[var(--cf-accent-text)]"><span>Contributor authority<span className="mt-1 block text-[11px] text-[var(--cf-text-subtle)]">Independent from the account's commercial plan.</span></span><input type="checkbox" checked={draft.contributorAuthority} onChange={(event) => setDraft((current) => current ? { ...current, contributorAuthority: event.target.checked } : current)} /></label>
               <label className="flex min-h-11 items-center justify-between gap-3 border border-[var(--cf-border-subtle)] bg-[var(--cf-surface-inset)] p-3 text-sm text-[var(--cf-accent-text)]"><span>Owner authority<span className="mt-1 block text-[11px] text-[var(--cf-text-subtle)]">{selected.ownerSource === 'environment' ? 'Owned by the Vercel owner-email allowlist.' : 'Owned by Clerk private metadata.'}</span></span><input type="checkbox" checked={draft.owner} disabled={selected.id === currentOwnerId || selected.ownerSource === 'environment'} onChange={(event) => setDraft((current) => current ? { ...current, owner: event.target.checked } : current)} /></label>
               {selected.isOwner ? <p className="text-xs text-[var(--cf-text-muted)]">Owner authority independently includes Contributor capabilities, even if the Contributor grant or profile is inactive.</p> : null}
               <label className="grid gap-1 text-xs text-[var(--cf-text-muted)]">Account note<textarea className="min-h-20 border border-[var(--cf-border)] bg-[var(--cf-canvas)] p-3 text-[var(--cf-accent-text)]" value={draft.accountNote} onChange={(event) => setDraft((current) => current ? { ...current, accountNote: event.target.value } : current)} /></label>
             </div> : null}
 
-            {(selected.profileStatus !== null || draft.contributorAuthority || draft.owner || selected.identityState === 'history_only') ? <div className="mt-4 grid gap-3 border-t border-[var(--cf-border-subtle)] pt-4">
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--cf-text-subtle)]">Contributor controls</p>
-              <label className="grid gap-1 text-xs text-[var(--cf-text-muted)]">Profile status<select className={inputClassName} value={draft.profileStatus} onChange={(event) => setDraft((current) => current ? { ...current, profileStatus: event.target.value as PersonDraft['profileStatus'] } : current)}><option value="active">Active</option><option value="invited">Invited</option><option value="suspended">Suspended</option><option value="inactive">Inactive</option></select></label>
+            {selected.identityState !== 'history_only' ? <div className="mt-4 grid gap-3 border-t border-[var(--cf-border-subtle)] pt-4">
+              <label className="grid gap-1 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--cf-text-subtle)]">Contributor<select className={inputClassName} value={contributorState(draft)} onChange={(event) => setDraft((current) => current ? applyContributorState(current, event.target.value as ContributorState) : current)}><option value="off">Not a contributor</option><option value="invited">Invited</option><option value="active">Active</option><option value="suspended">Suspended</option></select></label>
+              {draft.owner ? <p className="text-xs text-[var(--cf-text-muted)]">Owners always have every contributor capability.</p> : null}
+              {contributorState(draft) !== 'off' ? <>
+              <p className="text-xs text-[var(--cf-text-muted)]">{contributorState(draft) === 'active' ? 'Can do:' : 'Takes effect once Active. Will be able to:'}</p>
               {CORE_GRANTS.map(({ key, label }) => <label key={key} className="flex min-h-11 items-center justify-between gap-3 border border-[var(--cf-border-subtle)] bg-[var(--cf-surface-inset)] p-3 text-sm text-[var(--cf-accent-text)]">{label}<input type="checkbox" checked={draft[key]} onChange={(event) => setDraft((current) => current ? { ...current, [key]: event.target.checked } : current)} /></label>)}
               <label className="flex min-h-11 items-center justify-between gap-3 border border-[var(--cf-border-subtle)] bg-[var(--cf-surface-inset)] p-3 text-sm text-[var(--cf-accent-text)]">Draft campaign packages<input type="checkbox" checked={draft.canDraftCampaigns} onChange={(event) => setDraft((current) => current ? { ...current, canDraftCampaigns: event.target.checked } : current)} /></label>
               <label className="flex min-h-11 items-center justify-between gap-3 border border-[var(--cf-border-subtle)] bg-[var(--cf-surface-inset)] p-3 text-sm text-[var(--cf-accent-text)]">Edit Roadmap item details, including costs<input type="checkbox" checked={draft.canEditRoadmap} onChange={(event) => setDraft((current) => current ? { ...current, canEditRoadmap: event.target.checked } : current)} /></label>
+              <details className="text-xs text-[var(--cf-text-muted)]"><summary className="cursor-pointer">Limits and note</summary><div className="mt-3 grid gap-3">
               <div className="grid gap-2 sm:grid-cols-2"><label className="grid gap-1 text-xs text-[var(--cf-text-muted)]">Monthly submission override<input className={inputClassName} inputMode="numeric" placeholder="Use program default" value={draft.monthlySubmissionLimitOverride} onChange={(event) => setDraft((current) => current ? { ...current, monthlySubmissionLimitOverride: event.target.value } : current)} /></label><label className="grid gap-1 text-xs text-[var(--cf-text-muted)]">Published requirement override<input className={inputClassName} inputMode="numeric" placeholder="Use program default" value={draft.monthlyPublishedRequirementOverride} onChange={(event) => setDraft((current) => current ? { ...current, monthlyPublishedRequirementOverride: event.target.value } : current)} /></label></div>
-              <EffectiveContributorAccess draft={draft} />
               <label className="grid gap-1 text-xs text-[var(--cf-text-muted)]">Contributor note<textarea className="min-h-20 border border-[var(--cf-border)] bg-[var(--cf-canvas)] p-3 text-[var(--cf-accent-text)]" value={draft.contributorNote} onChange={(event) => setDraft((current) => current ? { ...current, contributorNote: event.target.value } : current)} /></label>
+              </div></details>
+              </> : null}
             </div> : null}
 
             <div className="mt-5 flex flex-wrap gap-2">
               {selected.identityState !== 'history_only' ? <Button type="button" disabled={busy} onClick={save} className="bg-[var(--cf-accent-strong)] text-[var(--cf-accent-contrast)] hover:bg-[var(--cf-accent)]"><Save className="mr-2 h-4 w-4" />Save controls</Button> : null}
-              {selected.id !== currentOwnerId ? <Button type="button" disabled={busy} variant="outline" onClick={() => void mutate('PATCH', { action: selected.identityState === 'history_only' ? 'deactivate_history' : 'revoke', userId: selected.id }, selected.identityState === 'history_only' ? 'Retained profile deactivated' : selected.isOwner ? 'Contributor grant removed' : 'Contributor access revoked')}><ShieldOff className="mr-2 h-4 w-4" />{selected.identityState === 'history_only' ? 'Deactivate retained profile' : selected.isOwner ? 'Remove Contributor grant' : 'Revoke contributor access'}</Button> : null}
+              {selected.identityState === 'history_only' && selected.id !== currentOwnerId ? <Button type="button" disabled={busy} variant="outline" onClick={() => void mutate('PATCH', { action: selected.identityState === 'history_only' ? 'deactivate_history' : 'revoke', userId: selected.id }, selected.identityState === 'history_only' ? 'Retained profile deactivated' : selected.isOwner ? 'Contributor grant removed' : 'Contributor access revoked')}><ShieldOff className="mr-2 h-4 w-4" />{selected.identityState === 'history_only' ? 'Deactivate retained profile' : selected.isOwner ? 'Remove Contributor grant' : 'Revoke contributor access'}</Button> : null}
             </div>
 
             {selected.identityState !== 'history_only' && selected.id !== currentOwnerId && !selected.isOwner ? <div className="mt-5 border border-[var(--cf-danger-border)] bg-[var(--cf-danger-surface-muted)] p-3">
@@ -250,24 +265,3 @@ export function OwnerPeoplePanel({ currentOwnerId }: { currentOwnerId: string | 
   );
 }
 
-/** Read-only preview of what the saved controls grant, using the same resolver as the server. */
-function EffectiveContributorAccess({ draft }: { draft: PersonDraft }) {
-  const contributorActive = draft.contributorAuthority && draft.profileStatus === 'active';
-  const scopes = resolveContributorScopes({
-    isOwner: draft.owner,
-    profileStatus: contributorActive ? 'active' : null,
-    canDraftCampaigns: draft.canDraftCampaigns,
-    canEditRoadmap: draft.canEditRoadmap,
-    canSubmitAssets: draft.canSubmitAssets,
-    canReviewAssets: draft.canReviewAssets,
-    canSubmitLibrary: draft.canSubmitLibrary,
-  });
-  return (
-    <div className="border border-[var(--cf-border-subtle)] bg-[var(--cf-surface-inset)] p-3 text-xs text-[var(--cf-text-muted)]" data-owner-effective-access>
-      <p className="font-semibold uppercase tracking-[0.14em] text-[var(--cf-text-subtle)]">What this person can do</p>
-      {scopes.length === 0
-        ? <p className="mt-2">No Contributor access. Needs Contributor authority on and an Active profile.</p>
-        : <ul className="mt-2 grid gap-1">{scopes.map((scope) => <li key={scope}>{CONTRIBUTOR_SCOPE_LABELS[scope]}</li>)}</ul>}
-          </div>
-  );
-}

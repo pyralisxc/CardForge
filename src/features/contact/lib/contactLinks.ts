@@ -16,27 +16,6 @@ export const createSupportMailto = ({
   return `mailto:${normalizeRecipient(recipient)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 };
 
-export const createContributorRequestMailto = ({
-  accountEmail,
-  supportEmail,
-}: {
-  accountEmail: string | null;
-  supportEmail?: string | null;
-}) => createSupportMailto({
-  recipient: supportEmail,
-  subject: 'CardForge Contributor program request',
-  lines: [
-    'CardForge Contributor program request',
-    '',
-    `Account email: ${accountEmail ?? ''}`,
-    'Portfolio or asset examples:',
-    '',
-    'Asset types I want to contribute:',
-    '',
-    'Notes:',
-  ],
-});
-
 export const createRoadmapFeedbackMailto = ({
   accountEmail,
   supportEmail,
