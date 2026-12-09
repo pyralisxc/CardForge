@@ -627,7 +627,7 @@ function DeskContent({
           /> : null}
           <EnvironmentStatus label={saveStatusLabel} compactLabel={browserSaveStatus === 'failed' ? 'Save failed' : browserSaveStatus === 'saving' ? 'Saving locally' : 'Saved locally'} tone={browserSaveStatus === 'failed' ? 'danger' : browserSaveStatus === 'saving' ? 'warning' : 'success'} onClick={requestBrowserWorkspaceRecovery} title="Open browser workspace, recovery, and backup tools" />
           <EnvironmentStatus label={storageStatusLabel} compactLabel={storageHasIssue ? 'Check storage' : storageNeedsAttention ? 'Checking storage' : 'Storage'} icon={HardDrive} tone={storageNeedsAttention ? 'warning' : 'success'} onClick={() => setStorageOpen(true)} title="Open Locations & connections" />
-          <EnvironmentStatus label={projection.isLoading ? 'Refreshing workspace' : `${visibleWork.length} visible work`} tone={projection.isLoading ? 'warning' : 'neutral'} />
+          <EnvironmentStatus label={projection.isLoading ? 'Refreshing workspace' : `${visibleWork.length} visible work`} compactLabel={projection.isLoading ? 'Refreshing' : `${visibleWork.length} visible`} tone={projection.isLoading ? 'warning' : 'neutral'} />
           <OutputActivityStatus />
           {browserStoragePersistence.status === 'best-effort' ? (
             <EnvironmentStatus label="Protect local work" icon={ShieldCheck} tone="warning" onClick={() => { void protectLocalWork(); }} title="Ask this browser for stronger local storage protection" />
