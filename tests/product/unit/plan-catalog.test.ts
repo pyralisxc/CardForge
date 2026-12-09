@@ -61,3 +61,22 @@ describe('plan catalog resolution', () => {
     expect(stripeModeFromSecretKey(undefined)).toBeNull();
   });
 });
+
+import { classifyBillingPurpose } from '@/features/billing/lib/billingPurpose';
+
+describe('classifier with linked and retired prices', () => {
+  const metadata = { billingPurpose: 'product_access', billingOffering: 'creator_pass' };
+  const classify = (priceId: string, prices: Parameters<typeof classifyBillingPurpose>[0]['prices']) =>
+    classifyBillingPurpose({ metadata, mode: 'subscription', priceIds: [priceId], prices });
+
+  it('accepts a retired price for its plan', () => {
+    const prices = { creatorPassPriceId: 'price_new', creatorPassAcceptedPriceIds: ['price_new', 'price_old'] };
+    expect(classify('price_old', prices).offering).toBe('creator_pass');
+    expect(classify('price_other', prices).accepted).toBe(false);
+  });
+
+  it('rejects a price claimed by both plans', () => {
+    const prices = { creatorPassAcceptedPriceIds: ['price_x'], designerPassAcceptedPriceIds: ['price_x'] };
+    expect(classify('price_x', prices).accepted).toBe(false);
+  });
+});

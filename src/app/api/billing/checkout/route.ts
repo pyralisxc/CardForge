@@ -5,7 +5,6 @@ import { currentUser } from '@clerk/nextjs/server';
 import {
   buildProductAccessCheckoutSessionParams,
   discoverAccountBilling,
-  getBillingConfigStatus,
   getStripeCustomerIdFromMetadata,
   normalizeProductAccessOffering,
 } from '@/features/billing/server';
@@ -13,6 +12,7 @@ import { primaryEmailAddress } from '@/domain/entitlements';
 import { isClerkAuthConfigured } from '@/features/account/server';
 import { createApiErrorResponse, createNoStoreJsonResponse } from '@/infrastructure/http/apiResponses';
 import { getPublicAppUrl } from '@/infrastructure/http/publicUrl';
+import { getBillingConfigStatusWithCatalog, getProductAccessPriceId } from '@/features/billing/server/planCatalogServer';
 import { createStripeClient } from '@/features/billing/server/stripeClient';
 
 export const dynamic = 'force-dynamic';
@@ -50,7 +50,7 @@ export async function POST(request: Request) {
       return createApiErrorResponse(400, 'billing_checkout_failed', 'Choose a valid CardForge plan.');
     }
 
-    const config = getBillingConfigStatus();
+    const config = await getBillingConfigStatusWithCatalog();
     const isConfigured = offering === 'designer_pass'
       ? config.designerPassConfigured
       : config.productAccessConfigured;
@@ -101,9 +101,10 @@ export async function POST(request: Request) {
       customerId = created.id;
       if (primaryEmail) await stripe.customers.update(customerId, { email: primaryEmail });
     }
-    const priceId = offering === 'designer_pass'
-      ? process.env.STRIPE_DESIGNER_PASS_PRICE_ID!
-      : process.env.STRIPE_CREATOR_PASS_PRICE_ID!;
+    const priceId = await getProductAccessPriceId(offering);
+    if (!priceId) {
+      return createApiErrorResponse(503, 'billing_not_configured', 'Secure checkout is temporarily unavailable.');
+    }
     const returnTo = typeof requestedReturnTo === 'string' && requestedReturnTo.length <= 2048
       ? requestedReturnTo
       : undefined;

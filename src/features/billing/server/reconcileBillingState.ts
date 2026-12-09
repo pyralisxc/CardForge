@@ -1,4 +1,5 @@
 import { clerkClient } from '@clerk/nextjs/server';
+import { getProductAccessPriceConfiguration } from './planCatalogServer';
 import Stripe from 'stripe';
 import { syncSubscriptionAccess } from './syncSubscriptionAccess';
 
@@ -47,8 +48,7 @@ export async function reconcileBillingState() {
       startingAfter = page.data.at(-1)?.id;
     }
     const prices = {
-      creatorPassPriceId: process.env.STRIPE_CREATOR_PASS_PRICE_ID,
-      designerPassPriceId: process.env.STRIPE_DESIGNER_PASS_PRICE_ID,
+      ...(await getProductAccessPriceConfiguration()),
       supportCurrency: process.env.STRIPE_SUPPORT_CURRENCY,
       supportMonthlyPriceIds: {
         100: process.env.STRIPE_SUPPORT_MONTHLY_1_PRICE_ID,

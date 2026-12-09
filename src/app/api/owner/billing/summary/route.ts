@@ -1,7 +1,7 @@
 import { clerkClient } from '@clerk/nextjs/server';
 
 import { createApiErrorResponse, createNoStoreJsonResponse } from '@/infrastructure/http/apiResponses';
-import { getBillingConfigStatus } from '@/features/billing/server';
+import { getBillingConfigStatusWithCatalog } from '@/features/billing/server/planCatalogServer';
 import { findExistingClerkUserIds } from '@/features/billing/server';
 import {
   buildOwnerBillingSnapshot,
@@ -47,7 +47,7 @@ export async function GET() {
   const ownerError = await requireOwner();
   if (ownerError) return ownerError;
 
-  const config = getBillingConfigStatus();
+  const config = await getBillingConfigStatusWithCatalog();
 
   try {
     const historySettings = await getOwnerBillingHistorySettings();

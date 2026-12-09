@@ -1,4 +1,4 @@
-import { getBillingConfigStatus } from '@/features/billing/server';
+import { getBillingConfigStatusWithCatalog } from '@/features/billing/server/planCatalogServer';
 import { isClerkAuthConfigured } from '@/features/account/server';
 import { createApiErrorResponse, createNoStoreJsonResponse } from '@/infrastructure/http/apiResponses';
 import { resolveAccessMode } from '@/domain/entitlements';
@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 
 export async function GET() {
   try {
-    const billing = getBillingConfigStatus();
+    const billing = await getBillingConfigStatusWithCatalog();
     const accessMode = resolveAccessMode();
 
     return createNoStoreJsonResponse({

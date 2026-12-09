@@ -9,6 +9,7 @@ import {
 } from '@/features/billing/server';
 import type { BillingOffering, ClassifiedBillingPurpose } from '@/features/billing/server';
 import { createApiErrorResponse, createNoStoreJsonResponse } from '@/infrastructure/http/apiResponses';
+import { getProductAccessPriceConfiguration } from '@/features/billing/server/planCatalogServer';
 import { createStripeClient } from '@/features/billing/server/stripeClient';
 
 const getStripeObjectId = (value: string | { id: string } | null): string | null => {
@@ -43,9 +44,8 @@ const unmatchedContext = (reason: string): BillingEventContext => ({
   subscriptionId: null,
 });
 
-const getBillingPriceConfiguration = () => ({
-  creatorPassPriceId: process.env.STRIPE_CREATOR_PASS_PRICE_ID,
-  designerPassPriceId: process.env.STRIPE_DESIGNER_PASS_PRICE_ID,
+const getBillingPriceConfiguration = async () => ({
+  ...(await getProductAccessPriceConfiguration()),
   supportCurrency: process.env.STRIPE_SUPPORT_CURRENCY,
   supportMonthlyPriceIds: {
     100: process.env.STRIPE_SUPPORT_MONTHLY_1_PRICE_ID,
@@ -56,7 +56,7 @@ const getBillingPriceConfiguration = () => ({
 });
 
 const getBillingEventContext = async (event: Stripe.Event, stripe: Stripe): Promise<BillingEventContext> => {
-  const prices = getBillingPriceConfiguration();
+  const prices = await getBillingPriceConfiguration();
 
   if (event.type === 'checkout.session.completed') {
     const session = event.data.object as Stripe.Checkout.Session;
