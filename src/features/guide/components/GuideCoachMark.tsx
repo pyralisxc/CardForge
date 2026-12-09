@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 
-import { type GuideTargetId } from '../model/guideTargets';
+import { expandTargetLabels, showMeCandidates, targetTokensIn, type GuideTargetId } from '../model/guideTargets';
 import styles from './GuideSurface.module.css';
 
 /** The one anchor convention: a real control carries data-guide-anchor="<id>". */
@@ -19,16 +19,29 @@ export const findGuideAnchor = (id: string): HTMLElement | null => {
   return null;
 };
 
+/** Show me points at the control the person can press now: the furthest step of the path that is on screen. */
+const findPathAnchor = (path: readonly GuideTargetId[]): HTMLElement | null => {
+  for (const id of showMeCandidates(path)) {
+    const element = findGuideAnchor(id);
+    if (element) return element;
+  }
+  return null;
+};
+
 /**
  * Outlines the real control a Guide step names. It never captures input (the outline ignores pointer
  * events), follows scroll, resize and layout changes, and reports whether the anchor is on screen so
  * the panel can say where to go instead when it is not. Escape hides the outline for this step.
  */
-export function useGuideAnchor(anchorId: GuideTargetId | undefined, enabled: boolean): { visible: boolean; frame: Frame | null; hide: () => void } {
+export function useGuideAnchor(path: readonly GuideTargetId[] | undefined, enabled: boolean): { visible: boolean; frame: Frame | null; hide: () => void } {
   const [frame, setFrame] = useState<Frame | null>(null);
   const [hiddenFor, setHiddenFor] = useState<string | null>(null);
+  const anchorId = path?.length ? path.join('>') : undefined;
   const hidden = hiddenFor === anchorId;
   const active = Boolean(anchorId) && enabled && !hidden;
+
+  // Pressing Show me again brings back an outline that was dismissed.
+  useEffect(() => { if (!enabled) setHiddenFor(null); }, [enabled]);
 
   useEffect(() => {
     if (!active || !anchorId) { setFrame(null); return; }
@@ -36,7 +49,7 @@ export function useGuideAnchor(anchorId: GuideTargetId | undefined, enabled: boo
     let marked: HTMLElement | null = null;
     const measure = () => {
       raf = 0;
-      const element = findGuideAnchor(anchorId);
+      const element = findPathAnchor(path ?? []);
       if (element !== marked) {
         marked?.removeAttribute(HIGHLIGHTED_ATTRIBUTE);
         element?.setAttribute(HIGHLIGHTED_ATTRIBUTE, 'true');
@@ -68,6 +81,8 @@ export function useGuideAnchor(anchorId: GuideTargetId | undefined, enabled: boo
       window.removeEventListener('keydown', onKey, true);
       marked?.removeAttribute(HIGHLIGHTED_ATTRIBUTE);
     };
+    // The path is identified by anchorId; its contents never change without it changing.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, anchorId]);
 
   return { visible: Boolean(frame), frame, hide: () => anchorId && setHiddenFor(anchorId) };
@@ -93,3 +108,21 @@ export const readGuideAnchorLabel = (id: GuideTargetId): string | null => {
 };
 
 
+
+/**
+ * Expands {target} tokens in coach text with the label read from each real control, and keeps them
+ * current while the layout changes. Controls that are not on screen use their written fallback label.
+ */
+export function useGuideText(text: string | undefined): string {
+  const [version, setVersion] = useState(0);
+  useEffect(() => {
+    if (!text || !targetTokensIn(text).length) return;
+    let raf = 0;
+    const schedule = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; setVersion((value) => value + 1); }); };
+    const observer = new MutationObserver(schedule);
+    observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-label', 'class', 'hidden'] });
+    return () => { if (raf) cancelAnimationFrame(raf); observer.disconnect(); };
+  }, [text]);
+  void version;
+  return text ? expandTargetLabels(text, readGuideAnchorLabel) : '';
+}

@@ -1,10 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { readProjectPreferenceSafely, updateProjectPreference } from '@/features/project/client/persistence-preferences';
 import { subscribeToGuideSteps } from '../lib/guideEvents';
-import type { GuideId, GuideStepId } from '../model/guideDefinition';
+import { getGuide, type GuideId, type GuideStepId } from '../model/guideDefinition';
 import {
   INITIAL_GUIDE_STATE, completeStep, dismissWelcome, parseGuideState, reopenStep, selectGuide, skipStep, startGuide,
   type GuideState,
@@ -17,6 +17,13 @@ export interface GuideController {
   /** The invitation is showing: opted in nowhere yet, empty Desk, readable progress. */
   welcomeVisible: boolean;
   panelOpen: boolean;
+  /** Steps the person just finished and has not moved on from: the coach card shows their Done lines and Next. */
+  justDone: GuideStepId[];
+  /** Next: leave the Done line for the following step. */
+  next: (following?: GuideStepId | null) => void;
+  /** The step whose control Show me is outlining. Lives here, not in the panel, because the panel remounts when a Set opens. */
+  showFor: GuideStepId | null;
+  show: (id: GuideStepId | null) => void;
   start: () => void;
   declineWelcome: () => void;
   openPanel: () => void;
@@ -37,11 +44,17 @@ export function useGuide({ scope, canInvite }: { scope: string; canInvite: boole
   const [state, setState] = useState<GuideState>(INITIAL_GUIDE_STATE);
   const [readable, setReadable] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
+  const [justDone, setJustDone] = useState<GuideStepId[]>([]);
+  const [showFor, setShowFor] = useState<GuideStepId | null>(null);
+  const latest = useRef(state);
+  latest.current = state;
 
   useEffect(() => {
     let cancelled = false;
     setReadable(false);
     setPanelOpen(false);
+    setJustDone([]);
+    setShowFor(null);
     void readProjectPreferenceSafely<unknown>(key).then((result) => {
       if (cancelled || result.kind === 'unavailable') return;
       setState(result.kind === 'available' ? parseGuideState(result.value) : INITIAL_GUIDE_STATE);
@@ -54,7 +67,12 @@ export function useGuide({ scope, canInvite }: { scope: string; canInvite: boole
     void updateProjectPreference<GuideState>(key, (current) => reduce(parseGuideState(current))).then(setState).catch(() => {});
   }, [key]);
 
-  const complete = useCallback((id: GuideStepId) => apply((current) => completeStep(current, id)), [apply]);
+  const complete = useCallback((id: GuideStepId) => {
+    const before = latest.current;
+    // The Done line is for a step in the guide the person is following, finished for the first time.
+    if (before.welcome === 'started' && before.steps[id] !== 'done' && getGuide(before.current).stepIds.some((stepId) => stepId === id)) setJustDone((current) => current.includes(id) ? current : [...current, id]);
+    apply((current) => completeStep(current, id));
+  }, [apply]);
 
   useEffect(() => subscribeToGuideSteps(complete), [complete]);
 
@@ -62,13 +80,17 @@ export function useGuide({ scope, canInvite }: { scope: string; canInvite: boole
     state,
     welcomeVisible: readable && canInvite && state.welcome === 'pending',
     panelOpen,
+    justDone,
+    next: (following) => { setJustDone([]); if (following !== undefined) setShowFor(following); },
+    showFor,
+    show: setShowFor,
     start: () => { apply(startGuide); setPanelOpen(true); },
     declineWelcome: () => apply(dismissWelcome),
     openPanel: () => setPanelOpen(true),
     closePanel: () => setPanelOpen(false),
     complete,
-    select: (id) => apply((current) => selectGuide(current, id)),
+    select: (id) => { setJustDone([]); apply((current) => selectGuide(current, id)); },
     skip: (id) => apply((current) => skipStep(current, id)),
     reopen: (id) => apply((current) => reopenStep(current, id)),
-  }), [apply, canInvite, complete, panelOpen, readable, state]);
+  }), [apply, canInvite, complete, justDone, panelOpen, readable, showFor, state]);
 }

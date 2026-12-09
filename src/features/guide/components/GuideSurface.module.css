@@ -173,3 +173,11 @@
 @keyframes guide-outline-pulse {
   50% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--cf-accent-strong, currentColor) 10%, transparent); }
 }
+
+.chapter {
+  margin: 0.5rem 0 0;
+  color: var(--cf-text-muted);
+  font-size: 0.7rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}

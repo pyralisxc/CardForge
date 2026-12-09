@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { getProjectPersistenceScope, PROJECT_PERSISTENCE_SCOPE_CHANGE_EVENT } from '@/features/project/client/persistence-workspace';
+import { notifyGuideStep } from '@/features/guide/client';
 import { createReadyHandoffGuard, prepareReadyOutputHandoff } from '../lib/outputReadyHandoff';
 import { readReadyOutput, removeReadyOutput, ReadyOutputUnavailableError, type ReadyOutput } from '../lib/outputReadyStorage';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -83,6 +84,7 @@ export function OutputActivityProvider({ children }: { children: ReactNode }) {
       progress: (done, total, unit) => { if (current() && !controller.signal.aborted) setActivity({ name, phase: 'running', done, total, unit, canCancel: canCancel() }); },
       stage: (detail) => { if (current() && !controller.signal.aborted) setActivity({ name, phase: 'running', detail, canCancel: canCancel() }); },
       finish: (phase, detail, printPngArtworkReview) => { if (current()) {
+        if (phase === 'saved' || phase === 'requested' || phase === 'print-requested') notifyGuideStep('output');
         active.current = false;
         if (cancellation.current === controller) cancellation.current = null;
         const previous = ready.current;
@@ -102,7 +104,7 @@ export function OutputActivityProvider({ children }: { children: ReactNode }) {
         active.current = false;
         if (cancellation.current === controller) cancellation.current = null;
         ready.current = { scope: capturedScope, output, validate };
-        try { requestOutputDownload(output.blob, output.fileName); setActivity({ name, fileName: output.fileName, phase: 'ready', persistence: output.persistence, canSaveAgain: true, detail: 'Download requested. Check your browser downloads.' }); return true; }
+        try { requestOutputDownload(output.blob, output.fileName); notifyGuideStep('output'); setActivity({ name, fileName: output.fileName, phase: 'ready', persistence: output.persistence, canSaveAgain: true, detail: 'Download requested. Check your browser downloads.' }); return true; }
         catch { setActivity({ name, fileName: output.fileName, phase: 'ready', persistence: output.persistence, detail: 'Download could not be requested. Try the previous file again.' }); return false; }
       },
     };
