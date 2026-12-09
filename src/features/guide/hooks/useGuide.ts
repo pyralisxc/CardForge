@@ -4,9 +4,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { readProjectPreferenceSafely, updateProjectPreference } from '@/features/project/client/persistence-preferences';
 import { subscribeToGuideSteps } from '../lib/guideEvents';
-import { getGuide, type GuideId, type GuideStepId } from '../model/guideDefinition';
+import { getGuideStepIds, hasGuide, type GuideId, type GuideRoute, type GuideStepId } from '../model/guideDefinition';
 import {
-  INITIAL_GUIDE_STATE, completeStep, dismissWelcome, parseGuideState, reopenStep, selectGuide, skipStep, startGuide,
+  INITIAL_GUIDE_STATE, backFromDeeper, chooseRoute, completeStep, goDeeper, dismissWelcome, parseGuideState, reopenStep, selectGuide, skipStep, startGuide,
   type GuideState,
 } from '../model/guideProgress';
 
@@ -30,6 +30,12 @@ export interface GuideController {
   closePanel: () => void;
   /** Switch which guide the chip and panel show. */
   select: (id: GuideId) => void;
+  /** Remember how the person starts (the deck or their own content); Replay keeps it. */
+  chooseRoute: (route: GuideRoute) => void;
+  /** Open a step's bigger walkthrough, remembering the step to come back to. No-op until that guide exists. */
+  goDeeper: (guide: string, from: GuideStepId) => void;
+  /** Back to Quick Guide: return to the step Go deeper left. */
+  backFromDeeper: () => void;
   complete: (id: GuideStepId) => void;
   skip: (id: GuideStepId) => void;
   reopen: (id: GuideStepId) => void;
@@ -70,7 +76,7 @@ export function useGuide({ scope, canInvite }: { scope: string; canInvite: boole
   const complete = useCallback((id: GuideStepId) => {
     const before = latest.current;
     // The Done line is for a step in the guide the person is following, finished for the first time.
-    if (before.welcome === 'started' && before.steps[id] !== 'done' && getGuide(before.current).stepIds.some((stepId) => stepId === id)) setJustDone((current) => current.includes(id) ? current : [...current, id]);
+    if (before.welcome === 'started' && before.steps[id] !== 'done' && getGuideStepIds(before.current, before.route).some((stepId) => stepId === id)) setJustDone((current) => current.includes(id) ? current : [...current, id]);
     apply((current) => completeStep(current, id));
   }, [apply]);
 
@@ -89,6 +95,9 @@ export function useGuide({ scope, canInvite }: { scope: string; canInvite: boole
     openPanel: () => setPanelOpen(true),
     closePanel: () => setPanelOpen(false),
     complete,
+    chooseRoute: (route) => apply((current) => chooseRoute(current, route)),
+    goDeeper: (guide, from) => { if (hasGuide(guide)) { setJustDone([]); apply((current) => goDeeper(current, guide, from)); } },
+    backFromDeeper: () => { setJustDone([]); apply(backFromDeeper); },
     select: (id) => { setJustDone([]); apply((current) => selectGuide(current, id)); },
     skip: (id) => apply((current) => skipStep(current, id)),
     reopen: (id) => apply((current) => reopenStep(current, id)),

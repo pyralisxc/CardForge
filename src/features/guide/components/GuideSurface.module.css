@@ -181,3 +181,20 @@
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
+
+.routes {
+  display: grid;
+  gap: 0.2rem;
+  margin-top: 0.5rem;
+}
+
+.routeMain {
+  width: 100%;
+  min-height: 2.75rem;
+  white-space: normal;
+}
+
+.routes .link {
+  justify-self: start;
+  margin-top: 0.4rem;
+}

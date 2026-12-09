@@ -13,6 +13,12 @@ export const GUIDE_STEPS = [
     action: 'Start with our 52 card deck, or begin with your own content.',
     done: 'Your copy is on the Desk. The original is untouched.',
     path: ['set.new', 'set.starter'],
+    prefer: { 'set.starter': /52/ },
+    routes: {
+      deck: { label: 'Start with our 52 card deck', note: 'A ready-made deck you can change freely. Your copy is yours; the original never changes.', path: ['set.new', 'set.starter'] },
+      own: { label: 'or start with your own content', note: 'Begin with a blank Set and add your own cards.', path: ['set.new', 'set.fresh'] },
+    },
+    deeper: { guide: 'studio' },
   },
   {
     id: 'open-set', chapter: 'Get comfortable', title: 'Open your Set',
@@ -20,6 +26,7 @@ export const GUIDE_STEPS = [
     action: 'Double-click your Set, or select it and press Enter.',
     done: 'You are inside your Set.',
     path: ['set.open'],
+    deeper: { guide: 'studio' },
   },
   {
     id: 'edit-card', chapter: 'Get comfortable', title: 'Change one card',
@@ -27,6 +34,7 @@ export const GUIDE_STEPS = [
     action: 'Select a card, press {card.edit}, change its Card Title and save.',
     done: 'Only that card changed. The others are the same.',
     path: ['card.edit'], where: 'Select a card; {card.edit} appears in the bar above.',
+    deeper: { guide: 'studio' },
   },
   {
     id: 'template-look', chapter: 'See the leverage', title: 'Change every card\'s look',
@@ -34,6 +42,7 @@ export const GUIDE_STEPS = [
     action: 'Press {template.design}, change a border color and save.',
     done: 'Every card changed together and kept its title.',
     path: ['template.design'], where: 'Open a Set; {template.design} is in the bar above.',
+    deeper: { guide: 'studio' },
   },
   {
     id: 'generate-list', chapter: 'See the leverage', title: 'Make cards from a list',
@@ -41,6 +50,8 @@ export const GUIDE_STEPS = [
     action: 'Press {generate.add}, paste three rows, check the preview and add them.',
     done: 'New cards were added. Your first cards are unchanged.',
     path: ['generate.add'], where: 'Open a Set; {generate.add} is in the bar above.',
+    own: { title: 'Add your first cards', action: 'Press {generate.add}, type or paste a few rows, check the preview and add them.', done: 'Your first cards are on the Desk.' },
+    deeper: { guide: 'studio' },
   },
   {
     id: 'keep-copy', chapter: 'Keep and use it', title: 'Keep an editable copy',
@@ -81,6 +92,9 @@ export type GuideStepId = typeof GUIDE_STEPS[number]['id'];
  * or fewer, a Done line, and the ordered path of real controls Show me outlines. Text may carry
  * {target} tokens that read the control's own label at runtime.
  */
+/** Where a person starts: the published 52-card deck, or their own content in a blank Set. Replay keeps the choice. */
+export type GuideRoute = 'deck' | 'own';
+
 export interface GuideStep {
   id: GuideStepId;
   chapter: string;
@@ -89,6 +103,14 @@ export interface GuideStep {
   action: string;
   done: string;
   path?: readonly GuideTargetId[];
+  /** When several controls carry a target (every starter tile), the one whose label matches is pointed at. */
+  prefer?: Partial<Record<GuideTargetId, RegExp>>;
+  /** A step with two ways in (the start): each route has its own button, note and path. */
+  routes?: Record<GuideRoute, { label: string; note: string; path: readonly GuideTargetId[] }>;
+  /** Copy that replaces the step's own when the person started with their own content. */
+  own?: Partial<Pick<GuideStep, 'title' | 'definition' | 'action' | 'done' | 'where'>>;
+  /** The bigger walkthrough for this step. The link shows only once that guide exists. */
+  deeper?: { guide: string };
   where?: string;
   href?: string;
   hrefLabel?: string;
@@ -96,13 +118,30 @@ export interface GuideStep {
 export const GUIDE_STEP_IDS: readonly GuideStepId[] = GUIDE_STEPS.map((step) => step.id);
 
 export const GUIDES = [
-  { id: 'first-set', title: 'Make your first Set', stepIds: ['start-deck', 'open-set', 'edit-card', 'template-look', 'generate-list', 'keep-copy', 'output', 'heart'] },
-  { id: 'developer', title: 'Talk with the developers', stepIds: ['roadmap-vote', 'roadmap-suggest'] },
-] as const satisfies readonly { id: string; title: string; stepIds: readonly GuideStepId[] }[];
+  {
+    id: 'first-set', title: 'Quick Guide: make your first Set', short: 'Quick Guide',
+    stepIds: ['start-deck', 'open-set', 'edit-card', 'template-look', 'generate-list', 'keep-copy', 'output'],
+    // Starting from an empty Set there is no card to edit, so cards come first.
+    ownStepIds: ['start-deck', 'open-set', 'generate-list', 'edit-card', 'template-look', 'keep-copy', 'output'],
+  },
+  { id: 'developer', title: 'Talk with the developers', short: 'Developer guide', stepIds: ['heart', 'roadmap-vote', 'roadmap-suggest'] },
+] as const satisfies readonly { id: string; title: string; short: string; stepIds: readonly GuideStepId[]; ownStepIds?: readonly GuideStepId[] }[];
 
 export type GuideId = typeof GUIDES[number]['id'];
 export const GUIDE_IDS: readonly GuideId[] = GUIDES.map((guide) => guide.id);
 export const DEFAULT_GUIDE_ID: GuideId = 'first-set';
 export const getGuide = (id: GuideId) => GUIDES.find((guide) => guide.id === id) ?? GUIDES[0];
-export const getGuideSteps = (id: GuideId): readonly GuideStep[] =>
-  getGuide(id).stepIds.map((stepId) => (GUIDE_STEPS as readonly GuideStep[]).find((step) => step.id === stepId)).filter((step): step is GuideStep => Boolean(step));
+export const hasGuide = (id: string): id is GuideId => (GUIDE_IDS as readonly string[]).includes(id);
+
+/** The steps of a guide in the order this person follows them. */
+export const getGuideStepIds = (id: GuideId, route: GuideRoute = 'deck'): readonly GuideStepId[] => {
+  const guide = getGuide(id) as { stepIds: readonly GuideStepId[]; ownStepIds?: readonly GuideStepId[] };
+  return route === 'own' && guide.ownStepIds ? guide.ownStepIds : guide.stepIds;
+};
+
+/** Steps with the person's route applied: own-content copy replaces the deck copy where a step has it. */
+export const getGuideSteps = (id: GuideId, route: GuideRoute = 'deck'): readonly GuideStep[] =>
+  getGuideStepIds(id, route)
+    .map((stepId) => (GUIDE_STEPS as readonly GuideStep[]).find((step) => step.id === stepId))
+    .filter((step): step is GuideStep => Boolean(step))
+    .map((step) => route === 'own' && step.own ? { ...step, ...step.own } : step);

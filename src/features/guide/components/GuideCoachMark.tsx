@@ -11,18 +11,22 @@ const HIGHLIGHTED_ATTRIBUTE = 'data-guide-highlighted';
 
 interface Frame { top: number; left: number; width: number; height: number }
 
-export const findGuideAnchor = (id: string): HTMLElement | null => {
+export const findGuideAnchor = (id: string, prefer?: RegExp): HTMLElement | null => {
+  let first: HTMLElement | null = null;
   for (const element of document.querySelectorAll<HTMLElement>(`[${GUIDE_ANCHOR_ATTRIBUTE}="${CSS.escape(id)}"]`)) {
     const box = element.getBoundingClientRect();
-    if (box.width > 0 && box.height > 0) return element;
+    if (box.width <= 0 || box.height <= 0) continue;
+    // Several controls can carry one meaning (every starter tile); the preferred label wins, else the first.
+    if (!prefer || prefer.test(element.textContent ?? '')) return element;
+    first ??= element;
   }
-  return null;
+  return first;
 };
 
 /** Show me points at the control the person can press now: the furthest step of the path that is on screen. */
-const findPathAnchor = (path: readonly GuideTargetId[]): HTMLElement | null => {
+const findPathAnchor = (path: readonly GuideTargetId[], prefer?: Partial<Record<GuideTargetId, RegExp>>): HTMLElement | null => {
   for (const id of showMeCandidates(path)) {
-    const element = findGuideAnchor(id);
+    const element = findGuideAnchor(id, prefer?.[id]);
     if (element) return element;
   }
   return null;
@@ -33,7 +37,7 @@ const findPathAnchor = (path: readonly GuideTargetId[]): HTMLElement | null => {
  * events), follows scroll, resize and layout changes, and reports whether the anchor is on screen so
  * the panel can say where to go instead when it is not. Escape hides the outline for this step.
  */
-export function useGuideAnchor(path: readonly GuideTargetId[] | undefined, enabled: boolean): { visible: boolean; frame: Frame | null; hide: () => void } {
+export function useGuideAnchor(path: readonly GuideTargetId[] | undefined, enabled: boolean, prefer?: Partial<Record<GuideTargetId, RegExp>>): { visible: boolean; frame: Frame | null; hide: () => void } {
   const [frame, setFrame] = useState<Frame | null>(null);
   const [hiddenFor, setHiddenFor] = useState<string | null>(null);
   const anchorId = path?.length ? path.join('>') : undefined;
@@ -49,7 +53,7 @@ export function useGuideAnchor(path: readonly GuideTargetId[] | undefined, enabl
     let marked: HTMLElement | null = null;
     const measure = () => {
       raf = 0;
-      const element = findPathAnchor(path ?? []);
+      const element = findPathAnchor(path ?? [], prefer);
       if (element !== marked) {
         marked?.removeAttribute(HIGHLIGHTED_ATTRIBUTE);
         element?.setAttribute(HIGHLIGHTED_ATTRIBUTE, 'true');
