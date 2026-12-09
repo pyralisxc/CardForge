@@ -136,9 +136,10 @@ export const readBrowserProjectAssetSource = async (
   };
 };
 
-const getStorageKey = (scope: string, assetId: string): string => (
-  `project-content-asset:${encodeURIComponent(scope)}:${assetId}`
-);
+/** Every browser artwork key of one workspace scope starts with this prefix. */
+export const getBrowserProjectAssetKeyPrefix = (scope: string): string => `project-content-asset:${encodeURIComponent(scope)}:`;
+
+const getStorageKey = (scope: string, assetId: string): string => `${getBrowserProjectAssetKeyPrefix(scope)}${assetId}`;
 
 export const getBrowserProjectAssetIds = (value: string): string[] => {
   const pattern = /cardforge-browser-asset:\/\/([a-f0-9]{64})/gu;
