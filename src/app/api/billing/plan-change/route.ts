@@ -5,7 +5,7 @@ import type Stripe from 'stripe';
 
 import {
   discoverAccountBilling,
-  type ProductAccessOffering,
+  normalizeProductAccessOffering,
 } from '@/features/billing/server';
 import { getBillingConfigStatusWithCatalog, getProductAccessPriceId } from '@/features/billing/server/planCatalogServer';
 import { syncSubscriptionAccess } from '@/features/billing/server/syncSubscriptionAccess';
