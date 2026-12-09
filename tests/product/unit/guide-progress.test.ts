@@ -48,7 +48,7 @@ it('keeps one progress record while each guide counts only its own steps', () =>
   expect(doneCount(state, 'developer')).toBe(1);
   state = selectGuide(state, 'developer');
   expect(guideChipLabel(state)).toBe('Guide · 1 of 3');
-  expect(nextStepId(state)).toBe('roadmap-suggest');
+  expect(nextStepId(state)).toBe('heart');
   expect(parseGuideState({ ...state, current: 'nonsense' }).current).toBe('first-set');
   expect(parseGuideState(JSON.parse(JSON.stringify(state))).current).toBe('developer');
 });
