@@ -10,6 +10,7 @@ import type {
   OwnerPerson,
 } from '@/features/owner/model/ownerOperationsClient';
 import { readApiError, readApiErrorMessage } from '@/infrastructure/http/clientResponses';
+import { CONTRIBUTOR_SCOPE_LABELS, resolveContributorScopes } from '@/features/contributor-access/client';
 import { formatOwnerDateTime, OwnerMetricTile } from './OwnerPanelPrimitives';
 
 type PeopleFilter = 'all' | 'contributors' | 'active' | 'needs_attention';
@@ -22,10 +23,19 @@ type PersonDraft = {
   profileStatus: NonNullable<OwnerPerson['profileStatus']>;
   canDraftCampaigns: boolean;
   canEditRoadmap: boolean;
+  canSubmitAssets: boolean;
+  canReviewAssets: boolean;
+  canSubmitLibrary: boolean;
   monthlySubmissionLimitOverride: string;
   monthlyPublishedRequirementOverride: string;
   contributorNote: string;
 };
+
+const CORE_GRANTS = [
+  { key: 'canSubmitAssets', label: 'Submit library assets' },
+  { key: 'canReviewAssets', label: 'Review library assets' },
+  { key: 'canSubmitLibrary', label: 'Submit shared library revisions' },
+] as const;
 
 const inputClassName = 'min-h-11 w-full border border-[var(--cf-border)] bg-[var(--cf-canvas)] px-3 text-[var(--cf-accent-text)] outline-none focus:border-[var(--cf-accent)]';
 
@@ -37,6 +47,9 @@ const createDraft = (person: OwnerPerson): PersonDraft => ({
   profileStatus: person.profileStatus ?? 'active',
   canDraftCampaigns: person.canDraftCampaigns,
   canEditRoadmap: person.canEditRoadmap,
+  canSubmitAssets: person.canSubmitAssets,
+  canReviewAssets: person.canReviewAssets,
+  canSubmitLibrary: person.canSubmitLibrary,
   monthlySubmissionLimitOverride: person.monthlySubmissionLimitOverride === null ? '' : String(person.monthlySubmissionLimitOverride),
   monthlyPublishedRequirementOverride: person.monthlyPublishedRequirementOverride === null ? '' : String(person.monthlyPublishedRequirementOverride),
   contributorNote: person.contributorNote,
@@ -151,6 +164,9 @@ export function OwnerPeoplePanel({ currentOwnerId }: { currentOwnerId: string | 
         status: draft.profileStatus,
         canDraftCampaigns: draft.canDraftCampaigns,
         canEditRoadmap: draft.canEditRoadmap,
+        canSubmitAssets: draft.canSubmitAssets,
+        canReviewAssets: draft.canReviewAssets,
+        canSubmitLibrary: draft.canSubmitLibrary,
         expectedCanEditRoadmap: selected.canEditRoadmap,
         expectedProfileStatus: selected.profileStatus ?? 'active',
         monthlySubmissionLimitOverride: draft.monthlySubmissionLimitOverride,
@@ -209,9 +225,11 @@ export function OwnerPeoplePanel({ currentOwnerId }: { currentOwnerId: string | 
             {(selected.profileStatus !== null || draft.contributorAuthority || draft.owner || selected.identityState === 'history_only') ? <div className="mt-4 grid gap-3 border-t border-[var(--cf-border-subtle)] pt-4">
               <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--cf-text-subtle)]">Contributor controls</p>
               <label className="grid gap-1 text-xs text-[var(--cf-text-muted)]">Profile status<select className={inputClassName} value={draft.profileStatus} onChange={(event) => setDraft((current) => current ? { ...current, profileStatus: event.target.value as PersonDraft['profileStatus'] } : current)}><option value="active">Active</option><option value="invited">Invited</option><option value="suspended">Suspended</option><option value="inactive">Inactive</option></select></label>
+              {CORE_GRANTS.map(({ key, label }) => <label key={key} className="flex min-h-11 items-center justify-between gap-3 border border-[var(--cf-border-subtle)] bg-[var(--cf-surface-inset)] p-3 text-sm text-[var(--cf-accent-text)]">{label}<input type="checkbox" checked={draft[key]} onChange={(event) => setDraft((current) => current ? { ...current, [key]: event.target.checked } : current)} /></label>)}
               <label className="flex min-h-11 items-center justify-between gap-3 border border-[var(--cf-border-subtle)] bg-[var(--cf-surface-inset)] p-3 text-sm text-[var(--cf-accent-text)]">Draft campaign packages<input type="checkbox" checked={draft.canDraftCampaigns} onChange={(event) => setDraft((current) => current ? { ...current, canDraftCampaigns: event.target.checked } : current)} /></label>
               <label className="flex min-h-11 items-center justify-between gap-3 border border-[var(--cf-border-subtle)] bg-[var(--cf-surface-inset)] p-3 text-sm text-[var(--cf-accent-text)]">Edit Roadmap item details, including costs<input type="checkbox" checked={draft.canEditRoadmap} onChange={(event) => setDraft((current) => current ? { ...current, canEditRoadmap: event.target.checked } : current)} /></label>
               <div className="grid gap-2 sm:grid-cols-2"><label className="grid gap-1 text-xs text-[var(--cf-text-muted)]">Monthly submission override<input className={inputClassName} inputMode="numeric" placeholder="Use program default" value={draft.monthlySubmissionLimitOverride} onChange={(event) => setDraft((current) => current ? { ...current, monthlySubmissionLimitOverride: event.target.value } : current)} /></label><label className="grid gap-1 text-xs text-[var(--cf-text-muted)]">Published requirement override<input className={inputClassName} inputMode="numeric" placeholder="Use program default" value={draft.monthlyPublishedRequirementOverride} onChange={(event) => setDraft((current) => current ? { ...current, monthlyPublishedRequirementOverride: event.target.value } : current)} /></label></div>
+              <EffectiveContributorAccess draft={draft} />
               <label className="grid gap-1 text-xs text-[var(--cf-text-muted)]">Contributor note<textarea className="min-h-20 border border-[var(--cf-border)] bg-[var(--cf-canvas)] p-3 text-[var(--cf-accent-text)]" value={draft.contributorNote} onChange={(event) => setDraft((current) => current ? { ...current, contributorNote: event.target.value } : current)} /></label>
             </div> : null}
 
@@ -229,5 +247,27 @@ export function OwnerPeoplePanel({ currentOwnerId }: { currentOwnerId: string | 
         </aside>
       </div>
     </section>
+  );
+}
+
+/** Read-only preview of what the saved controls grant, using the same resolver as the server. */
+function EffectiveContributorAccess({ draft }: { draft: PersonDraft }) {
+  const contributorActive = draft.contributorAuthority && draft.profileStatus === 'active';
+  const scopes = resolveContributorScopes({
+    isOwner: draft.owner,
+    profileStatus: contributorActive ? 'active' : null,
+    canDraftCampaigns: draft.canDraftCampaigns,
+    canEditRoadmap: draft.canEditRoadmap,
+    canSubmitAssets: draft.canSubmitAssets,
+    canReviewAssets: draft.canReviewAssets,
+    canSubmitLibrary: draft.canSubmitLibrary,
+  });
+  return (
+    <div className="border border-[var(--cf-border-subtle)] bg-[var(--cf-surface-inset)] p-3 text-xs text-[var(--cf-text-muted)]" data-owner-effective-access>
+      <p className="font-semibold uppercase tracking-[0.14em] text-[var(--cf-text-subtle)]">What this person can do</p>
+      {scopes.length === 0
+        ? <p className="mt-2">No Contributor access. Needs Contributor authority on and an Active profile.</p>
+        : <ul className="mt-2 grid gap-1">{scopes.map((scope) => <li key={scope}>{CONTRIBUTOR_SCOPE_LABELS[scope]}</li>)}</ul>}
+          </div>
   );
 }

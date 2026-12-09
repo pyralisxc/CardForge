@@ -51,14 +51,16 @@ export const readContributorCapabilities = async (
     return { active: false, scopes: [] };
   }
 
-  const extendedContributionsEnabled = process.env.CARDFORGE_EXTENDED_CONTRIBUTIONS_ENABLED === 'true';
   return {
     active: true,
     scopes: resolveContributorScopes({
       isOwner: false,
       profileStatus: capabilities.status,
-      canDraftCampaigns: capabilities.canDraftCampaigns && extendedContributionsEnabled,
+      canDraftCampaigns: capabilities.canDraftCampaigns,
       canEditRoadmap: capabilities.canEditRoadmap,
+      canSubmitAssets: capabilities.canSubmitAssets,
+      canReviewAssets: capabilities.canReviewAssets,
+      canSubmitLibrary: capabilities.canSubmitLibrary,
     }),
   };
 };

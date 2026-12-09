@@ -267,6 +267,11 @@ export const updateOwnerPerson = async (
             status,
             canDraftCampaigns: action !== 'revoke' && input.contributor?.canDraftCampaigns === true,
             canEditRoadmap: action === 'revoke' ? false : typeof input.contributor?.canEditRoadmap === 'boolean' ? input.contributor.canEditRoadmap : undefined,
+            coreGrants: action === 'revoke' ? undefined : {
+              canSubmitAssets: typeof input.contributor?.canSubmitAssets === 'boolean' ? input.contributor.canSubmitAssets : undefined,
+              canReviewAssets: typeof input.contributor?.canReviewAssets === 'boolean' ? input.contributor.canReviewAssets : undefined,
+              canSubmitLibrary: typeof input.contributor?.canSubmitLibrary === 'boolean' ? input.contributor.canSubmitLibrary : undefined,
+            },
             expectedCanEditRoadmap: typeof input.contributor?.expectedCanEditRoadmap === 'boolean' ? input.contributor.expectedCanEditRoadmap : undefined,
             expectedProfileStatus: typeof input.contributor?.expectedProfileStatus === 'string' && CONTRIBUTOR_PROFILE_STATUSES.includes(input.contributor.expectedProfileStatus as ContributorProfileStatus) ? input.contributor.expectedProfileStatus as ContributorProfileStatus : undefined,
             monthlySubmissionLimitOverride: normalizeNullableOverride(
