@@ -11,6 +11,8 @@ for (const mobile of [false, true]) {
       await openScaleSet(page, 100);
       const artifact = page.getByRole('button', { name: 'Scale Card 0001. Scale Fixture Template', exact: true });
       if (mobile) await artifact.tap(); else await artifact.click();
+      // A click only selects the card; Enter opens the focused card with its downloads and sharing.
+      await artifact.press('Enter');
       const actions = page.getByRole('group', { name: 'Card downloads and sharing' });
       await expect(actions).toBeVisible();
       await actions.getByRole('button', { name: 'Download individual card' }).click();
@@ -28,7 +30,7 @@ for (const mobile of [false, true]) {
       await expect(page.getByRole('dialog')).toContainText('Copy caption');
       await page.keyboard.press('Escape');
       await expect(actions.getByRole('button', { name: 'Export editable card' })).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Edit Artifact', exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeVisible();
     });
   });
 }

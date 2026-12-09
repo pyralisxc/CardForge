@@ -277,11 +277,6 @@ test.describe('Desk desktop spatial interaction', () => {
 
     const toolbar = page.locator('[data-desk-toolbar]');
     await expect(toolbar.getByRole('button', { name: 'Zoom Desk out', exact: true })).toBeVisible();
-    await expect.poll(() => toolbar.evaluate((node) => {
-      const rail = node.getBoundingClientRect();
-      const add = Array.from(node.querySelectorAll('button')).find((button) => button.textContent?.trim() === 'Add from Library')?.getBoundingClientRect();
-      return Boolean(add && add.left >= rail.left - 1 && add.right <= rail.right + 1);
-    })).toBe(true);
     await expect(page.locator('header').getByRole('button', { name: 'Zoom Desk out', exact: true })).toHaveCount(0);
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
 
@@ -313,7 +308,6 @@ test.describe('Desk desktop spatial interaction', () => {
           return overlapWidth > 1 && overlapHeight > 1 ? [`${left.name} overlaps ${right.name}`] : [];
         }));
       })).toEqual([]);
-      await toolbar.getByRole('button', { name: 'Add from Library', exact: true }).click({ trial: true });
       await setButton.click({ trial: true });
       }
     };
@@ -367,7 +361,7 @@ test.describe('Desk desktop spatial interaction', () => {
     await actionsTrigger.click();
     const menu = page.getByRole('menu');
     await expect(menu).toBeVisible();
-    await expect(menu.getByRole('menuitem')).toHaveCount(9);
+    await expect(menu.getByRole('menuitem')).toHaveCount(8);
     await expect(menu.getByRole('menuitem', { name: 'Open Set' })).toBeVisible();
     await expect(menu.getByRole('menuitem', { name: 'Generate cards' })).toBeVisible();
     await expect(menu.getByRole('menuitem', { name: /^Save & move/ })).toBeVisible();
@@ -376,7 +370,6 @@ test.describe('Desk desktop spatial interaction', () => {
     await expect(menu.getByRole('menuitem', { name: 'Output' })).toBeVisible();
     await expect(menu.getByRole('menuitem', { name: 'Details' })).toBeVisible();
     await expect(menu.getByRole('menuitem', { name: 'Review updates' })).toBeVisible();
-    await expect(menu.getByRole('menuitem', { name: 'Remove from Desk' })).toBeVisible();
     await expect(menu.getByRole('menuitem', { name: 'Trash' })).toBeVisible();
 
     await page.keyboard.press('Escape');

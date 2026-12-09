@@ -73,7 +73,8 @@ test.describe('persistent Artifact scene', () => {
     // Overlapping spatial objects remain reachable through their keyboard controls.
     await set.press('Space');
     await page.locator('[data-desk-viewport]').evaluate((node) => node.scrollTo({ left: 400, top: 300 }));
-    await page.keyboard.press('Enter');
+    await set.click();
+    await set.press('Enter');
     await page.locator('button[data-artifact-id="scale-card-1"]').focus();
     await page.keyboard.press('Enter');
     const workspace = page.locator('[data-focused-artifact-workspace]');
