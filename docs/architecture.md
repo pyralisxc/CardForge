@@ -166,7 +166,7 @@ Cross-feature consumers use declared public interfaces. `src/lib`, `src/store`, 
 
 ## Where work lives
 
-The routing table from the former `agent-map.md`, kept here because ownership is this document's question. Find the area, then read that owner's `client.ts`/`server.ts` and let the code and its tests answer local detail. A risk level is the review weight, not a permission.
+This routing table answers where work lives. Find the area, then read that owner's `client.ts`/`server.ts` and let the code and its tests answer local detail. A risk level is the review weight, not a permission.
 
 | Area | Owners | Interface | Tests | Risk |
 | --- | --- | --- | --- | --- |

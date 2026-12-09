@@ -44,12 +44,7 @@ The lean skill remains CardForge's sole execution workflow. Founder-to-Feature r
 
 ### Global skill compatibility
 
-Cameron may also have account-level/global Founder-to-Feature or Lean Repository Execution skills available in ChatGPT/Codex. Treat those as optional reusable methodology, never as a CardForge dependency or authority.
-
-- A fresh agent without Cameron's account-level skills must be able to work correctly from this repository alone.
-- When global guidance and CardForge-local guidance overlap, use the repository copy for CardForge-specific ownership, verification, provider, and documentation rules.
-- When they conflict, `AGENTS.md`, repo-local skills, current code/provider state, and the canonical CardForge docs win.
-- Do not copy generic global-skill prose into CardForge docs unless CardForge needs a project-specific specialization of that rule.
+Cameron's account-level Founder-to-Feature and Lean Repository Execution skills (ChatGPT/Codex) are optional methodology, never a CardForge dependency. This repository must be workable without them. On any overlap or conflict, `AGENTS.md`, the repo-local skills, current code/provider state and the canonical docs win. Claude Code finds the repo-local skills through `.claude/skills/`, which links to `.agents/skills/`; edit them only under `.agents/skills/`.
 
 ## Native-first integration rule
 
@@ -98,12 +93,19 @@ Closed implementation plans, audits, migration cutovers, and rollout checklists 
 - If the request touches production services, account state, payments, email, owner tools, domain setup, or provider dashboards, assume live-provider verification is required unless explicitly scoped local-only.
 - Do not expand vague approval into broad tool-chasing. Use the smallest valid proof path.
 
+## Commands
+
+- Node `>=22.17` (`.nvmrc`); `npm ci`, then `npm run dev` (port 9002).
+- While working: `npm run verify:focused` (derives checks from the diff), `npm run lint`, `npm run typecheck`, `npm run test:product`.
+- `npm run verify:full` mirrors the CI `verify` gate (see Verification rules). Browser specs: `npm run smoke:ui` locally, `npm run smoke:preview` / `smoke:hosted` against hosted Preview.
+- Migrations are immutable and forward-only: add a new file under `supabase/migrations/`, never edit an applied one (`npm run migrations:check`).
+
 ## Verification rules
 
 - Code health: run focused/affected checks while implementing. The required GitHub `verify` job is authoritative for `npm run verify:full`; run that full gate locally only for a high-risk change, a local/CI discrepancy, or targeted CI diagnosis.
 - Public UI: localhost can prove provider-independent page/component behavior.
 - Hosted integration: Vercel Preview proves a coherent branch deploys and supports browser inspection.
-- Before any merge into `main`, identify the exact candidate SHA, summarize scope, verification and risks, and wait for Cameron's explicit approval. For an accumulated feature release, send the stable Preview review link `https://card-forge-git-vercel-preview-pyralis-projects.vercel.app`. For isolated Main-based maintenance, follow `ORCHESTRATION.md`'s maintenance lane and provide the candidate's own hosted evidence when needed; accumulated Preview is not that candidate. A READY deployment is evidence, not merge permission.
+- Before any merge into `main`, identify the exact candidate SHA, summarize scope, verification and risks, and wait for Cameron's explicit approval. For an accumulated feature release, send the stable Preview review link `https://preview.cardforges.com`. For isolated Main-based maintenance, follow `ORCHESTRATION.md`'s maintenance lane and provide the candidate's own hosted evidence when needed; accumulated Preview is not that candidate. A READY deployment is evidence, not merge permission.
 - Auth/provider flows: verify affected behavior on `https://cardforges.com` with the real signed-in owner/developer account when required.
 - Do not use raw HTTP to judge signed-in browser behavior; it lacks the real Clerk session.
 - Do not recreate retired QA identities merely to satisfy broad tests.

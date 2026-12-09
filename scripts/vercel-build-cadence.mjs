@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 
-const SAFE_PREFIXES = ['docs/', 'tests/', '.agents/'];
-const SAFE_ROOT_FILES = new Set(['AGENTS.md', 'README.md']);
+const SAFE_PREFIXES = ['docs/', 'tests/', '.agents/', '.claude/'];
+const SAFE_ROOT_FILES = new Set(['AGENTS.md', 'CLAUDE.md', 'README.md']);
 
 const runGit = (args) => execFileSync('git', args, {
   cwd: process.cwd(),
