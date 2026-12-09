@@ -26,7 +26,7 @@ vi.mock('@/infrastructure/database/supabaseServer', () => ({ getSupabaseServerCo
 } }) }));
 import { getContributorPipelineDraft, saveContributorPipelineMetadata, finalizeContributorTemplateSubmission } from '@/features/pipeline/server/contributorDraftCommands';
 import { finalizeContributorTemplatePipelineDraft } from '@/features/pipeline/lib/pipelineStore';
-import { cardForgeMcpHandler } from '@/features/studio-documents/server/mcpServer';
+import { cardForgeContributorMcpHandler as cardForgeMcpHandler } from '@/features/studio-documents/server/mcpContributorServer';
 
 const id = '10000000-0000-4000-8000-000000000001';
 const metadata = { name: 'Saved Template', description: 'Creates editable cards', sourceNotes: 'Original source and rights observed', specialtyTags: ['games'], useCaseTags: ['tcg'], semanticRole: 'template-front', visualFamily: 'Test family', variantKind: 'base', compatibilityTags: [], requestedStudioDestination: 'template.front' };
@@ -130,7 +130,7 @@ const readHttp = async (response: Response) => {
   const text = await response.text(); return JSON.parse(response.headers.get('content-type')?.includes('text/event-stream') ? text.split('\n').find(line => line.startsWith('data: '))!.slice(6) : text);
 };
 const http = async (id: number, method: string, params: object) => {
-  return readHttp(await cardForgeMcpHandler(new Request('https://cardforge.test/mcp', { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' }, body: JSON.stringify({ jsonrpc: '2.0', id, method, params }) })));
+  return readHttp(await cardForgeMcpHandler(new Request('https://cardforge.test/mcp/contributor', { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' }, body: JSON.stringify({ jsonrpc: '2.0', id, method, params }) })));
 };
 it('finalizes a governed correction through the Studio MCP entry point without a metadata write', async () => {
   Object.assign(f.row, { name: metadata.name, description: metadata.description, source_notes: metadata.sourceNotes,
@@ -145,7 +145,7 @@ it('finalizes a governed correction through the Studio MCP entry point without a
 it('lists all three explicit schemas and calls read/save/finalize through real HTTP and canonical native commands', async () => {
   await http(1, 'initialize', { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'contributor-proof', version: '1' } });
   const listed = await http(2, 'tools/list', {});
-  expect(listed.result.tools).toHaveLength(59);
+  expect(listed.result.tools).toHaveLength(17);
   for (const name of ['get_contributor_pipeline_draft', 'save_contributor_pipeline_metadata', 'finalize_contributor_template_submission']) {
     expect(listed.result.tools.find((tool: { name: string }) => tool.name === name)).toMatchObject({ inputSchema: { type: 'object' }, outputSchema: { type: 'object' }, annotations: { readOnlyHint: false } });
   }

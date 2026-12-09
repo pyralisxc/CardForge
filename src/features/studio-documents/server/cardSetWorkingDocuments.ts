@@ -76,8 +76,15 @@ const prepareWorkingCardBindings = (
 const selectFrontTemplate = (templates: TCGCardTemplate[], templateId: string): TCGCardTemplate => {
   const template = templates.find((candidate) => candidate.id === templateId && candidate.templateUsage !== 'back-preset');
   if (!template?.id) {
+    const available = templates
+      .filter((candidate) => candidate.id && candidate.templateUsage !== 'back-preset')
+      .map((candidate) => candidate.id)
+      .slice(0, 10);
     throw new StudioDocumentStoreError(
-      'CardForge could not find that front Template in this working design. Reload the working design and choose a current front Template before retrying.',
+      'CardForge could not find that front Template in this working design. '
+      + (available.length
+        ? `Front Template ids available now: ${available.join(', ')}. Use one of these exact ids (from get_card_generation_contract frontTemplateId).`
+        : 'Reload the working design and choose a current front Template before retrying.'),
       404,
     );
   }

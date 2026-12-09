@@ -14,6 +14,7 @@ export * from './server/mcpPluginSkills';
 export * from './server/mcpTemplateToolResults';
 
 export { cardForgeMcpHandler } from './server/mcpServer';
+export { cardForgeContributorMcpHandler } from './server/mcpContributorServer';
 
 export { readSourcePreviewRequest } from './server/sourcePreviewRequest';
 

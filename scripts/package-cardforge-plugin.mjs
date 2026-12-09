@@ -3,10 +3,12 @@ import path from 'node:path';
 import process from 'node:process';
 import { buildPluginArchive } from './plugin-package-core.mjs';
 
-const variant = process.argv[1]?.includes('owner') ? 'owner' : 'studio';
-if (process.argv.length > 3 || process.argv[2]?.startsWith('--')) throw new Error('Usage: node <plugin packager> [output-directory]');
+const args = process.argv.slice(2);
+const flag = args[0]?.startsWith('--product=') ? args.shift().slice('--product='.length) : null;
+const variant = flag ?? (process.argv[1]?.includes('owner') ? 'owner' : 'studio');
+if (!['studio', 'owner', 'contributor'].includes(variant) || args.length > 1 || args[0]?.startsWith('--')) throw new Error('Usage: node scripts/package-cardforge-plugin.mjs [--product=studio|owner|contributor] [output-directory]');
 const result = await buildPluginArchive(variant, 'production');
-const dir = path.resolve(process.cwd(), process.argv[2] || 'dist/plugins');
+const dir = path.resolve(process.cwd(), args[0] || 'dist/plugins');
 await mkdir(dir, { recursive: true });
 const target = path.join(dir, result.filename);
 await writeFile(target, result.bytes);

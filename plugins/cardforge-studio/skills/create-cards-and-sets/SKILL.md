@@ -18,6 +18,10 @@ Use this skill when the user wants actual card instances: one card, a deck/Set, 
 
 CardForge remains local-first. Browser-only Sets stay private to that device until the user explicitly moves them through a portable file, local folder, connected provider project, or temporary agent handoff.
 
+## Quality rule
+
+Finished-looking results come from CardForge's own structure, not from filler. Pick the Template that fits the content, reuse library and user-provided assets first, keep copy short enough to fit its fields, and preview before calling anything done. Generate new artwork only when the user asks for it and has said what they want (subject, count, which cards). If a card has no approved art, leave its image field empty or use the Template's native treatment; do not invent art to fill it. If the Template itself looks thin, say so and switch to the template-design skill instead of shipping a plain Set.
+
 ## Capability rule
 
 Use `get_cardforge_capabilities` when the account tier, project capability, Contributor/Owner role, or allowed workflow matters. Normal signed-in customers can use private Studio/card collaboration and connected-project tools. Forge Review, shared-library publication, and owner operations remain separately scope-gated; never imply higher privileges merely because those capabilities exist in CardForge.
@@ -51,6 +55,8 @@ Do not describe a checkout as a provider update, and do not describe a successfu
 For an unfamiliar Template/Set, call `get_card_generation_contract` before writing fields. Never guess card columns, image keys, or generation design. If a Set has more than one front Template, pass the exact `templateId`; pass the exact `backingTemplateId` when a particular back is intended, or `null` for front-only cards. CardForge must never choose an arbitrary representative/first card as generation authority.
 
 Reuse a known contract while that exact Template contract is unchanged. On revisions and retries, reuse the same Set and card ids rather than creating replacements.
+
+Template ids: `get_card_generation_contract` returns `frontTemplateId`/`backingTemplateId`. Use those exact values on card writes. When a Set references exactly one front Template, a new card that omits `templateId` uses it and the result says so; with more than one Template, always pass `templateId`.
 
 For **new cards**, `writeMode: create` is preferred when duplicates would be harmful. In a multi-Template Set, each new card carries the intended `templateId` (and back choice when applicable). CardForge can derive a deterministic id when a new card omits `cardId`, but the returned id becomes the identity for every later change.
 

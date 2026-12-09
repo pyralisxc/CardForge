@@ -235,7 +235,7 @@ export const registerEditableTemplateTools = ({
     'create_editable_template',
     {
       title: 'Create a planned editable CardForge Template',
-      description: 'Create one private CardForge Template after resolving the requested quality target, identifying every meaningful visual slot, defining editable fields, and accepting the production plan. productionPlan is required and must truthfully record confirmed user approval or explicit creative delegation. Once created, that accepted plan is locked for ordinary revisions; use native Studio fields so replaceable text and imagery remain editable.',
+      description: 'Create one private CardForge Template after resolving the requested quality target, identifying every meaningful visual slot, defining editable fields, and accepting the production plan. productionPlan is required and must truthfully record confirmed user approval or explicit creative delegation. Required productionPlan keys: version 1, decisionMode (confirmed or delegated), purpose, deliverable, outputSize {width,height,unit}, visualDirection {summary,palette,typography}, editableFieldKeys, assets (may be empty); the plugin skill shows a full example. Plan with the user first, prefer provided and library assets, and create new artwork only when the user asks. Once created, that accepted plan is locked for ordinary revisions; use native Studio fields so replaceable text and imagery remain editable.',
       inputSchema: createTemplateInputSchema,
       outputSchema: editableTemplateSummaryOutputSchema,
       annotations: {
@@ -383,6 +383,42 @@ export const registerEditableTemplateTools = ({
       },
     }),
   );
+};
+
+/** Contributor-only Template handoff; registered by the Contributor endpoint, not Studio. */
+export const registerPipelineHandoffTool = ({
+  server,
+  publicOrigin,
+  getAccess,
+  toolError,
+}: {
+  server: McpRegistrationServer;
+  publicOrigin: string;
+  getAccess: () => Promise<StudioAgentAccess>;
+  toolError: (error: unknown) => ToolErrorResult;
+}) => {
+  const absoluteUrl = (path: string) => `${publicOrigin}${path}`;
+  const runObservedMcpTool = async <Result>({
+    toolName,
+    input,
+    execute,
+  }: {
+    toolName: string;
+    input: unknown;
+    execute: (access: StudioAgentAccess) => Promise<Result>;
+  }): Promise<Result | ToolErrorResult> => {
+    try {
+      const access = await getAccess();
+      return await observeMcpToolExecution({
+        ownerUserId: access.user.id,
+        toolName,
+        input,
+        execute: async () => execute(access),
+      });
+    } catch (error) {
+      return toolError(error);
+    }
+  };
 
   server.registerTool(
     'continue_template_in_pipeline',

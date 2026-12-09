@@ -21,7 +21,7 @@ vi.mock('@/features/mcp-usage/server',()=>({observeMcpToolExecution:({execute}:{
 import { POST } from '@/app/api/templates/submissions/route';
 import { submitTemplateWorkingDocumentToPipeline } from '@/features/studio-documents/server/templateWorkingDocuments';
 import { pipelineInputSchema } from '@/features/studio-documents/server/mcpToolInputSchemas';
-import { registerEditableTemplateTools } from '@/features/studio-documents/server/mcpEditableTemplateTools';
+import { registerPipelineHandoffTool } from '@/features/studio-documents/server/mcpEditableTemplateTools';
 const template:TCGCardTemplate={id:'personal-renamed',name:'Renamed personal Template',aspectRatio:'63:88',templateSource:'user',freeformCanvas:{width:630,height:880,elements:[]}};
 const base={parentSubmissionId:'11111111-1111-4111-8111-111111111111',assetId:'original-shared-id',reviewedAt:'2026-11-26T12:00:00Z',parentContentVersion:'a'.repeat(32)};
 const access={user:{id:'actor'},email:'actor@example.invalid',entitlement:{}} as Parameters<typeof submitTemplateWorkingDocumentToPipeline>[0]['access'];
@@ -72,7 +72,7 @@ it('browser recovery reads the exact attempt without creating a draft',async()=>
  expect(f.receipt).toHaveBeenCalledWith(expect.objectContaining({revisionBase:base,submissionKey:'exact-attempt',contributorId:'actor'}));expect(f.create).not.toHaveBeenCalled();
 });
 it('Studio MCP transport accepts the exact review base and invokes the shared author handoff',async()=>{
- const handler=createMcpHandler(server=>registerEditableTemplateTools({server,publicOrigin:'https://example.invalid',getAccess:async()=>access,toolError:error=>({isError:true,content:[{type:'text',text:String(error)}]})}),{serverInfo:{name:'isolated-test',version:'1.0.0'}});
+ const handler=createMcpHandler(server=>registerPipelineHandoffTool({server,publicOrigin:'https://example.invalid',getAccess:async()=>access,toolError:error=>({isError:true,content:[{type:'text',text:String(error)}]})}),{serverInfo:{name:'isolated-test',version:'1.0.0'}});
  const call=async(id:number,method:string,params:object)=>{const response=await handler(new Request('https://example.invalid/mcp',{method:'POST',headers:{'content-type':'application/json',accept:'application/json, text/event-stream'},body:JSON.stringify({jsonrpc:'2.0',id,method,params})}));const text=await response.text();return JSON.parse(response.headers.get('content-type')?.includes('text/event-stream')?text.split('\n').find(line=>line.startsWith('data: '))!.slice(6):text);};
  await call(1,'initialize',{protocolVersion:'2025-11-25',capabilities:{},clientInfo:{name:'isolated',version:'1'}});
  const result=await call(2,'tools/call',{name:'continue_template_in_pipeline',arguments:{documentId:document.id,revisionBase:base}});
