@@ -10,6 +10,7 @@ import type {
   OwnerPerson,
 } from '@/features/owner/model/ownerOperationsClient';
 import { readApiError, readApiErrorMessage } from '@/infrastructure/http/clientResponses';
+import { CONTRIBUTOR_SCOPE_LABELS, resolveContributorScopes } from '@/features/contributor-access/client';
 import { formatOwnerDateTime, OwnerMetricTile } from './OwnerPanelPrimitives';
 
 type PeopleFilter = 'all' | 'contributors' | 'active' | 'needs_attention';
@@ -212,6 +213,7 @@ export function OwnerPeoplePanel({ currentOwnerId }: { currentOwnerId: string | 
               <label className="flex min-h-11 items-center justify-between gap-3 border border-[var(--cf-border-subtle)] bg-[var(--cf-surface-inset)] p-3 text-sm text-[var(--cf-accent-text)]">Draft campaign packages<input type="checkbox" checked={draft.canDraftCampaigns} onChange={(event) => setDraft((current) => current ? { ...current, canDraftCampaigns: event.target.checked } : current)} /></label>
               <label className="flex min-h-11 items-center justify-between gap-3 border border-[var(--cf-border-subtle)] bg-[var(--cf-surface-inset)] p-3 text-sm text-[var(--cf-accent-text)]">Edit Roadmap item details, including costs<input type="checkbox" checked={draft.canEditRoadmap} onChange={(event) => setDraft((current) => current ? { ...current, canEditRoadmap: event.target.checked } : current)} /></label>
               <div className="grid gap-2 sm:grid-cols-2"><label className="grid gap-1 text-xs text-[var(--cf-text-muted)]">Monthly submission override<input className={inputClassName} inputMode="numeric" placeholder="Use program default" value={draft.monthlySubmissionLimitOverride} onChange={(event) => setDraft((current) => current ? { ...current, monthlySubmissionLimitOverride: event.target.value } : current)} /></label><label className="grid gap-1 text-xs text-[var(--cf-text-muted)]">Published requirement override<input className={inputClassName} inputMode="numeric" placeholder="Use program default" value={draft.monthlyPublishedRequirementOverride} onChange={(event) => setDraft((current) => current ? { ...current, monthlyPublishedRequirementOverride: event.target.value } : current)} /></label></div>
+              <EffectiveContributorAccess draft={draft} />
               <label className="grid gap-1 text-xs text-[var(--cf-text-muted)]">Contributor note<textarea className="min-h-20 border border-[var(--cf-border)] bg-[var(--cf-canvas)] p-3 text-[var(--cf-accent-text)]" value={draft.contributorNote} onChange={(event) => setDraft((current) => current ? { ...current, contributorNote: event.target.value } : current)} /></label>
             </div> : null}
 
@@ -229,5 +231,25 @@ export function OwnerPeoplePanel({ currentOwnerId }: { currentOwnerId: string | 
         </aside>
       </div>
     </section>
+  );
+}
+
+/** Read-only preview of what the saved controls grant, using the same resolver as the server. */
+function EffectiveContributorAccess({ draft }: { draft: PersonDraft }) {
+  const contributorActive = draft.contributorAuthority && draft.profileStatus === 'active';
+  const scopes = resolveContributorScopes({
+    isOwner: draft.owner,
+    profileStatus: contributorActive ? 'active' : null,
+    canDraftCampaigns: draft.canDraftCampaigns,
+    canEditRoadmap: draft.canEditRoadmap,
+  });
+  return (
+    <div className="border border-[var(--cf-border-subtle)] bg-[var(--cf-surface-inset)] p-3 text-xs text-[var(--cf-text-muted)]" data-owner-effective-access>
+      <p className="font-semibold uppercase tracking-[0.14em] text-[var(--cf-text-subtle)]">What this person can do</p>
+      {scopes.length === 0
+        ? <p className="mt-2">No Contributor access. Needs Contributor authority on and an Active profile.</p>
+        : <ul className="mt-2 grid gap-1">{scopes.map((scope) => <li key={scope}>{CONTRIBUTOR_SCOPE_LABELS[scope]}</li>)}</ul>}
+      {draft.canDraftCampaigns && !draft.owner ? <p className="mt-2">Campaign drafting also needs extended contributions enabled for the environment.</p> : null}
+    </div>
   );
 }
