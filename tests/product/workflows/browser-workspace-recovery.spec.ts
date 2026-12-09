@@ -51,7 +51,7 @@ for (const fail of [false, true]) test(`disposable ordinary Output after ${fail 
     const value=fail?'Unsaved Output proof':'Saved Output proof';
     await page.getByRole('textbox', { name: /Card Name/i }).fill(value);await editor.getByRole('button', { name: 'Save & Done', exact: true }).click();
     if (fail) {
-      await expect(page.getByRole('button', { name: /Local working copy not saved/ })).toBeVisible();
+      await expect(page.getByRole('button', { name: /This browser · Not saved/ })).toBeVisible();
       expect(await page.evaluate(()=>(window as typeof window & {__outputQuotaErrors:string[]}).__outputQuotaErrors)).toContain('QuotaExceededError');
       expect(await workspaceBytes(page)).toEqual(before);
     } else {
@@ -119,10 +119,10 @@ test('@golden native quota failure preserves saved work and permits emergency ed
     expect(quota.quota).toBe(1);
     await page.getByRole('textbox', { name: /Card Name/i }).fill('Unsaved authored quota proof');
     await page.locator('[data-artifact-edit-workspace]').getByRole('button', { name: 'Save & Done', exact: true }).click();
-    await expect(page.getByRole('button', { name: /Local working copy not saved/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /This browser · Not saved/ })).toBeVisible();
     expect(await page.evaluate(() => (window as typeof window & { __quotaTransactionErrors: string[] }).__quotaTransactionErrors)).toContain('QuotaExceededError');
     expect(await workspaceBytes(page)).toEqual(before);
-    await page.getByRole('button', { name: /Local working copy not saved/ }).click();
+    await page.getByRole('button', { name: /This browser · Not saved/ }).click();
     const downloadPromise = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Download emergency backup', exact: true }).click();
     const download = await downloadPromise;

@@ -644,10 +644,9 @@ test.describe('mobile Library location tools', () => {
     await page.goBack();
     await expect(workspace).toHaveCount(0);
     const resumeDraft = page.getByRole('button', { name: 'Resume draft · Scale Card 0001', exact: true });
-    await expect.poll(() => resumeDraft.evaluate((node) => {
-      const bounds = node.getBoundingClientRect(); const rail = node.closest('[data-environment-rail]')!.getBoundingClientRect();
-      return bounds.left >= rail.left && bounds.right <= rail.right;
-    })).toBe(true);
+    // The rail scrolls horizontally behind the Guide and This browser chips; the draft chip must be reachable.
+    await resumeDraft.scrollIntoViewIfNeeded();
+    await expect(resumeDraft).toBeInViewport();
     await resumeDraft.click();
     await expect(workspace).toHaveAttribute('data-editing', 'true');
     await page.locator('[data-field-element-id="scale-template-title"]').tap();
