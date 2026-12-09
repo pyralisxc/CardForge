@@ -4,9 +4,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { readProjectPreferenceSafely, updateProjectPreference } from '@/features/project/client/persistence-preferences';
 import { subscribeToGuideSteps } from '../lib/guideEvents';
-import type { GuideStepId } from '../model/guideDefinition';
+import type { GuideId, GuideStepId } from '../model/guideDefinition';
 import {
-  INITIAL_GUIDE_STATE, completeStep, dismissWelcome, parseGuideState, reopenStep, skipStep, startGuide,
+  INITIAL_GUIDE_STATE, completeStep, dismissWelcome, parseGuideState, reopenStep, selectGuide, skipStep, startGuide,
   type GuideState,
 } from '../model/guideProgress';
 
@@ -21,6 +21,8 @@ export interface GuideController {
   declineWelcome: () => void;
   openPanel: () => void;
   closePanel: () => void;
+  /** Switch which guide the chip and panel show. */
+  select: (id: GuideId) => void;
   complete: (id: GuideStepId) => void;
   skip: (id: GuideStepId) => void;
   reopen: (id: GuideStepId) => void;
@@ -65,6 +67,7 @@ export function useGuide({ scope, canInvite }: { scope: string; canInvite: boole
     openPanel: () => setPanelOpen(true),
     closePanel: () => setPanelOpen(false),
     complete,
+    select: (id) => apply((current) => selectGuide(current, id)),
     skip: (id) => apply((current) => skipStep(current, id)),
     reopen: (id) => apply((current) => reopenStep(current, id)),
   }), [apply, canInvite, complete, panelOpen, readable, state]);

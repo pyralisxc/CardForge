@@ -161,7 +161,7 @@ export function RoadmapPanel({ isContributor, isOwner, canEditRoadmap, isSignedI
       }
       const result = await response.json() as RoadmapPayload;
       setPayload(result);
-      if (vote) notifyGuideStep('roadmap');
+      if (vote) notifyGuideStep('roadmap-vote');
       if (result.mutationWarning) toast({ title: 'Vote saved', description: result.mutationWarning });
     } catch (error) {
       toast({
@@ -227,7 +227,7 @@ export function RoadmapPanel({ isContributor, isOwner, canEditRoadmap, isSignedI
       const result = await response.json() as RoadmapPayload;
       setPayload(result);
       setSuggestion('');
-      notifyGuideStep('roadmap');
+      notifyGuideStep('roadmap-suggest');
       toast({
         title: 'Feature added',
         description: result.mutationWarning ?? 'Your idea is now ready for votes.',
