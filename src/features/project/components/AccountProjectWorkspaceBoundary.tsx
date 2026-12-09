@@ -31,6 +31,7 @@ import {
 import { readProjectPreference, writeProjectPreference } from '../persistence/preferences';
 import { getProjectPersistenceScope } from '../persistence/projectPersistenceScope';
 import { BrowserStorageAlerts } from './BrowserStorageAlerts';
+import { ProjectFilesAvailableContext } from './clearDeviceContexts';
 
 const RETAINED_GUEST_DISMISS_KEY = 'retained-guest-work-dismissed-revision';
 type RetainedOffer = { summary: RetainedGuestWorkSummary; busy: boolean; notice: string | null; dismiss: () => void; add: () => void };
@@ -206,7 +207,7 @@ export function AccountProjectWorkspaceBoundary({
       requestAnimationFrame(() => document.getElementById('retained-guest-work-title')?.focus());
     } }}>
       <BrowserStorageAlerts canUseProjectFiles={canUseProjectFiles} />
-      {children}
+      <ProjectFilesAvailableContext.Provider value={canUseProjectFiles}>{children}</ProjectFilesAvailableContext.Provider>
       {retainedGuestWork && showGuestOffer ? (
         <aside
           data-retained-guest-work

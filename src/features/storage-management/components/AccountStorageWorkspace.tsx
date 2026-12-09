@@ -17,7 +17,7 @@ import {
   EnvironmentSectionHeading,
   type EnvironmentSettingRecord,
 } from '@/features/app-shell/client/environment';
-import { RetainedGuestWorkControl } from '@/features/project/client/ui';
+import { ClearThisDeviceControl, RetainedGuestWorkControl } from '@/features/project/client/ui';
 import { StorageLocationContents } from './StorageLocationContents';
 
 type AccountStorageLibraryFocus = 'device' | 'drafts';
@@ -88,7 +88,7 @@ export function LibraryStorageConnectionsTool({
       status: 'Available in this browser', tone: 'success', value: 'Browser workspace', icon: Laptop,
       actionSources: [{ id: 'storage:browser-workspace', label: 'Browser storage', source: 'browser-local', currentRevisionAvailable: true }],
       meta: [['Ownership', 'This browser'], ['Removal', 'Only the named local Set and its local cards']],
-      focus: 'device', content: <><StorageLocationContents source="device" /><details className="mt-4"><summary className="cursor-pointer font-medium">Browser storage details</summary>{focusedStorageContent(workspaceStorage, 'device')}</details><RetainedGuestWorkControl /></>,
+      focus: 'device', content: <><StorageLocationContents source="device" /><details className="mt-4"><summary className="cursor-pointer font-medium">Browser storage details</summary>{focusedStorageContent(workspaceStorage, 'device')}</details><RetainedGuestWorkControl /><ClearThisDeviceControl /></>,
     },
     {
       id: 'working-drafts', kind: 'storage-location', eyebrow: 'Temporary work', title: 'AI copies',
