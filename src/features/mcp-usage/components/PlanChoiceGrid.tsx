@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { Check } from 'lucide-react';
 
 import type { McpAllowance, McpUsagePlanKey } from '@/features/mcp-usage/lib/mcpUsage';
+import { PlanAccessActiveButton } from './PlanAccessActiveButton';
 import { getExportGateMessage } from '@/domain/entitlements';
 
 const defaultPlanHref = (planKey: McpUsagePlanKey): string => {
@@ -72,7 +73,7 @@ export function PlanChoiceGrid({
               {isCurrent ? (
                 <span className="inline-flex min-h-11 w-full items-center justify-center border border-[var(--cf-success-border)] px-4 font-semibold text-[var(--cf-success)]">Your current plan</span>
               ) : accessAlreadyActive && (plan.planKey === 'creator' || plan.planKey === 'designer') ? (
-                <span role="status" className="inline-flex min-h-11 w-full items-center justify-center border border-[var(--cf-border)] px-4 text-center text-sm font-semibold text-[var(--cf-text-subtle)]">This account already has paid access, so there is nothing to purchase here.</span>
+                <PlanAccessActiveButton planName={plan.displayName} />
               ) : checkoutPriceUnavailable ? (
                 <span className="inline-flex min-h-11 w-full items-center justify-center border border-[var(--cf-border)] px-4 text-center font-semibold text-[var(--cf-text-subtle)]">Checkout price unavailable</span>
               ) : (
