@@ -888,7 +888,7 @@ function DeskContent({
           id="desk-design-tool-title"
           eyebrow="Desk tool"
           title={studioTool.tool === 'output' ? 'Output Set' : 'Design'}
-          summary="The focused Set remains on the Desk while this Studio tool operates on the current object and selection context."
+          summary={studioTool.tool === 'output' ? 'Pick a file type and layout, then download PDF, PNG, JPEG or ZIP files. Your Set stays on the Desk.' : 'The focused Set remains on the Desk while this Studio tool operates on the current object and selection context.'}
           closeLabel="Close Studio tool"
           onClose={closeDesignContext}
           manageHistory={false}
