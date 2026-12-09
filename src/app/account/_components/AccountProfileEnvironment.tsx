@@ -352,7 +352,7 @@ function AccountProfileContent({
       onAction={runAction}
       onCloseDetail={() => {}}
     >
-      <div className="p-5 max-md:px-3 max-md:pb-6 max-md:pt-3.5">
+      <div className="mx-auto w-full max-w-4xl px-5 pb-5 pt-3 max-md:px-3 max-md:pb-6 md:pt-5" data-profile-content>
         <EnvironmentSurfaceHeader
           eyebrow="Profile"
           title={isSignedIn ? accountName : 'Your CardForge profile'}

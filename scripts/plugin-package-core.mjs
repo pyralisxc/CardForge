@@ -79,6 +79,13 @@ export async function buildPluginArchive(product, environment) {
     author: manifest.author, homepage: manifest.homepage, repository: manifest.repository,
     keywords: manifest.keywords, extensions: { 'com.openai': { interface: manifest.interface, ...(manifest.extensions?.['com.openai'] ?? {}) } },
   }));
+  // Claude (claude.ai, Cowork, Claude Code) reads its manifest only from
+  // .claude-plugin/plugin.json; skills/ and .mcp.json are discovered by convention.
+  files.set('.claude-plugin/plugin.json', json({
+    name, displayName: manifest.interface.displayName, version: manifest.version,
+    description: manifest.description, author: manifest.author,
+    homepage: manifest.homepage, repository: manifest.repository, keywords: manifest.keywords,
+  }));
   files.set('mcp.json', json({
     $schema: 'https://agent-plugins.org/schemas/1.0.0/mcp.schema.json',
     mcpServers: { [name]: { type: 'streamable-http', url: origin + spec.endpoint } },
