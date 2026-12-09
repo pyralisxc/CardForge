@@ -11,7 +11,6 @@ import {
   Boxes,
   Cloud,
   FileArchive,
-  CircleHelp,
   HardDrive,
   ShieldCheck,
   Sparkles,
@@ -19,7 +18,6 @@ import {
 import {
   ENVIRONMENT_ZONES,
   deriveCreatorSurfaceContext,
-  EnvironmentShell,
   EnvironmentSearch,
   isActionApplicable,
   EnvironmentStatus,
@@ -27,7 +25,6 @@ import {
 } from '@/features/app-shell/client/environment';
 import type { DesignToolIntent, WorkbenchBusinessIdentity } from '@/features/creator-workbench/client';
 import { markSignUpIntent } from '@/features/analytics/client/tracking';
-import { PublicAuthControls } from '@/features/account/client/auth';
 import type { AccountExperienceProjection } from '@/features/account/client/experience';
 import { DEFAULT_EXPERIENCE_SETTINGS, type StudioAutosaveDelaySeconds } from '@/features/experience-settings/client';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogFooter, AlertDialogHeader } from '@/components/ui/alert-dialog';
@@ -43,12 +40,12 @@ import type { ProjectPersistenceScope } from '@/features/project/client/persiste
 import { useCardEditLifecycle } from '@/features/project/client/useCardEditLifecycle';
 import {
   requestBrowserWorkspaceRecovery,
-  WorkspaceUpdateNotices,
   useBrowserStoragePersistence,
   useBrowserWorkspaceSaveStatus,
   useProjectDownload,
 } from '@/features/project/client/ui';
 import {
+  AccountZoneFrame,
   getAccountLibraryWorkPreview,
   SetTrashDialog,
   StorageLocationsTool,
@@ -548,22 +545,19 @@ function DeskContent({
     <div className={styles.creatorEnvironment} data-desk-arrival-phase={deskArrival.phase}>
       <ArtifactScene ref={artifactSceneRef} activeSetId={focusedLocalSetId}>
       <div inert={Boolean(reviewWork)} style={{height:"100%",minHeight:0,position:"relative",isolation:"isolate",zIndex:0}}>
-      <EnvironmentShell
+      <AccountZoneFrame
         ariaLabel="CardForge Desk"
-        brand={{ src: '/brand/cardforge-studio/brand-mark.svg', alt: 'CardForge' }}
+        guide={{ label: guideChipLabel(guide.state), onClick: guide.panelOpen ? guide.closePanel : guide.openPanel }}
         viewer={viewer}
         zones={zones.length ? zones : ENVIRONMENT_ZONES.filter((zone) => zone.id === 'desk' || zone.id === 'library' || zone.id === 'profile')}
         activeZone="desk"
         onActiveZoneNavigate={() => requestArtifactExit(requestDeskReturn)}
         onNavigateAway={(href) => requestArtifactExit(() => { rememberDeskBeforeLeaving(); projection.router.push(href); })}
-        viewportPolicy="desk"
-        primaryScroll="contained"
         detail={detail}
         detailContent={<>{actionError ? <p role="alert" className="text-sm text-destructive">{actionError}</p> : null}{inspectorItem?.references.driveFileId ? <SelectedDriveFileActions key={inspectorItem.id} fileId={inspectorItem.references.driveFileId} accountId={inspectorItem.references.driveAccountId} name={inspectorItem.name} localSetId={inspectorItem.references.localSetId} disabled={!experience.signedIn || !experience.capabilities.canUseProjectFiles} onChanged={projection.refresh} onOpenCopy={(id) => projection.router.push(id ? createDeskReturnHref(`set:${id}`) : "/account")} /> : null}</>}
         actionContext={focusedItem ? workDetailRecord(focusedItem) : null}
         actions={actions}
-        accountControlLabel="Account and notifications"
-        accountControl={<><WorkspaceUpdateNotices pipelineReview={experience.signedIn && experience.contributor.canReview ? {
+        pipelineReview={experience.signedIn && experience.contributor.canReview ? {
           ...pipelineNotices,
           dismiss: id => pipelineNotices.acknowledge(id, 'dismissed'),
           open: target => {
@@ -571,7 +565,7 @@ function DeskContent({
             requestArtifactExit(() => projection.router.push(`/account?${new URLSearchParams({ section: 'library', scope: 'pipeline', reviewSubmission: target.submissionId, reviewLineage: target.lineageId })}`));
             return true;
           },
-        } : undefined} /><PublicAuthControls /></>}
+        } : undefined}
         showPrimaryAction={!focusedItem && !storageOpen && !activeTool}
         primaryAction={zoneAction('desk.create-set', 'New Set', 'tool-opened')}
         contextBand={contextDepth === 'desk' && (!focusedItem || focusedLocalSetId) ? undefined : <DeskContextRail
@@ -644,7 +638,6 @@ function DeskContent({
             onClick={() => projection.router.push(`/account?${new URLSearchParams({ focus: `set:${artifactEditSession.setId}`, artifact: artifactEditSession.card.uniqueId })}`)}
           /> : null}
           <EnvironmentStatus label={saveStatusLabel} compactLabel={browserSaveStatus === 'failed' ? 'Save failed' : browserSaveStatus === 'saving' ? 'Saving locally' : 'Saved locally'} tone={browserSaveStatus === 'failed' ? 'danger' : browserSaveStatus === 'saving' ? 'warning' : 'success'} onClick={requestBrowserWorkspaceRecovery} title="Open browser workspace, recovery, and backup tools" />
-          <EnvironmentStatus label={guideChipLabel(guide.state)} compactLabel="Guide" icon={CircleHelp} onClick={guide.panelOpen ? guide.closePanel : guide.openPanel} title="Open the CardForge Guide" />
           <EnvironmentStatus label={storageStatusLabel} compactLabel={storageHasIssue ? 'Check storage' : storageNeedsAttention ? 'Checking storage' : 'Storage'} icon={HardDrive} tone={storageNeedsAttention ? 'warning' : 'success'} onClick={() => setStorageOpen(true)} title="Open Locations & connections" />
           <EnvironmentStatus label={projection.isLoading ? 'Refreshing workspace' : `${visibleWork.length} visible work`} compactLabel={projection.isLoading ? 'Refreshing' : `${visibleWork.length} visible`} tone={projection.isLoading ? 'warning' : 'neutral'} />
           <OutputActivityStatus />
@@ -933,7 +926,7 @@ function DeskContent({
           />
           </div>
         </EnvironmentToolLayer> : null}
-      </EnvironmentShell>
+      </AccountZoneFrame>
       </div>
       {reviewWork?.references.pipelineReviewTarget && <DeskPipelineTool key={reviewWork.references.pipelineReviewTarget.submissionId} target={reviewWork.references.pipelineReviewTarget} name={reviewWork.name} owner={experience.owner && experience.signedIn} businessIdentity={businessIdentity} initialContributorAccess={initialContributorAccess} onClose={closeReviewWork} onMutated={()=>projection.refresh()} onTestSetOpened={openTestSetOutput} />}
 

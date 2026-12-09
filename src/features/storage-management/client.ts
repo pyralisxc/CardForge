@@ -42,3 +42,4 @@ export type {
 
 export { LibraryRevisionEntry } from './components/LibraryRevisionEntry';
 export { executeSetTrash, getSetTrashTargets, type SetTrashOutcome, type SetTrashTarget } from './lib/setTrashLifecycle';
+export { AccountZoneFrame } from './components/AccountZoneFrame';
