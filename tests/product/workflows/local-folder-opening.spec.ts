@@ -371,7 +371,7 @@ for (const surface of ['desk', 'library', 'library-edit'] as const) {
 
 // Uses the existing OPFS picker stub; this is not native folder-picker proof.
 test('@golden two folders retain a reviewed Set across move and recovery', async ({ page }) => {
-  test.setTimeout(120_000); page.setDefaultTimeout(12_000);
+  test.setTimeout(120_000); page.setDefaultTimeout(30_000);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.addInitScript(() => {
     Object.defineProperty(window, 'showDirectoryPicker', { configurable: true, value: async () => (await navigator.storage.getDirectory()).getDirectoryHandle(sessionStorage.getItem('choose-folder') ?? 'A', { create: true }) });

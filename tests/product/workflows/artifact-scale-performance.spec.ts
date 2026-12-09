@@ -54,8 +54,9 @@ test.describe('large Artifact browser evidence', () => {
     await page.getByRole('button', { name: 'Fit Work', exact: true }).click();
     const headers = page.locator('[data-artifact-group-label]');
     await expect(headers).toHaveCount(2);
-    await expect(headers.locator('strong')).toHaveText([`1. ${name}`, `2. ${name}`]);
-    await expect(headers.locator('span')).toHaveText(['3', '1']);
+    // Same-name Templates stay distinguishable by number; group order is not part of the contract.
+    await expect.poll(async () => (await headers.locator('strong').allTextContents()).sort()).toEqual([`1. ${name}`, `2. ${name}`]);
+    await expect.poll(async () => (await headers.locator('span').allTextContents()).sort()).toEqual(['1', '3']);
     await expect(page.locator('[data-desk-artifact-stage] [data-artifact-id]')).toHaveCount(4);
     await expect.poll(async () => {
       const stage = await page.locator('[data-desk-artifact-stage]').boundingBox();
@@ -397,10 +398,9 @@ test.describe('large Artifact browser evidence', () => {
     await cdp.detach();
   });
 
-  // Known product finding, not spec rot: since #deb067bc DeskPipelineTool statically imports
-  // creator-workbench/client/template-test-output, so the Design chunk ('studio-ready') loads at Desk
-  // baseline. Re-enable once the baseline bundle defers Design again.
-  test.fixme('Desk baseline defers heavy contextual tool bundles until invocation', async ({ page }, testInfo) => {
+  // Owner decision (2026-12-09): Design loads with the Desk so the spatial Desk feels fluid once loaded.
+  // Output, Pipeline and Owner implementation stay deferred until invoked.
+  test('Desk baseline defers Output, Pipeline and Owner bundles until invocation', async ({ page }, testInfo) => {
     const scripts = new Set<string>();
     const scriptPayloads: Array<Promise<string>> = [];
     page.on('response', (response) => {
@@ -417,7 +417,6 @@ test.describe('large Artifact browser evidence', () => {
     const baselinePayloadCount = scriptPayloads.length;
     const baselineCorpus = (await Promise.all(scriptPayloads.slice(0, baselinePayloadCount))).join('\n');
     const deferredMarkers = {
-      design: 'studio-ready',
       output: 'raster-export-heading',
       pipeline: 'Unable to prepare a Pipeline submission.',
       owner: 'site-control-map-heading',
@@ -427,9 +426,7 @@ test.describe('large Artifact browser evidence', () => {
     await openScaleSet(page, 100);
     await page.getByRole('button', { name: 'Design', exact: true }).click();
     await expect(page.getByRole('region', { name: 'Design', exact: true })).toBeVisible();
-    await expect.poll(() => [...scripts].filter((url) => !baselineScripts.has(url)).length).toBeGreaterThan(0);
     const designDelta = [...scripts].filter((url) => !baselineScripts.has(url));
-    await expect.poll(async () => (await Promise.all(scriptPayloads.slice(baselinePayloadCount))).join('\n').includes('studio-ready')).toBe(true);
 
     await attachEvidence(testInfo, 'desk-lazy-bundle-evidence.json', {
       baselineScriptCount: baselineScripts.size,
@@ -437,7 +434,7 @@ test.describe('large Artifact browser evidence', () => {
       deferredScriptCount: designDelta.length,
       deferredScripts: designDelta.map((url) => new URL(url).pathname),
       absentBaselineMarkers: deferredMarkers,
-      deterministicProxy: 'Browser-loaded script bodies exclude Design, Output, Pipeline, and Owner implementation markers at Desk baseline; Design invocation then fetches additional scripts containing the Studio marker.',
+      deterministicProxy: 'Browser-loaded script bodies exclude Output, Pipeline, and Owner implementation markers at Desk baseline (Design loads with the Desk by owner decision).',
     });
   });
 });
