@@ -63,9 +63,14 @@ async function validatePackage(bytes: Uint8Array, product: ReleaseCandidate['pro
     && (product === 'studio'
       ? major > 1 || (major === 1 && (minor > 0 || (minor === 0 && patch >= 4)))
       : major > 0 || minor > 7 || (minor === 7 && patch >= 2));
-  const paths = ['plugin.json','mcp.json','icon.svg','.codex-plugin/plugin.json','.mcp.json',...skill,
-    ...(brandPng ? ['assets/icon.png','assets/logo.png'] : [])].map(n => prefix+n);
   const originals = originalZipNames(bytes);
+  // Claude reads its manifest only from .claude-plugin/plugin.json. Builds of
+  // the current branded versions emit it; an already retained archive of the
+  // same version without it keeps verifying byte-for-byte.
+  const claudeManifest = brandPng && originals.includes(prefix + '.claude-plugin/plugin.json');
+  const paths = ['plugin.json','mcp.json','icon.svg','.codex-plugin/plugin.json','.mcp.json',...skill,
+    ...(brandPng ? ['assets/icon.png','assets/logo.png'] : []),
+    ...(claudeManifest ? ['.claude-plugin/plugin.json'] : [])].map(n => prefix+n);
   if (originals.length !== paths.length || new Set(originals).size !== paths.length
     || originals.some(n => !paths.includes(n) || n.includes('..') || n.includes('\\\\') || n.startsWith('/'))) throw new Error('Unexpected raw ZIP entry');
   const zip = await JSZip.loadAsync(bytes, { checkCRC32: true });
@@ -81,9 +86,11 @@ async function validatePackage(bytes: Uint8Array, product: ReleaseCandidate['pro
   const legacy = await parse('.codex-plugin/plugin.json');
   const mcp = await parse('mcp.json');
   const legacyMcp = await parse('.mcp.json');
+  const claude = claudeManifest ? await parse('.claude-plugin/plugin.json') : null;
   const name = `cardforge-${product}${environment === 'preview' ? '-preview' : ''}`;
   if (manifest.name !== name || manifest.version !== version || legacy.name !== name || legacy.version !== version
     || legacy.mcpServers !== './.mcp.json' || legacy.skills !== './skills/'
+    || (claude !== null && (claude.name !== name || claude.version !== version))
     || !exact(mcp.mcpServers, { [name]: (mcp.mcpServers as Record<string, unknown>)?.[name] })
     || !exact((mcp.mcpServers as Record<string, unknown>)[name], { type:'streamable-http', url:expectedEndpoint })
     || !exact(legacyMcp, { mcpServers: legacyMcp.mcpServers })
