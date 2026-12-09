@@ -1,5 +1,6 @@
 "use client";
 
+import { notifyGuideStep } from '@/features/guide/client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import {
@@ -160,6 +161,7 @@ export function RoadmapPanel({ isContributor, isOwner, canEditRoadmap, isSignedI
       }
       const result = await response.json() as RoadmapPayload;
       setPayload(result);
+      if (vote) notifyGuideStep('roadmap');
       if (result.mutationWarning) toast({ title: 'Vote saved', description: result.mutationWarning });
     } catch (error) {
       toast({
@@ -225,6 +227,7 @@ export function RoadmapPanel({ isContributor, isOwner, canEditRoadmap, isSignedI
       const result = await response.json() as RoadmapPayload;
       setPayload(result);
       setSuggestion('');
+      notifyGuideStep('roadmap');
       toast({
         title: 'Feature added',
         description: result.mutationWarning ?? 'Your idea is now ready for votes.',

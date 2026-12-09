@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import { useUser } from '@clerk/nextjs';
 import { History } from 'lucide-react';
 
+import { GuideStepRecorder } from '@/features/guide/client';
+import { createProjectPersistenceScope } from '@/features/project/client/persistence-workspace';
 import { RoadmapPanel } from '@/features/roadmap/components/RoadmapPanel';
 import { useAccountEntitlement } from '@/features/account/client/entitlement';
 import { useSiteContent } from '@/features/public-site/client/context';
@@ -38,6 +40,7 @@ export function RoadmapPage({
 
   return (
     <div className="min-h-screen bg-[var(--cf-canvas)] text-[var(--cf-text)]">
+      <GuideStepRecorder scope={createProjectPersistenceScope({ authConfigured: entitlement.authConfigured, accountUserId: entitlement.accountUserId })} />
       {entitlement.authConfigured ? (
         <ClerkIdentityBridge onChange={setClerkIdentity} />
       ) : null}

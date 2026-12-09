@@ -9,9 +9,9 @@ import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Boxes,
-  CircleHelp,
   Cloud,
   FileArchive,
+  CircleHelp,
   HardDrive,
   ShieldCheck,
   Sparkles,
@@ -65,7 +65,7 @@ import {
 } from '../model/desk';
 import { DeskContextRail } from './DeskContextRail';
 import { DeskQuickActions } from './DeskQuickActions';
-import { guideChipLabel, useGuide, type GuideStepId } from '@/features/guide/client';
+import { GUIDE_OPEN_PARAM, guideChipLabel, useGuide, type GuideStepId } from '@/features/guide/client';
 import { DeskOverviewSurface } from './DeskOverviewSurface';
 import { FocusedWorkSurface } from './FocusedWorkSurface';
 import { DeskPipelineTool } from './DeskPipelineTool';
@@ -409,6 +409,15 @@ function DeskContent({
   const guide = useGuide({ scope: persistenceScope, canInvite: !projection.isLoading && Math.max(workItems.length, presentedWork.length) === 0 });
   const completeGuideStep = guide.complete;
   guideCompleteRef.current = completeGuideStep;
+  const openGuidePanel = guide.openPanel;
+  useEffect(() => {
+    // Library and Profile send people here to read the Guide; consume the request once.
+    const url = new URL(window.location.href);
+    if (url.searchParams.get(GUIDE_OPEN_PARAM) !== '1') return;
+    openGuidePanel();
+    url.searchParams.delete(GUIDE_OPEN_PARAM);
+    window.history.replaceState(window.history.state, '', url);
+  }, [openGuidePanel]);
   const openSetOnDesk = Boolean(focusedLocalSetId);
   useEffect(() => { if (openSetOnDesk) completeGuideStep('open-set'); }, [completeGuideStep, openSetOnDesk]);
   const primarySelectedSet = visibleWork.find((item) => selectedDeskIds.includes(item.id)) ?? null;
@@ -635,7 +644,7 @@ function DeskContent({
             onClick={() => projection.router.push(`/account?${new URLSearchParams({ focus: `set:${artifactEditSession.setId}`, artifact: artifactEditSession.card.uniqueId })}`)}
           /> : null}
           <EnvironmentStatus label={saveStatusLabel} compactLabel={browserSaveStatus === 'failed' ? 'Save failed' : browserSaveStatus === 'saving' ? 'Saving locally' : 'Saved locally'} tone={browserSaveStatus === 'failed' ? 'danger' : browserSaveStatus === 'saving' ? 'warning' : 'success'} onClick={requestBrowserWorkspaceRecovery} title="Open browser workspace, recovery, and backup tools" />
-          <EnvironmentStatus label={guideChipLabel(guide.state)} compactLabel="Guide" icon={CircleHelp} tone="neutral" onClick={guide.panelOpen ? guide.closePanel : guide.openPanel} title="Open the CardForge Guide" />
+          <EnvironmentStatus label={guideChipLabel(guide.state)} compactLabel="Guide" icon={CircleHelp} onClick={guide.panelOpen ? guide.closePanel : guide.openPanel} title="Open the CardForge Guide" />
           <EnvironmentStatus label={storageStatusLabel} compactLabel={storageHasIssue ? 'Check storage' : storageNeedsAttention ? 'Checking storage' : 'Storage'} icon={HardDrive} tone={storageNeedsAttention ? 'warning' : 'success'} onClick={() => setStorageOpen(true)} title="Open Locations & connections" />
           <EnvironmentStatus label={projection.isLoading ? 'Refreshing workspace' : `${visibleWork.length} visible work`} compactLabel={projection.isLoading ? 'Refreshing' : `${visibleWork.length} visible`} tone={projection.isLoading ? 'warning' : 'neutral'} />
           <OutputActivityStatus />

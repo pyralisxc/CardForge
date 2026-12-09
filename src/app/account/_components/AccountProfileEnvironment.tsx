@@ -1,10 +1,11 @@
 "use client";
 
+import { useGuideZoneLink } from '@/features/guide/client';
 import { useUser } from '@clerk/nextjs';
 import { useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
-import { CreditCard, Crown, HardDrive, UserCircle2, Wrench, X, type LucideIcon } from 'lucide-react';
+import { CircleHelp, CreditCard, Crown, HardDrive, UserCircle2, Wrench, X, type LucideIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 import {
@@ -143,6 +144,7 @@ function AccountProfileContent({
   displayName,
 }: AccountProfileEnvironmentProps & { displayName?: string | null }) {
   const router = useRouter();
+  const guideLink = useGuideZoneLink(persistenceScope);
   const [query, setQuery] = useState('');
   const searchRef = useRef<HTMLInputElement>(null);
   const surfaceRef = useRef<HTMLElement | null>(null);
@@ -331,6 +333,7 @@ function AccountProfileContent({
       surfaceRef={surfaceRef}
       statusContent={(
         <>
+          <EnvironmentStatus label={guideLink.label} compactLabel="Guide" icon={CircleHelp} onClick={guideLink.open} title="Open the CardForge Guide" />
           <EnvironmentStatus label="Storage" icon={HardDrive} onClick={() => openUtility('storage')} title="Open Locations & connections" />
           <EnvironmentStatus
             label={snapshot.identityLabel}
