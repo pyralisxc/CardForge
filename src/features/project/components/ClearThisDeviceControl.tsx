@@ -1,7 +1,6 @@
 'use client';
 
-import { createContext, useContext, useState } from 'react';
-import { useClerk } from '@clerk/nextjs';
+import { useContext, useState } from 'react';
 
 import {
   AlertDialog,
@@ -19,9 +18,7 @@ import { clearAccountDeviceData } from '../client/clearAccountDeviceData';
 import { downloadCardSetPackage } from '../client/projectSetDownload';
 import { getProjectPersistenceScope } from '../persistence/projectPersistenceScope';
 import { useProjectStore } from '../store/workspaceStore';
-
-/** Whether this account's plan allows portable Set files, provided by the account workspace boundary. */
-export const ProjectFilesAvailableContext = createContext(false);
+import { ProjectFilesAvailableContext } from './clearDeviceContexts';
 
 type BackupState = 'saved' | 'failed';
 
@@ -37,7 +34,6 @@ export const getClearDevicePhrase = (unbackedSetCount: number): string => (
  */
 export function ClearThisDeviceControl() {
   const filesAvailable = useContext(ProjectFilesAvailableContext);
-  const clerk = useClerk();
   const sets = useProjectStore((state) => state.cardSets);
   const [open, setOpen] = useState(false);
   const [backups, setBackups] = useState<Record<string, BackupState>>({});
@@ -78,8 +74,11 @@ export function ClearThisDeviceControl() {
     if (!confirmed || busy) return;
     setBusy('clear'); setError(null);
     try {
+      // The loaded Clerk instance is the one place sign-out lives, so project code stays provider-free.
+      const signOut = (window as unknown as { Clerk?: { signOut?: () => Promise<void> } }).Clerk?.signOut;
+      if (!signOut) throw new Error('Sign-out is unavailable right now, so nothing was removed.');
       await clearAccountDeviceData(scope);
-      await clerk.signOut();
+      await signOut.call((window as unknown as { Clerk: object }).Clerk);
       // Sign-out can flush one last autosave; remove it, then leave the account.
       await clearAccountDeviceData(scope).catch(() => 0);
       // A full reload, not a client navigation: the in-memory workspace must be discarded.

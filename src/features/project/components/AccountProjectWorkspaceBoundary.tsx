@@ -31,7 +31,7 @@ import {
 import { readProjectPreference, writeProjectPreference } from '../persistence/preferences';
 import { getProjectPersistenceScope } from '../persistence/projectPersistenceScope';
 import { BrowserStorageAlerts } from './BrowserStorageAlerts';
-import { ProjectFilesAvailableContext } from './ClearThisDeviceControl';
+import { ProjectFilesAvailableContext } from './clearDeviceContexts';
 
 const RETAINED_GUEST_DISMISS_KEY = 'retained-guest-work-dismissed-revision';
 type RetainedOffer = { summary: RetainedGuestWorkSummary; busy: boolean; notice: string | null; dismiss: () => void; add: () => void };
