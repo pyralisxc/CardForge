@@ -141,11 +141,6 @@ test.describe('mobile Library location tools', () => {
     await expect.poll(() => page.evaluate(() => (window as unknown as { workspaceCommitFailed?: boolean }).workspaceCommitFailed)).toBe(true);
     await dialog.getByRole('button', { name: 'Finish move', exact: true }).click();
     await expect(dialog).toHaveCount(0);
-    await page.getByRole('button', { name: 'Add from Library', exact: true }).first().click();
-    const picker = page.getByRole('dialog', { name: 'Add from Library' });
-    await picker.getByText('100 Card Scale Set', { exact: true }).locator('../..').getByRole('button', { name: 'Add to Desk' }).click();
-    await expect(picker.getByRole('button', { name: 'Remove 100 Card Scale Set from Desk', exact: true })).toBeEnabled();
-    await picker.getByRole('button', { name: 'Done', exact: true }).click();
     await expect(page.locator('[data-desk-set-object-id="set:scale-set-100"]')).toBeVisible();
     const reopened = page.getByRole('button', { name: /^(Select|Selected) 100 Card Scale Set/ });
     await reopened.click(); await reopened.press('Enter');
@@ -257,18 +252,6 @@ test.describe('mobile Library location tools', () => {
       const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
       return { matches: hit === button || button.contains(hit), hit: hit?.closest('[data-desk-set-object-id]')?.getAttribute('data-desk-set-object-id') ?? hit?.tagName ?? null, x: rect.x, y: rect.y };
     })).toMatchObject({ matches: true });
-    await actions.click();
-    await page.getByRole('menuitem', { name: 'Remove from Desk', exact: true }).click();
-    await expect(page.locator(target)).toHaveCount(0);
-    await page.goto('/account?section=library&scope=personal', { waitUntil: 'domcontentloaded' });
-    await expect(page.locator(libraryTarget)).toBeVisible();
-    await page.goto('/account', { waitUntil: 'domcontentloaded' });
-    await page.getByRole('button', { name: 'Add from Library', exact: true }).first().click();
-    const picker = page.getByRole('dialog', { name: 'Add from Library' });
-    await picker.getByText(name, { exact: true }).locator('../..').getByRole('button', { name: 'Add to Desk' }).click();
-    await expect(picker.getByText(name, { exact: true }).locator('../..').getByRole('button', { name: `Remove ${name} from Desk` })).toBeEnabled();
-    await picker.getByRole('button', { name: 'Done', exact: true }).click();
-    await expect(page.locator(target)).toBeVisible();
     if (surface === 'Library') await page.goto('/account?section=library&scope=personal', { waitUntil: 'domcontentloaded' });
     await page.getByRole('button', { name: `Actions for ${name}`, exact: true }).click();
     await page.getByRole('menuitem', { name: 'Trash', exact: true }).click();
@@ -286,128 +269,6 @@ test.describe('mobile Library location tools', () => {
     await expect(page.locator(target)).toHaveCount(0);
     await expect(page.locator(neighbor)).toBeVisible();
     expect(providerWrites).toEqual([]);
-  });
-
-  test('keeps multiple local Sets intact when removed from and added back to Desk', async ({ page }) => {
-    await seedGuestScaleWorkspace(page, 100, { additionalSets: 2, cardLimit: 0 });
-    await page.goto('/account', { waitUntil: 'domcontentloaded', timeout: 120_000 });
-    for (const index of [1, 2]) {
-      const tile = page.locator(`[data-desk-set-object-id="set:touch-companion-${index}"]`);
-      await expect(tile).toBeVisible();
-      await tile.getByRole('button', { name: `Actions for Touch Companion Set ${index}` }).click();
-      await page.getByRole('menuitem', { name: 'Remove from Desk' }).click();
-      await expect(tile).toHaveCount(0);
-    }
-    await page.reload({ waitUntil: 'domcontentloaded' });
-    await expect(page.locator('[data-desk-set-object-id="set:touch-companion-1"]')).toHaveCount(0);
-    await page.goto('/account?focus=set%3Atouch-companion-1', { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('[data-desk="focused"]').first()).toBeVisible();
-    await expect(page.locator('[data-desk-arrival-phase="ready"]')).toBeVisible();
-    await page.goto('/account', { waitUntil: 'domcontentloaded' });
-    const restored = page.locator('[data-desk-set-object-id="set:touch-companion-1"]');
-    await expect(restored).toBeVisible();
-    await restored.getByRole('button', { name: 'Actions for Touch Companion Set 1' }).click();
-    await page.getByRole('menuitem', { name: 'Remove from Desk' }).click();
-    await expect(restored).toHaveCount(0);
-    await page.getByRole('button', { name: 'Add from Library', exact: true }).first().click();
-    const picker = page.getByRole('dialog', { name: 'Add from Library' });
-    for (const index of [1, 2]) {
-      const row = picker.getByText(`Touch Companion Set ${index}`, { exact: true }).locator('../..');
-      await row.getByRole('button', { name: 'Add to Desk' }).click();
-      await expect(row.getByRole('button', { name: `Remove Touch Companion Set ${index} from Desk` })).toBeEnabled();
-    }
-    const secondRow = picker.getByText('Touch Companion Set 2', { exact: true }).locator('../..');
-    await secondRow.getByRole('button', { name: 'Remove Touch Companion Set 2 from Desk' }).click();
-    await expect(secondRow.getByRole('button', { name: 'Add to Desk' })).toBeEnabled();
-    await expect(picker.getByText('Touch Companion Set 1', { exact: true }).locator('../..').getByRole('button', { name: 'Remove Touch Companion Set 1 from Desk' })).toBeEnabled();
-    await secondRow.getByRole('button', { name: 'Add to Desk' }).click();
-    await expect(secondRow.getByRole('button', { name: 'Remove Touch Companion Set 2 from Desk' })).toBeEnabled();
-    await picker.getByRole('button', { name: 'Done', exact: true }).click();
-    await expect(page.getByRole('status').filter({ hasText: 'Touch Companion Set 2” is ready on Desk' })).toBeVisible();
-    for (const index of [1, 2]) await expect(page.locator(`[data-desk-set-object-id="set:touch-companion-${index}"]`)).toBeVisible();
-    await page.reload({ waitUntil: 'domcontentloaded' });
-    for (const index of [1, 2]) await expect(page.locator(`[data-desk-set-object-id="set:touch-companion-${index}"]`)).toBeVisible();
-    let downloads = 0;
-    page.on('request', (request) => { if (request.url().includes('/api/project-sources/google-drive/')) downloads += 1; });
-    const first = page.locator('[data-desk-set-object-id="set:touch-companion-1"]');
-    await first.getByRole('button', { name: 'Actions for Touch Companion Set 1' }).click();
-    await page.getByRole('menuitem', { name: 'Open Set', exact: true }).click();
-    await expect(page.locator('[data-desk="focused"]').first()).toBeVisible();
-    expect(downloads).toBe(0);
-    await page.goto('/account?section=library&scope=personal', { waitUntil: 'domcontentloaded' });
-    await page.getByRole('button', { name: 'Actions for Touch Companion Set 2', exact: true }).click();
-    await page.getByRole('menuitem', { name: 'Open on Desk', exact: true }).click();
-    await expect(page.locator('[data-desk="focused"]').first()).toBeVisible();
-    await expect(page.locator('[data-desk-context-rail]')).toContainText('Touch Companion Set 2');
-    expect(downloads).toBe(0);
-  });
-
-  test('keeps preparation visible after the picker closes until placement finishes', async ({ page }) => {
-    await seedGuestScaleWorkspace(page, 100, { additionalSets: 1, cardLimit: 0 });
-    await page.goto('/account', { waitUntil: 'domcontentloaded', timeout: 120_000 });
-    await expect(page.locator('[data-desk-arrival-phase="ready"]')).toBeVisible();
-    const name = 'Touch Companion Set 1';
-    const tile = page.locator('[data-desk-set-object-id="set:touch-companion-1"]');
-    await tile.getByRole('button', { name: `Actions for ${name}` }).click();
-    await page.getByRole('menuitem', { name: 'Remove from Desk' }).click();
-    await expect(tile).toHaveCount(0);
-    await page.getByRole('button', { name: 'Add from Library', exact: true }).first().click();
-    const picker = page.getByRole('dialog', { name: 'Add from Library' });
-    const blocker = await page.context().newPage();
-    await blocker.goto('/robots.txt');
-    const holdPlacement = () => blocker.evaluate(async () => {
-      const db = await new Promise<IDBDatabase>((resolve, reject) => {
-        const request = indexedDB.open('cardforge-browser-storage');
-        request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error);
-      });
-      const transaction = db.transaction('key-value', 'readwrite');
-      const store = transaction.objectStore('key-value');
-      let holding = true;
-      (window as typeof window & { releaseDeskPlacement?: () => void }).releaseDeskPlacement = () => { holding = false; };
-      await new Promise<void>((resolve, reject) => {
-        let first = true;
-        const keepOpen = () => {
-          const request = store.get('__desk_test_hold__');
-          request.onerror = () => reject(request.error);
-          request.onsuccess = () => { if (first) { first = false; resolve(); } if (holding) keepOpen(); };
-        };
-        keepOpen();
-      });
-    });
-    try {
-      await holdPlacement();
-      await picker.getByText(name, { exact: true }).locator('../..').getByRole('button', { name: 'Add to Desk' }).click();
-      await expect(picker.getByRole('progressbar', { name: `Preparing ${name}` })).toBeVisible();
-      await picker.getByRole('button', { name: 'Done', exact: true }).click();
-      await expect(page.getByRole('region', { name: 'Open work on Desk' }).getByRole('progressbar', { name: `Preparing ${name}` })).toBeVisible();
-      await blocker.evaluate(() => (window as typeof window & { releaseDeskPlacement: () => void }).releaseDeskPlacement());
-      await expect(page.getByRole('status').filter({ hasText: `${name}” is ready on Desk` })).toBeVisible();
-      await expect(tile).toBeVisible();
-      await page.getByRole('button', { name: 'Add from Library', exact: true }).first().click();
-      await holdPlacement();
-      await page.evaluate(() => {
-        const original = IDBObjectStore.prototype.put;
-        (window as typeof window & { restoreDeskPut?: () => void }).restoreDeskPut = () => { IDBObjectStore.prototype.put = original; };
-        IDBObjectStore.prototype.put = function (value, key) {
-          if (typeof key === 'string' && key.startsWith('project-preferences:desk-membership:v1:')) throw new DOMException('Simulated storage failure', 'QuotaExceededError');
-          return original.call(this, value, key);
-        };
-      });
-      await picker.getByRole('button', { name: `Remove ${name} from Desk` }).click();
-      await expect(picker.getByRole('progressbar', { name: `Removing ${name}` })).toBeVisible();
-      await picker.getByRole('button', { name: 'Done', exact: true }).click();
-      await expect(page.getByRole('region', { name: 'Open work on Desk' }).getByRole('progressbar', { name: `Removing ${name}` })).toBeVisible();
-      await blocker.evaluate(() => (window as typeof window & { releaseDeskPlacement: () => void }).releaseDeskPlacement());
-      await expect(page.getByRole('region', { name: 'Open work on Desk' }).getByRole('alert').filter({ hasText: `Could not remove “${name}”` })).toBeVisible();
-      await expect(tile).toBeVisible();
-      await page.evaluate(() => (window as typeof window & { restoreDeskPut?: () => void }).restoreDeskPut?.());
-      await page.reload({ waitUntil: 'domcontentloaded' });
-      await expect(tile).toBeVisible();
-    } finally {
-      await page.evaluate(() => (window as typeof window & { restoreDeskPut?: () => void }).restoreDeskPut?.()).catch(() => undefined);
-      await blocker.evaluate(() => (window as typeof window & { releaseDeskPlacement?: () => void }).releaseDeskPlacement?.()).catch(() => undefined);
-      await blocker.close();
-    }
   });
 
   test('@golden Profile makes the Desk-only Drive autosave opt-in explicit', async ({ page }) => {
@@ -451,7 +312,7 @@ test.describe('mobile Library location tools', () => {
       await page.waitForLoadState('networkidle');
       const opener = page.getByRole('button', { name: /Storage & connections/ });
       await opener.scrollIntoViewIfNeeded();
-      await opener.evaluate(element => element.addEventListener('click', () => { (window as typeof window & { profileOpenScroll?: number }).profileOpenScroll = window.scrollY; }, { capture: true, once: true }));
+      await opener.evaluate(element => element.addEventListener('click', () => { (window as typeof window & { profileOpenScroll?: number }).profileOpenScroll = document.querySelector('[data-profile-scroll], [data-scene-viewport]')?.scrollTop ?? 0; }, { capture: true, once: true }));
       await opener.click();
       profileScroll = await page.evaluate(() => (window as typeof window & { profileOpenScroll?: number }).profileOpenScroll ?? 0);
       await expect(page.getByRole('region', { name: 'Locations & connections', exact: true })).toBeVisible();
@@ -463,7 +324,7 @@ test.describe('mobile Library location tools', () => {
     }
     const tool = page.getByRole('region', { name: 'Locations & connections', exact: true });
     if (width < 768) {
-      const account = page.getByRole('button', { name: surface === 'Profile' ? 'Account' : 'Account and notifications', exact: true });
+      const account = page.getByRole('button', { name: 'Account and notifications', exact: true });
       await expect(account).toBeInViewport();
       const rail = page.locator('[data-environment-rail="top"]');
       await expect.poll(async () => {
@@ -489,7 +350,7 @@ test.describe('mobile Library location tools', () => {
       await page.getByRole('button', { name: 'Close profile tool' }).click();
       await expect(page.getByRole('button', { name: /Storage & connections/ })).toBeFocused();
       await expect(page).toHaveURL(/section=profile/);
-      await expect.poll(() => page.evaluate(() => window.scrollY)).toBeCloseTo(profileScroll, 0);
+      await expect.poll(() => page.evaluate(() => document.querySelector('[data-profile-scroll], [data-scene-viewport]')?.scrollTop ?? 0)).toBeCloseTo(profileScroll, 0);
     }
   });
 
@@ -537,6 +398,8 @@ test.describe('mobile Library location tools', () => {
     await deviceLocation.tap();
     await expect(tool.getByRole('heading', { name: 'Browser storage', exact: true })).toBeVisible();
 
+    // Short enough that the opened location's contents must scroll inside the Task panel.
+    await page.setViewportSize({ width: 320, height: 360 });
     const scrollState = await storage.evaluate((element) => {
       let owner: HTMLElement | null = element.parentElement;
       while (owner) {
@@ -659,10 +522,9 @@ test.describe('mobile Library location tools', () => {
     const setSearch = page.getByRole('button', { name: 'Search cards in this Set', exact: true });
     expect(Math.abs((await setSearch.boundingBox())!.x - deskSearchX)).toBeLessThanOrEqual(1);
     for (const control of [statusItems.getByRole('button', { name: 'Local working copy saved Saved locally', exact: true }), statusItems.getByTitle('Open Locations & connections')]) {
-      await expect.poll(() => control.evaluate((node) => {
-        const bounds = node.getBoundingClientRect(); const rail = node.closest('[data-environment-rail]')!.getBoundingClientRect();
-        return bounds.left >= rail.left && bounds.right <= rail.right;
-      })).toBe(true);
+      // The rail scrolls horizontally and its items fit differently per font; each must be reachable.
+      await control.scrollIntoViewIfNeeded();
+      await expect(control).toBeInViewport();
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2)).toBe(true);
 

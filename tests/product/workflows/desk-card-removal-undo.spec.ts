@@ -5,6 +5,8 @@ const recovery = (page: Page) => page.getByRole('group', { name: 'Card removal r
 const card = (page: Page, ordinal: number) => page.locator(`button[data-artifact-id="scale-card-${ordinal}"]`);
 
 const removeShown = async (page: Page, ordinal: number, mobile: boolean) => {
+  // On compact screens card search is a button that opens the search field.
+  if (mobile) await page.getByRole('button', { name: 'Search cards in this Set' }).click();
   const search = page.getByRole('searchbox', { name: 'Search cards in this Set', exact: true });
   await search.fill(`Scale Card ${String(ordinal).padStart(4, '0')}`);
   await page.getByRole('button', { name: /^Organize ·/ }).click();
@@ -18,6 +20,7 @@ const removeShown = async (page: Page, ordinal: number, mobile: boolean) => {
   await page.getByRole('alertdialog').getByRole('button', { name: 'Remove card', exact: true }).click();
   await expect(card(page, ordinal)).toHaveCount(0);
   await search.fill('');
+  if (mobile) await page.getByRole('button', { name: 'Close search' }).click();
 };
 
 for (const mobile of [false, true]) {
