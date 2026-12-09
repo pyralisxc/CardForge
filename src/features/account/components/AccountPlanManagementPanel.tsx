@@ -99,7 +99,7 @@ export function AccountPlanManagementPanel({
             <h3 className="mt-3 font-serif text-2xl text-[var(--cf-text-strong)]">{planLabel}</h3>
             <p className="mt-2 max-w-3xl text-sm leading-6 text-[var(--cf-text-muted)]">
               {canManageBilling
-                ? 'Your subscription is connected. Open Stripe billing whenever you want to change the plan or payment details.'
+                ? 'Your plan renews monthly. Change plan, update your card, see invoices, or cancel from here. You will go to a secure Stripe page and come straight back to CardForge.'
                 : canExportClean
                   ? 'Paid access is active for this account. Your plan capabilities and current beta capacity targets are shown below.'
                   : effectiveSignedIn

@@ -82,7 +82,7 @@ export async function POST(request: Request) {
         409,
         'billing_checkout_failed',
         'This account already has a CardForge plan subscription.',
-        { kind: 'conflict', retryable: false, nextAction: 'Use Manage or change plan to switch plans, update payment, or cancel.' },
+        { kind: 'conflict', retryable: false, nextAction: 'Open Account, then Plan & billing, and choose Change plan or cancel to switch plans, update your card, or cancel.' },
       );
     }
     const storedCustomerId = getStripeCustomerIdFromMetadata(user.privateMetadata ?? {});

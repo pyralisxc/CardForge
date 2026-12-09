@@ -13,7 +13,7 @@ export function AccountBillingActions({
   canManageBilling,
   effectiveSignedIn,
   checkoutLabel,
-  portalLabel = 'Manage or change plan',
+  portalLabel = 'Change plan or cancel',
   showDesignerCheckout = false,
   showCheckout,
 }: {
