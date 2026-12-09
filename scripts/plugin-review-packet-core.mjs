@@ -6,7 +6,7 @@ export async function buildStudioReviewerPacket(environment, version) {
   if (environment !== 'production' && environment !== 'preview') throw new Error('Unsupported environment');
   const source = JSON.parse(await readFile(path.join(process.cwd(), 'plugins/cardforge-studio/REVIEW_CASES.json'), 'utf8'));
   if (source.version !== version || source.positive.length !== 5 || source.negative.length !== 5) throw new Error('Reviewer packet does not match this package');
-  const endpoint = environment === 'production' ? 'https://cardforges.com/mcp' : 'https://card-forge-git-vercel-preview-pyralis-projects.vercel.app/mcp';
+  const endpoint = environment === 'production' ? 'https://cardforges.com/mcp' : 'https://preview.cardforges.com/mcp';
   const lines = [
     '# CardForge Studio — human review packet',
     '', `Package: CardForge Studio ${version} (${environment})`, `MCP endpoint: ${endpoint}`,

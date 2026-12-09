@@ -24,7 +24,7 @@ export type TrustedReleaseBuild = {
 const digest = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
 
 export const endpointForRetainedRelease = (product: ReleaseCandidate['product'], environment: ReleaseCandidate['environment']) =>
-  (environment === 'preview' ? 'https://card-forge-git-vercel-preview-pyralis-projects.vercel.app' : 'https://cardforges.com')
+  (environment === 'preview' ? 'https://preview.cardforges.com' : 'https://cardforges.com')
   + (product === 'owner' ? '/mcp/owner' : '/mcp');
 const exact = (value: unknown, shape: Record<string, unknown>) =>
   Boolean(value && typeof value === 'object' && !Array.isArray(value)

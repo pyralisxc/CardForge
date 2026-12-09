@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path';
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 
-const origin = 'https://card-forge-git-vercel-preview-pyralis-projects.vercel.app';
+const origin = 'https://preview.cardforges.com';
 const script = 'scripts/package-cardforge-preview-plugins.mjs';
 const hash = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
 const run = (cwd: string, output: string) => execFileSync(process.execPath, [script, output], { cwd, stdio: 'pipe' });

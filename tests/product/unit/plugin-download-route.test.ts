@@ -25,7 +25,7 @@ describe('plugin release route: real HTTP response boundaries', () => {
     build.mockResolvedValue({
       bytes: Buffer.from(zip), checksum, version: '1.0.3',
       filename: 'cardforge-studio-preview-1.0.3.zip',
-      environment: 'preview', endpoint: 'https://card-forge-git-vercel-preview-pyralis-projects.vercel.app/mcp',
+      environment: 'preview', endpoint: 'https://preview.cardforges.com/mcp',
       appSha: 'testsha', releaseDate: null, name: 'cardforge-studio-preview',
       changes: 'Test', compatibility: ['portable'],
     });

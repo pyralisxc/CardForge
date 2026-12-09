@@ -39,7 +39,7 @@ Repository documents travel with source in the normal Preview-to-Main merge; the
 
 `main` is the only production branch. Ordinary work uses one feature/objective branch and a PR into the accumulated `vercel-preview` integration branch; ordinary feature branches do not deploy automatically. Integrate an exact-head, CI-verified feature PR into `vercel-preview` through GitHub, preserving merge history. An eligible Preview branch update triggers the native Vercel deployment and the staging Supabase migration integration. Do not reset `vercel-preview` as a disposable deployment pointer. The stable review hostname is registered in Vercel Project Settings → Domains with an explicit Preview binding to Git branch `vercel-preview`, no redirect, and no custom environment. Vercel owns automatic assignment of that domain to successful branch deployments:
 
-`https://card-forge-git-vercel-preview-pyralis-projects.vercel.app`
+`https://preview.cardforges.com`
 
 Preserve this explicit branch-domain binding rather than relying only on the generated branch alias or repeatedly assigning a deployment by hand. Keep the hostname unchanged because Preview provider origins and callbacks use it. A routing repair must preserve this branch binding and leave production domains unchanged; verify automatic assignment on a subsequent native Preview deployment before calling the repair complete.
 
@@ -85,8 +85,8 @@ CardForge has **two plugin products**, with four intended environment-distinct c
 - Production Studio: `https://cardforges.com/mcp` — public submission/release has its own review gate.
 - Production Owner: `https://cardforges.com/mcp/owner` — private, server-authorized Owner only.
 - Contributor (Forge Review, Pipeline reads, campaign drafts; scopes from the Owner): `/mcp/contributor` on each origin, same Clerk sign-in as Studio. Studio `/mcp` no longer exposes Contributor or campaign tools.
-- Preview Studio: `https://card-forge-git-vercel-preview-pyralis-projects.vercel.app/mcp` — unpublished developer installation, Staging providers only.
-- Preview Owner: `https://card-forge-git-vercel-preview-pyralis-projects.vercel.app/mcp/owner` — unpublished developer installation, server-authorized Owner testing, Staging only.
+- Preview Studio: `https://preview.cardforges.com/mcp` — unpublished developer installation, Staging providers only.
+- Preview Owner: `https://preview.cardforges.com/mcp/owner` — unpublished developer installation, server-authorized Owner testing, Staging only.
 
 Developer/private plugin means unpublished distribution through developer settings, not a hidden website or MCP endpoint. Preview is the accessible live testing environment and should mirror Production's user-facing sign-in, consent and role checks with isolated accounts/data.
 

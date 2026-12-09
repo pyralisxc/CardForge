@@ -16,7 +16,7 @@ describe('one canonical ZIP recipe', () => {
         const portable = JSON.parse(await parsed.file(prefix + 'mcp.json')!.async('string'));
         const legacy = JSON.parse(await parsed.file(prefix + '.mcp.json')!.async('string'));
         const expected = (environment === 'preview'
-          ? 'https://card-forge-git-vercel-preview-pyralis-projects.vercel.app'
+          ? 'https://preview.cardforges.com'
           : 'https://cardforges.com') + (product === 'owner' ? '/mcp/owner' : '/mcp');
         expect(portable.mcpServers[first.name].url).toBe(expected);
         expect(legacy.mcpServers[first.name].url).toBe(expected);
