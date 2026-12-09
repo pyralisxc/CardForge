@@ -92,3 +92,4 @@ export const getExportEntitlementCopy = (mode: AccessMode, paidPlan: PaidPlan | 
 };
 
 export * from './ownerAccess';
+export * from './verifiedEmail';

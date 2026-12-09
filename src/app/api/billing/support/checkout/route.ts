@@ -1,6 +1,7 @@
 import { currentUser } from '@clerk/nextjs/server';
 import Stripe from 'stripe';
 
+import { primaryEmailAddress } from '@/domain/entitlements';
 import { isClerkAuthConfigured } from '@/features/account/server';
 import {
   buildCreatorSupportCheckoutSessionParams,
@@ -83,7 +84,7 @@ export async function POST(request: Request) {
       appUrl: getPublicAppUrl(),
       amountCents,
       currency: configured.currency,
-      email: user?.emailAddresses[0]?.emailAddress ?? null,
+      email: primaryEmailAddress(user),
       offering,
       priceId,
       userId: user?.id ?? null,

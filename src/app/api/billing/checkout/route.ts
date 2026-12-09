@@ -10,6 +10,7 @@ import {
   getStripeCustomerIdFromMetadata,
   normalizeProductAccessOffering,
 } from '@/features/billing/server';
+import { primaryEmailAddress } from '@/domain/entitlements';
 import { isClerkAuthConfigured } from '@/features/account/server';
 import { createApiErrorResponse, createNoStoreJsonResponse } from '@/infrastructure/http/apiResponses';
 import { getPublicAppUrl } from '@/infrastructure/http/publicUrl';
@@ -87,7 +88,7 @@ export async function POST(request: Request) {
     const storedCustomerId = getStripeCustomerIdFromMetadata(user.privateMetadata ?? {});
     const customerId = storedCustomerId ?? (billing.customerIds.length === 1 ? billing.customerIds[0] : null);
 
-    const primaryEmail = user.emailAddresses[0]?.emailAddress ?? null;
+    const primaryEmail = primaryEmailAddress(user);
     const priceId = offering === 'designer_pass'
       ? process.env.STRIPE_DESIGNER_PASS_PRICE_ID!
       : process.env.STRIPE_CREATOR_PASS_PRICE_ID!;
