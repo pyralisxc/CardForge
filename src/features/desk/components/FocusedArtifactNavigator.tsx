@@ -25,6 +25,7 @@ interface FocusedArtifactNavigatorProps {
   onNudge: (artifactId: string, delta: ArtifactPosition) => void;
   onSetNavigatorFocus: (artifactId: string) => void;
   onToggleArtifact: (artifactId: string, range: boolean, additive: boolean) => void;
+  onSelectAll: () => void;
 }
 
 export function FocusedArtifactNavigator({
@@ -41,6 +42,7 @@ export function FocusedArtifactNavigator({
   onNudge,
   onSetNavigatorFocus,
   onToggleArtifact,
+  onSelectAll,
 }: FocusedArtifactNavigatorProps) {
   const [open, setOpen] = useState(false);
   const indexById = useMemo(() => new Map(entries.map((entry, index) => [entry.identity.artifactId, index])), [entries]);
@@ -51,6 +53,7 @@ export function FocusedArtifactNavigator({
     <strong>Cards in {setName}</strong>
     <p>Use Arrow keys or W/S to move through the complete Set. Press Space to select and Enter to focus the Artifact on the board.</p>
     <div className={styles.orderedNavigatorControls}>
+      <Button type="button" size="sm" variant="outline" disabled={entries.length === 0 || selection.length === entries.length} onClick={onSelectAll}>Select all {entries.length}</Button>
       <Button type="button" size="sm" variant="outline" disabled={!activeEntry} onClick={() => activeEntry && onFocusArtifact(activeEntry.identity.artifactId)}><Focus className="mr-1.5 h-4 w-4" />Focus on board</Button>
       {arrangement === 'manual' && activeEntry ? <>
         <Button type="button" size="icon" variant="ghost" onClick={() => onNudge(activeEntry.identity.artifactId, { x: -24, y: 0 })} aria-label="Move selected Artifacts left"><ArrowLeft aria-hidden="true" /></Button>
@@ -85,6 +88,7 @@ export function FocusedArtifactNavigator({
               else if (event.key === 'PageUp') { event.preventDefault(); onMoveGroup(artifactId, -1); }
               else if (event.key === 'PageDown') { event.preventDefault(); onMoveGroup(artifactId, 1); }
               else if (event.key === 'Enter') { event.preventDefault(); onFocusArtifact(artifactId); }
+              else if ((event.ctrlKey || event.metaKey) && event.key.toLocaleLowerCase() === 'a') { event.preventDefault(); onSelectAll(); }
               else if (event.key === ' ') { event.preventDefault(); onToggleArtifact(artifactId, event.shiftKey, true); }
             }}
           ><span>{index + 1}</span><strong>{entry.title}</strong><small>{entry.subtitle}</small></button>;
