@@ -7,6 +7,9 @@ const nextConfig: NextConfig = {
   // Compile and runtime errors remain visible when indicators are disabled.
   devIndicators: process.env.CARDFORGE_E2E_BROWSER === 'true' ? false : undefined,
   serverExternalPackages: ['@sparticuz/chromium', 'puppeteer-core'],
+  // Next 16.5 otherwise appends an upgrade-reminder block to AGENTS.md on every dev/build.
+  // AGENTS.md stays the single source of agent rules; set back to 'security' to re-enable.
+  experimental: {agentUpgrade: false},
   async rewrites() {
     return [{
       // Retain the retired landing share-image URL as a compatibility alias.
