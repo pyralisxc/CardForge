@@ -27,6 +27,7 @@ import {
 
 import { getCurrentOwnerAccess } from '../lib/serverOwnerAccess';
 import { recordOwnerActivity } from './ownerActivityStore';
+import { deactivateRetainedProfile } from './deletedAccountCleanup';
 import { getOwnerPeople } from './ownerPeopleStore';
 
 export type OwnerPeopleErrorCode =
@@ -418,16 +419,7 @@ export const deleteOwnerPerson = async (
   const warnings: string[] = [...billingWarnings];
   let profileReconciled = false;
   try {
-    const profile = await findProfile(userId);
-    if (profile) await updateContributorProfileControl({
-      contributorId: userId,
-      status: 'inactive',
-      canDraftCampaigns: false,
-      canEditRoadmap: false,
-      monthlySubmissionLimitOverride: profile.monthly_submission_limit_override ?? null,
-      monthlyPublishedRequirementOverride: profile.monthly_published_requirement_override ?? null,
-      ownerNote: profile.owner_note ?? '',
-    });
+    await deactivateRetainedProfile(userId);
     profileReconciled = true;
   } catch {
     warnings.push('The Clerk account was deleted, but retained-profile reconciliation is incomplete. Read retained history and use Deactivate retained profile if needed; do not delete the account again.');
