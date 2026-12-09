@@ -1,7 +1,7 @@
 "use client";
 
 import { useUser } from '@clerk/nextjs';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import { CreditCard, Crown, HardDrive, UserCircle2, Wrench, X, type LucideIcon } from 'lucide-react';
@@ -46,9 +46,8 @@ import type { McpAllowance } from '@/features/mcp-usage/client/plans';
 import type { StudioAutosaveDelaySeconds } from '@/features/experience-settings/client';
 import type { ProjectPersistenceScope } from '@/features/project/client/persistence-workspace';
 import { SavingPreferencesPanel } from '@/features/editor-preferences/client';
-import { AccountProjectWorkspaceBoundary } from '@/features/project/client';
-import { WorkspaceUpdatesBoundary } from '@/features/creator-workbench/client';
-import { GoogleDrivePreviewWarmupBoundary, StorageLocationProvider, useAccountLibraryProjection } from '@/features/storage-management/client';
+import { WorkspaceUpdateNotices } from '@/features/project/client/ui';
+import { StorageLocationsTool, useAccountLibraryProjection } from '@/features/storage-management/client';
 
 import { ContributorProfilePanel } from './ContributorProfilePanel';
 
@@ -70,13 +69,25 @@ interface AccountProfileEnvironmentProps {
   plans?: McpAllowance[];
 }
 
-function ProfileLocations({ persistenceScope, isSignedIn, canUseProjectFiles, children }: {
-  persistenceScope: ProjectPersistenceScope; isSignedIn: boolean; canUseProjectFiles: boolean; children: ReactNode;
+function ProfileStorageTool({ persistenceScope, isSignedIn, canUseProjectFiles, notice, closeControlRef, onClose, storageConnections }: {
+  persistenceScope: ProjectPersistenceScope; isSignedIn: boolean; canUseProjectFiles: boolean; notice?: ReactNode;
+  closeControlRef: MutableRefObject<(() => void) | null>; onClose: () => void; storageConnections?: ReactNode;
 }) {
   const projection = useAccountLibraryProjection({ persistenceScope, isSignedIn });
-  return <>
-    <StorageLocationProvider projection={projection} isSignedIn={isSignedIn} canUseProjectFiles={canUseProjectFiles}>{children}</StorageLocationProvider>
-  </>;
+  return <StorageLocationsTool
+    id="profile-utility-title"
+    eyebrow="Profile tool"
+    closeLabel="Close profile tool"
+    onClose={onClose}
+    closeControlRef={closeControlRef}
+    manageHistory={false}
+    notice={notice}
+    persistenceScope={persistenceScope}
+    projection={projection}
+    isSignedIn={isSignedIn}
+    canUseProjectFiles={canUseProjectFiles}
+    storageConnections={storageConnections}
+  />;
 }
 
 const utilityIcons: Record<AccountProfileUtilityTarget, LucideIcon> = {
@@ -312,13 +323,15 @@ function AccountProfileContent({
       })}
       detail={null}
       actions={actions}
-      accountControl={<PublicAuthControls />}
+      accountControlLabel="Account and notifications"
+      accountControl={<><WorkspaceUpdateNotices /><PublicAuthControls /></>}
       contextBand={activeUtility ? <div className="flex min-w-0 items-center gap-2"><strong className="min-w-0 flex-1 truncate">{activeUtility === 'storage' ? 'Locations' : activeUtility === 'billing' ? 'Plan & billing' : activeUtility === 'identity' ? 'Identity & security' : activeUtility === 'owner' ? 'Owner access' : 'Contributor'}</strong><Button data-tool-safe-action type="button" size="sm" variant="outline" aria-label="Close profile tool" onClick={() => toolCloseControl.current?.()}><X aria-hidden="true" />Done</Button></div> : undefined}
       search={activeUtility ? undefined : <EnvironmentSearch label="Search Profile utilities" value={query} onChange={setQuery} inputRef={searchRef} />}
       showPrimaryAction={false}
       surfaceRef={surfaceRef}
       statusContent={(
         <>
+          <EnvironmentStatus label="Storage" icon={HardDrive} onClick={() => openUtility('storage')} title="Open Locations & connections" />
           <EnvironmentStatus
             label={snapshot.identityLabel}
             tone={snapshot.identityTone}
@@ -379,17 +392,26 @@ function AccountProfileContent({
           </section>
         ))}
         {!visibleGroups.length ? <p role="status" className="py-4 text-sm text-[var(--cf-text-muted)]">No Profile utilities match this search.</p> : null}
-        {activeUtility ? (
+        {activeUtility === 'storage' ? (
+          <ProfileStorageTool
+            persistenceScope={persistenceScope}
+            isSignedIn={isSignedIn}
+            canUseProjectFiles={experience.capabilities.canUseProjectFiles}
+            notice={storageResult ? <EnvironmentBoundaryNotice title={storageResult.title} message={storageResult.message} /> : null}
+            closeControlRef={toolCloseControl}
+            onClose={closeUtility}
+            storageConnections={storageConnections}
+          />
+        ) : null}
+        {activeUtility && activeUtility !== 'storage' ? (
           <EnvironmentToolLayer
             railOwned
             closeControlRef={toolCloseControl}
-            manageHistory={activeUtility !== 'storage'}
-            id="profile-utility-title"
-            eyebrow={activeUtility === 'storage' ? 'Profile' : activeUtility === 'billing' ? 'Plan & billing' : activeUtility === 'identity' ? 'Identity & security' : activeUtility === 'owner' ? 'Owner access' : 'Contributor'}
-            title={activeUtility === 'storage' ? 'Locations & connections' : activeUtility === 'billing' ? 'Manage access, billing, and usage' : activeUtility === 'identity' ? 'Manage your account' : activeUtility === 'owner' ? 'Protected CardForge operations' : 'Your contribution access and work'}
+                        id="profile-utility-title"
+            eyebrow={activeUtility === 'billing' ? 'Plan & billing' : activeUtility === 'identity' ? 'Identity & security' : activeUtility === 'owner' ? 'Owner access' : 'Contributor'}
+            title={activeUtility === 'billing' ? 'Manage access, billing, and usage' : activeUtility === 'identity' ? 'Manage your account' : activeUtility === 'owner' ? 'Protected CardForge operations' : 'Your contribution access and work'}
             summary={activeUtility === 'billing'
               ? 'Review your access, update payment details, view invoices, change plans, or cancel.'
-              : activeUtility === 'storage' ? 'See where your Sets are saved and manage their locations.'
               : activeUtility === 'identity'
                 ? 'Update your profile, verified addresses, sign-in methods, devices, and security settings.'
                 : activeUtility === 'owner'
@@ -399,18 +421,7 @@ function AccountProfileContent({
             onClose={closeUtility}
           >
             <section id="profile-utility-surface" tabIndex={-1} className="outline-none">
-              {activeUtility === 'storage' ? (
-                <AccountProjectWorkspaceBoundary persistenceScope={persistenceScope} canUseProjectFiles={experience.capabilities.canUseProjectFiles}>
-                  <WorkspaceUpdatesBoundary scope={persistenceScope}>
-                    <GoogleDrivePreviewWarmupBoundary enabled={isSignedIn}>
-                      {storageResult ? <EnvironmentBoundaryNotice title={storageResult.title} message={storageResult.message} /> : null}
-                      <ProfileLocations persistenceScope={persistenceScope} isSignedIn={isSignedIn} canUseProjectFiles={experience.capabilities.canUseProjectFiles}>
-                        {storageConnections ?? <EnvironmentBoundaryNotice title="Location tools are unavailable" message="Existing work remains unchanged." />}
-                      </ProfileLocations>
-                    </GoogleDrivePreviewWarmupBoundary>
-                  </WorkspaceUpdatesBoundary>
-                </AccountProjectWorkspaceBoundary>
-              ) : activeUtility === 'billing' ? (
+              {activeUtility === 'billing' ? (
                 <>
                   <span id="account-and-billing" className="sr-only" aria-hidden="true" />
                   <AccountPlanBillingUtility
