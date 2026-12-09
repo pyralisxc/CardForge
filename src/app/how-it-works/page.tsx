@@ -35,7 +35,7 @@ const LOCATIONS = [
 const FAQ = [
   ['Do I need an account?', 'No. The Desk, Template design, generation and export work signed out. An account adds your plan, billing and connected-assistant access.'],
   ['What happens to work I made before signing in?', 'It is brought into your account in this browser when you sign in. Work already in the account is never replaced.'],
-  ['What if I forget my password?', 'If your account uses a password, choose "Forgot password" on the sign-in screen. Sign-in and recovery are handled by our sign-in provider.'],
+  ['What if I forget my password?', 'If you sign in with a password, choose "Forgot password?" on the sign-in screen and we email you a code to set a new one. If you sign in with Google or Facebook, recover access through that provider.'],
   ['Can I cancel a plan?', 'Yes. Open Profile on your Desk and choose Manage or change plan to update payment, switch plans or cancel.'],
   ['Does deleting my account delete my cards?', 'No. Your browser work and downloaded files stay under your control. Contact us for an account or data deletion request.'],
 ] as const;

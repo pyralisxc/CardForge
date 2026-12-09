@@ -1,7 +1,7 @@
 import { currentUser } from '@clerk/nextjs/server';
 
 import { resolveWithTimeout } from '@/shared/asyncTimeout';
-import { resolveOwnerAccess, verifiedEmailAddresses } from '@/domain/entitlements';
+import { resolveOwnerAccessForClerkUser } from '@/domain/entitlements';
 import { createContributorRoadmapItem, createRoadmapSuggestion, getRoadmapForUser, RoadmapStoreError } from '@/features/roadmap/server';
 import { createApiErrorResponse, createNoStoreJsonResponse, createRateLimitErrorResponse } from '@/infrastructure/http/apiResponses';
 import { consumeRateLimit, RateLimitUnavailableError } from '@/infrastructure/security/abuseProtection';
@@ -71,14 +71,7 @@ export async function POST(request: Request) {
 
     const userEmail = user.primaryEmailAddress?.emailAddress ?? null;
     const wantsContributorItem = body.contributorItem === true;
-    const emailAddresses = verifiedEmailAddresses(user.emailAddresses);
-    const ownerAccess = resolveOwnerAccess({
-      authConfigured: true,
-      isSignedIn: true,
-      emailAddresses,
-      publicMetadata: user.publicMetadata,
-      privateMetadata: user.privateMetadata,
-    });
+    const ownerAccess = resolveOwnerAccessForClerkUser(user);
     if (wantsContributorItem) {
       if (!ownerAccess.isOwner) {
         return createApiErrorResponse(

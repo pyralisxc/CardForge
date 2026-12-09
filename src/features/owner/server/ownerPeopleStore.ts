@@ -1,7 +1,7 @@
 import { clerkClient } from '@clerk/nextjs/server';
 
 import { mapOwnerAccountSummary, resolveAccountEntitlement } from '@/features/account/server';
-import { resolveOwnerAccess, verifiedEmailAddresses } from '@/domain/entitlements';
+import { resolveOwnerAccessForClerkUser, verifiedEmailAddresses } from '@/domain/entitlements';
 import {
   fetchContributorProfileRowsForOwner,
   type ContributorProfileRow,
@@ -88,13 +88,7 @@ const mapPerson = (
 ): OwnerPerson => {
   const account = mapOwnerAccountSummary(user);
   const emailAddresses = verifiedEmailAddresses(user.emailAddresses);
-  const ownerAccess = resolveOwnerAccess({
-    authConfigured: true,
-    isSignedIn: true,
-    emailAddresses,
-    publicMetadata: user.publicMetadata,
-    privateMetadata: user.privateMetadata,
-  });
+  const ownerAccess = resolveOwnerAccessForClerkUser(user);
   const entitlement = resolveAccountEntitlement({
     authConfigured: true,
     isSignedIn: true,

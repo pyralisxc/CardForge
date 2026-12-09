@@ -1,7 +1,7 @@
 import { currentUser } from '@clerk/nextjs/server';
 
 import { createApiErrorResponse, createNoStoreJsonResponse } from '@/infrastructure/http/apiResponses';
-import { resolveOwnerAccess, verifiedEmailAddresses } from '@/domain/entitlements';
+import { resolveOwnerAccessForClerkUser } from '@/domain/entitlements';
 import { deleteContributorRoadmapItem, getRoadmapEditItem, RoadmapStoreError } from '@/features/roadmap/server';
 import { AccountIdentityUnavailableError, AccountToolAccessError, getCurrentAccountToolAccess } from '@/features/account/server';
 import { ContributorAccessStoreError, hasContributionScope, readContributorCapabilities } from '@/features/contributor-access/server';
@@ -64,14 +64,7 @@ export async function DELETE(
       );
     }
 
-    const emailAddresses = verifiedEmailAddresses(user.emailAddresses);
-    const ownerAccess = resolveOwnerAccess({
-      authConfigured: true,
-      isSignedIn: true,
-      emailAddresses,
-      publicMetadata: user.publicMetadata,
-      privateMetadata: user.privateMetadata,
-    });
+    const ownerAccess = resolveOwnerAccessForClerkUser(user);
     if (!ownerAccess.isOwner) {
       return createApiErrorResponse(
         403,

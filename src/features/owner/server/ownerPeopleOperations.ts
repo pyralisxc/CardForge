@@ -1,6 +1,6 @@
 import { clerkClient } from '@clerk/nextjs/server';
 
-import { resolveOwnerAccess, verifiedEmailAddresses } from '@/domain/entitlements';
+import { resolveOwnerAccessForClerkUser, verifiedEmailAddresses } from '@/domain/entitlements';
 import {
   buildOwnerAccountMetadataPatch,
   mapOwnerAccountSummary,
@@ -178,13 +178,7 @@ export const updateOwnerPerson = async (
       const client = await clerkClient();
       const user = await client.users.getUser(userId);
       const currentAccount = mapOwnerAccountSummary(user);
-      const targetOwnerAccess = resolveOwnerAccess({
-        authConfigured: true,
-        isSignedIn: true,
-        emailAddresses: verifiedEmailAddresses(user.emailAddresses),
-        publicMetadata: user.publicMetadata,
-        privateMetadata: user.privateMetadata,
-      });
+      const targetOwnerAccess = resolveOwnerAccessForClerkUser(user);
       const emailAddresses = verifiedEmailAddresses(user.emailAddresses);
       const environmentContributor = hasEnvironmentContributorGrant(emailAddresses);
       const effectiveContributor = resolveAccountEntitlement({ authConfigured: true, isSignedIn: true,
@@ -354,13 +348,7 @@ export const deleteOwnerPerson = async (
   const client = await clerkClient();
   const user = await client.users.getUser(userId);
   const account = mapOwnerAccountSummary(user);
-  const targetOwnerAccess = resolveOwnerAccess({
-    authConfigured: true,
-    isSignedIn: true,
-    emailAddresses: verifiedEmailAddresses(user.emailAddresses),
-    publicMetadata: user.publicMetadata,
-    privateMetadata: user.privateMetadata,
-  });
+  const targetOwnerAccess = resolveOwnerAccessForClerkUser(user);
   if (targetOwnerAccess.isOwner) {
     throw new OwnerPeopleOperationError(
       targetOwnerAccess.source === 'environment'

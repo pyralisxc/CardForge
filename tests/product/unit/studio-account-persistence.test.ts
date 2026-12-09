@@ -128,7 +128,7 @@ describe('Studio account-scoped persistence', () => {
       hydrate: async (scope) => {
         calls.push(`hydrate:${scope}`);
       },
-    })).resolves.toBeUndefined();
+    })).resolves.toEqual({ adoptedGuestWork: true });
 
     expect(calls).toEqual(['adopt:account:continuity', 'hydrate:account:continuity']);
   });

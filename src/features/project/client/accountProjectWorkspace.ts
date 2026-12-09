@@ -39,9 +39,9 @@ export const prepareAccountProjectWorkspace = async (
     },
   },
   signal?: AbortSignal,
-): Promise<void> => {
+): Promise<{ adoptedGuestWork: boolean }> => {
   signal?.throwIfAborted();
-  await dependencies.adopt(persistenceScope, signal);
+  const adoptedGuestWork = await dependencies.adopt(persistenceScope, signal);
   signal?.throwIfAborted();
   await dependencies.hydrate(persistenceScope, signal);
   signal?.throwIfAborted();
@@ -49,6 +49,7 @@ export const prepareAccountProjectWorkspace = async (
   // children can mount. Failures keep the original recoverable and gate Ready.
   await dependencies.cleanup?.(signal);
   signal?.throwIfAborted();
+  return { adoptedGuestWork };
 };
 
 const getWorkspaceIssue = (eventName: string): AccountProjectWorkspaceIssue => eventName === BROWSER_WORKSPACE_CONFLICT_EVENT

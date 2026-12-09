@@ -73,14 +73,22 @@ export function AccountProjectWorkspaceBoundary({
     setShowInlineGuestOffer(false);
     setGuestNotice(null);
     try {
-      await prepareAccountProjectWorkspace(persistenceScope, undefined, signal);
-      if (!signal.aborted) setReadyScope(persistenceScope);
+      const { adoptedGuestWork } = await prepareAccountProjectWorkspace(persistenceScope, undefined, signal);
+      if (!signal.aborted) {
+        setReadyScope(persistenceScope);
+        if (adoptedGuestWork) {
+          toast({
+            title: 'Signed-out work added to your account',
+            description: 'Sets and Templates you made before signing in are now in this account. Nothing already in the account was replaced.',
+          });
+        }
+      }
     } catch (bootstrapError) {
       if (signal.aborted) return;
       console.error('Unable to prepare the account workspace.', bootstrapError);
       setError(bootstrapError instanceof Error ? bootstrapError.message : 'The browser workspace could not be restored.');
     }
-  }, [persistenceScope]);
+  }, [persistenceScope, toast]);
 
   useEffect(() => {
     const controller = new AbortController();
