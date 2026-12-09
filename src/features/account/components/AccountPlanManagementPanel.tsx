@@ -10,13 +10,35 @@ import { AccountMcpUsageSection } from '@/features/mcp-usage/client/account';
 import { PlanChoiceGrid, type McpAllowance, type McpUsagePlanKey } from '@/features/mcp-usage/client/plans';
 import { createAuthRouteHref } from '@/infrastructure/auth/clerk';
 
-export function AccountCheckoutStatusNotice({ checkoutStatus }: { checkoutStatus: 'cancelled' | 'success' | null }) {
+export function AccountCheckoutStatusNotice({
+  accessActive = false,
+  checkoutStatus,
+  planLabel,
+}: {
+  accessActive?: boolean;
+  checkoutStatus: 'cancelled' | 'success' | null;
+  planLabel?: string;
+}) {
   if (!checkoutStatus) return null;
+  const success = checkoutStatus === 'success';
   return (
-    <div role="status" className={`mb-4 border px-4 py-3 text-sm leading-6 ${checkoutStatus === 'success' ? 'border-[var(--cf-success-border)] bg-[var(--cf-surface-raised)] text-[var(--cf-success)]' : 'border-[var(--cf-warning-border)] bg-[var(--cf-surface-raised)] text-[var(--cf-warning)]'}`}>
-      {checkoutStatus === 'success'
-        ? 'Checkout is complete. CardForge is confirming the subscription and refreshing the access shown on this account.'
-        : 'Checkout was closed before payment. No subscription change was made, and you can review the plans again below.'}
+    <div role="status" className={`mb-4 border px-4 py-3 text-sm leading-6 ${success ? 'border-[var(--cf-success-border)] bg-[var(--cf-surface-raised)] text-[var(--cf-success)]' : 'border-[var(--cf-warning-border)] bg-[var(--cf-surface-raised)] text-[var(--cf-warning)]'}`}>
+      {success ? (
+        accessActive ? (
+          <>
+            <p className="font-semibold">You&apos;re on {planLabel ?? 'your new plan'}.</p>
+            <p>Every download is now watermark-free. Stripe emails your receipt, and you can change or cancel any time from this page.</p>
+            <Link href="/account" prefetch={false} className="mt-1 inline-block font-semibold underline">Back to your Desk</Link>
+          </>
+        ) : (
+          <>
+            <p className="font-semibold">Payment received. Thank you.</p>
+            <p>CardForge is switching your plan on now. This usually takes a few seconds, and this page updates by itself.</p>
+          </>
+        )
+      ) : (
+        <p>No problem. Nothing was charged and your plan has not changed. Choose a plan whenever you are ready.</p>
+      )}
     </div>
   );
 }
@@ -65,7 +87,7 @@ export function AccountPlanManagementPanel({
 
   return (
     <>
-      <AccountCheckoutStatusNotice checkoutStatus={checkoutStatus} />
+      <AccountCheckoutStatusNotice accessActive={canExportClean} checkoutStatus={checkoutStatus} planLabel={planLabel} />
 
       <div className="border-y border-[var(--cf-border-strong)] py-4 md:py-5">
         <div className="flex flex-wrap items-start justify-between gap-4">

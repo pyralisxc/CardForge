@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import type { AccountEntitlement } from '@/features/account/lib/accountEntitlement';
@@ -55,6 +55,22 @@ export function AccountPlanBillingUtility({
   const [platformState, setPlatformState] = useState<BillingPlatformState>('loading');
   const signedIn = effectiveSignedIn ?? entitlement.isSignedIn;
 
+  // Stripe confirms payment to CardForge a moment after checkout returns. Keep
+  // asking for access so the customer sees the new plan without refreshing.
+  const waitingForPlan = checkoutStatus === 'success' && !entitlement.canExportClean;
+  const retryEntitlement = useRef(onRetryEntitlement);
+  retryEntitlement.current = onRetryEntitlement;
+  useEffect(() => {
+    if (!waitingForPlan) return;
+    let attempts = 0;
+    const timer = window.setInterval(() => {
+      attempts += 1;
+      retryEntitlement.current?.();
+      if (attempts >= 10) window.clearInterval(timer);
+    }, 3000);
+    return () => window.clearInterval(timer);
+  }, [waitingForPlan]);
+
   useEffect(() => {
     if (!entitlement.authConfigured || entitlementState !== 'ready') return;
     let isMounted = true;
@@ -108,7 +124,7 @@ export function AccountPlanBillingUtility({
           };
     return (
       <>
-        <AccountCheckoutStatusNotice checkoutStatus={checkoutStatus} />
+        <AccountCheckoutStatusNotice accessActive={entitlement.canExportClean} checkoutStatus={checkoutStatus} planLabel={planLabel} />
         <div role="status" className="border-y border-[var(--cf-border-strong)] px-1 py-5">
           <h3 className="font-serif text-xl text-[var(--cf-text-strong)]">{copy.title}</h3>
           <p className="mt-2 max-w-3xl text-sm leading-6 text-[var(--cf-text-muted)]">{copy.message}</p>
