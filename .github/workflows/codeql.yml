@@ -1,0 +1,54 @@
+name: CodeQL
+
+# Advanced setup so scanning covers the accumulated `vercel-preview` branch, not just `main`.
+# GitHub's default setup only scans the default branch and protected branches (and PRs into them).
+# This workflow is deliberately NOT a required check: it reports to Security > Code scanning
+# and must not slow or block ordinary PRs. Doc/test-only changes are skipped on PRs.
+
+on:
+  push:
+    branches: [main, vercel-preview]
+  pull_request:
+    branches: [main, vercel-preview]
+    paths:
+      - 'src/**'
+      - 'scripts/**'
+      - 'supabase/functions/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'next.config.ts'
+      - '.github/workflows/**'
+  schedule:
+    # Weekly, Monday 14:17 UTC (off the top of the hour). Scans the default branch;
+    # the push trigger keeps vercel-preview current.
+    - cron: '17 14 * * 1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: codeql-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [javascript-typescript, actions]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+      - uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          category: /language:${{ matrix.language }}
