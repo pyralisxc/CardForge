@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useUser } from '@clerk/nextjs';
 import {
@@ -15,7 +15,6 @@ import {
 import { Button } from '@/components/ui/button';
 import { useAccountEntitlement } from '@/features/account/client/entitlement';
 import { useContributorAccess } from '@/features/contributor-access/client';
-import { createContributorRequestMailto } from '@/features/contact/client/links';
 import { ContactRequestForm } from '@/features/contact/client/form';
 import { useSiteContent } from '@/features/public-site/client/context';
 import { createAuthRouteHref } from '@/infrastructure/auth/clerk';
@@ -29,10 +28,8 @@ const standards = [
 
 export function ContributorProgramPage({
   initialAuthConfigured = false,
-  supportEmail,
 }: {
   initialAuthConfigured?: boolean;
-  supportEmail?: string | null;
 }) {
   const siteContent = useSiteContent();
   const contributionLanes = [
@@ -62,11 +59,6 @@ export function ContributorProgramPage({
     ?? (hasContributorRole && !entitlement.accountUserId ? 'Account identity is unavailable.' : null)
     ?? (hasContributorRole ? contributorAccess.error : null);
   const isContributor = hasContributorRole && contributorAccess.active;
-  const requestMailto = useMemo(
-    () => createContributorRequestMailto({ accountEmail, supportEmail }),
-    [accountEmail, supportEmail],
-  );
-
   return (
     <div className="min-h-screen bg-[var(--cf-canvas)] text-[var(--cf-text)]">
       {entitlement.authConfigured ? <ClerkIdentityBridge onChange={setIdentity} /> : null}
@@ -125,11 +117,6 @@ export function ContributorProgramPage({
               ) : (
                 <>
                   {hasContributorRole ? <Button asChild variant="outline"><Link href="/account">Open your account</Link></Button> : null}
-                  <Button asChild variant="outline" className="border-[var(--cf-accent)]/70 bg-transparent text-[var(--cf-accent-text)] hover:bg-[var(--cf-surface-hover)] hover:text-[var(--cf-text-strong)]">
-                    <a href={requestMailto}>
-                      Email fallback <ArrowRight className="ml-2 h-4 w-4" />
-                    </a>
-                  </Button>
                 </>
               )}
             </div>

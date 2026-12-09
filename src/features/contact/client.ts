@@ -1,6 +1,5 @@
 export { ContactRequestForm } from './components/ContactRequestForm';
 export {
-  createContributorRequestMailto,
   createRoadmapFeedbackMailto,
   createSupportMailto,
 } from './lib/contactLinks';
