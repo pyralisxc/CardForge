@@ -27,6 +27,7 @@ vi.mock('@/features/billing/server/syncSubscriptionAccess', () => ({ syncSubscri
 
 import { POST } from '@/app/api/billing/plan-change/route';
 
+type PreviewParams = { subscription_details: { proration_date: number } };
 const sub = (overrides: Record<string, unknown> = {}) => ({
   id: 'sub_1', customerId: 'cus_1', status: 'active', endsAtPeriodEnd: false, livemode: false,
   purpose: 'product_access', offering: 'creator_pass', ...overrides,
@@ -34,7 +35,7 @@ const sub = (overrides: Record<string, unknown> = {}) => ({
 const open = (subs: ReturnType<typeof sub>[]) => ({ state: 'live', endingSubscriptions: [], customerIds: ['cus_1'], openSubscriptions: subs });
 const call = async (body: Record<string, unknown>) => {
   const response = await POST(new Request('https://cardforge.example/api/billing/plan-change', { method: 'POST', body: JSON.stringify(body) }));
-  return { status: response.status, body: await response.json() as Record<string, any> };
+  return { status: response.status, body: await response.json() as { error: { nextAction?: string }; [key: string]: unknown } };
 };
 
 beforeEach(() => {
@@ -53,7 +54,7 @@ beforeEach(() => {
 
 describe('in-app plan change', () => {
   it('previews an upgrade as an amount due today and the new renewal price', async () => {
-    h.preview.mockImplementation(async (params: any) => ({
+    h.preview.mockImplementation(async (params: PreviewParams) => ({
       currency: 'usd',
       lines: { data: [
         { amount: -450, period: { start: params.subscription_details.proration_date } },
@@ -71,7 +72,7 @@ describe('in-app plan change', () => {
   it('previews a downgrade as a credit on the next invoice', async () => {
     h.discover.mockResolvedValue(open([sub({ offering: 'designer_pass' })]));
     h.preview.mockResolvedValue({ currency: 'usd', lines: { data: [{ amount: -900, period: { start: 1 } }] } });
-    h.preview.mockImplementation(async (params: any) => ({ currency: 'usd', lines: { data: [{ amount: -900, period: { start: params.subscription_details.proration_date } }] } }));
+    h.preview.mockImplementation(async (params: PreviewParams) => ({ currency: 'usd', lines: { data: [{ amount: -900, period: { start: params.subscription_details.proration_date } }] } }));
     const { body } = await call({ offering: 'creator_pass', confirm: false });
     expect(body).toMatchObject({ dueNow: 0, creditOnNextInvoice: 900 });
   });

@@ -148,7 +148,14 @@ export function AccountPlanManagementPanel({
         </div>
 
         {canManageBilling && (currentPlanKey === 'creator' || currentPlanKey === 'designer') ? (
-          <PlanSwitchPanel currentPlan={currentPlanKey} onPlanChanged={onPlanChanged} />
+          <PlanSwitchPanel
+            currentPlan={currentPlanKey}
+            onPlanChanged={onPlanChanged}
+            planNames={{
+              creator: plans.find((plan) => plan.planKey === 'creator')?.displayName ?? 'Creator Pass',
+              designer: plans.find((plan) => plan.planKey === 'designer')?.displayName ?? 'Designer Pass',
+            }}
+          />
         ) : null}
 
         <details className="group mt-5 border-t border-[var(--cf-border-subtle)] pt-1" open={Boolean(initialPlanIntent) && !canExportClean}>

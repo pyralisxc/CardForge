@@ -18,8 +18,6 @@ interface PlanChangePreview {
   renewsAt: number | null;
 }
 
-const PLAN_NAME: Record<Offering, string> = { creator_pass: 'Creator Pass', designer_pass: 'Designer Pass' };
-
 const money = (cents: number, currency: string) => new Intl.NumberFormat(undefined, { style: 'currency', currency: currency.toUpperCase() }).format(cents / 100);
 
 const failureToast = (error: unknown) => ({
@@ -37,12 +35,16 @@ const failureToast = (error: unknown) => ({
 export function PlanSwitchPanel({
   currentPlan,
   onPlanChanged,
+  planNames,
 }: {
   currentPlan: 'creator' | 'designer';
+  /** Display names from the plan catalog, so no plan name is hard-coded here. */
+  planNames: Record<'creator' | 'designer', string>;
   onPlanChanged?: () => void;
 }) {
   const { toast } = useToast();
   const target: Offering = currentPlan === 'creator' ? 'designer_pass' : 'creator_pass';
+  const targetName = planNames[currentPlan === 'creator' ? 'designer' : 'creator'];
   const [preview, setPreview] = useState<PlanChangePreview | null>(null);
   const [busy, setBusy] = useState<'preview' | 'confirm' | null>(null);
 
@@ -78,7 +80,7 @@ export function PlanSwitchPanel({
     setBusy('confirm');
     try {
       await post({ confirm: true, prorationDate: preview.prorationDate });
-      toast({ title: `You're now on ${PLAN_NAME[target]}`, description: 'Your plan is updated. Stripe emails the receipt.' });
+      toast({ title: `You're now on ${targetName}`, description: 'Your plan is updated. Stripe emails the receipt.' });
       setPreview(null);
       const url = new URL(window.location.href);
       url.searchParams.delete('switch');
@@ -99,8 +101,8 @@ export function PlanSwitchPanel({
   return (
     <div className="mt-4 max-w-xl border border-[var(--cf-border-strong)] bg-[var(--cf-surface-raised)] p-4">
       {preview ? (
-        <div role="region" aria-label={`Confirm switch to ${PLAN_NAME[target]}`}>
-          <p className="text-sm font-semibold text-[var(--cf-text-strong)]">{upgrade ? 'Upgrade' : 'Switch'} to {PLAN_NAME[target]}</p>
+        <div role="region" aria-label={`Confirm switch to ${targetName}`}>
+          <p className="text-sm font-semibold text-[var(--cf-text-strong)]">{upgrade ? 'Upgrade' : 'Switch'} to {targetName}</p>
           <p className="mt-2 text-sm leading-6 text-[var(--cf-text-muted)]">
             {upgrade
               ? `You pay ${money(preview.dueNow, preview.currency)} today for the rest of this billing period. `
@@ -120,7 +122,7 @@ export function PlanSwitchPanel({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-[var(--cf-text-muted)]">{upgrade ? 'Want more? Upgrade to Designer Pass.' : 'Switch to Creator Pass any time.'}</p>
           <Button type="button" variant="outline" disabled={busy !== null} onClick={() => void loadPreview()} className="border-[var(--cf-accent)] bg-transparent text-[var(--cf-accent-text)]">
-            {busy === 'preview' ? 'Checking the cost...' : `${upgrade ? 'Upgrade to' : 'Switch to'} ${PLAN_NAME[target]}`}
+            {busy === 'preview' ? 'Checking the cost...' : `${upgrade ? 'Upgrade to' : 'Switch to'} ${targetName}`}
           </Button>
         </div>
       )}
