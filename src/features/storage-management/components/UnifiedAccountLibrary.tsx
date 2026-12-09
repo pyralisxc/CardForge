@@ -1,4 +1,5 @@
 "use client";
+import { useGuideZoneLink } from '@/features/guide/client';
 import { getPipelineTrashState } from '@/features/pipeline/client';
 
 import { PIPELINE_ENGAGEMENT_CHANGED, notifyPipelineEngagementChanged, loadPipelineEngagement, loadPipelineHeartMetric, submitPipelineVote, submitPipelineHeart, PipelineSourceDisclosure, type PipelineDesignSource } from '@/features/pipeline/client/engagement';
@@ -6,7 +7,7 @@ import { usePipelineReviewNotices } from '@/features/pipeline/client/review-noti
 import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-import { ArrowLeft, HardDrive, MoreHorizontal, X } from 'lucide-react';
+import { ArrowLeft, CircleHelp, HardDrive, MoreHorizontal, X } from 'lucide-react';
 
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
@@ -128,6 +129,7 @@ export function UnifiedAccountLibrary({ persistenceScope, experience, businessId
   const isSignedIn = experience.signedIn;
   const pipelineAccess = experience.contributor.canSubmit || experience.contributor.canReview || experience.contributor.canPublish;
   const projection = useAccountLibraryProjection({ persistenceScope, isSignedIn, manageLibraryView: true });
+  const guideLink = useGuideZoneLink(persistenceScope);
   const { toast } = useToast();
   const workspaceUpdates = useWorkspaceUpdates();
   const pipelineNotices = usePipelineReviewNotices(isSignedIn && experience.contributor.canReview, persistenceScope);
@@ -912,6 +914,7 @@ export function UnifiedAccountLibrary({ persistenceScope, experience, businessId
     focusReturnId={selection.focusReturnId ?? undefined}
     surfaceRef={surfaceRef}
     statusContent={<>
+      <EnvironmentStatus label={guideLink.label} compactLabel="Guide" icon={CircleHelp} onClick={guideLink.open} title="Open the CardForge Guide" />
       <EnvironmentStatus label="Storage" icon={HardDrive} tone={projection.failures.length ? 'warning' : 'success'} onClick={openLocations} title="Open Locations & connections" />
       <EnvironmentStatus label={`${scopeDefinition.label} · ${activeStatus.kind === 'ready' && activeScope !== 'campaigns' ? 'Ready' : activeStatus.label}`} tone={activeStatus.kind === 'unavailable' || activeStatus.kind === 'partial' ? 'warning' : activeStatus.kind === 'ready' ? 'success' : 'neutral'} />
     </>}

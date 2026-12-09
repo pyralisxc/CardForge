@@ -5,3 +5,4 @@ export { GUIDE_STEPS } from './model/guideDefinition';
 export type { GuideStepId } from './model/guideDefinition';
 export { guideChipLabel } from './model/guideProgress';
 export { notifyGuideStep } from './lib/guideEvents';
+export { useGuideZoneLink, GUIDE_OPEN_PARAM } from './hooks/useGuideZoneLink';

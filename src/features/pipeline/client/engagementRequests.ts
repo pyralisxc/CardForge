@@ -1,4 +1,5 @@
 "use client";
+import { notifyGuideStep } from '@/features/guide/client';
 import { readApiError, type ApiClientError } from '@/infrastructure/http/clientResponses';
 import { pipelineEngagementSchema, pipelineVoteReceiptSchema, pipelineHeartMetricSchema, pipelineHeartReceiptSchema, type PipelineEngagement } from '../lib/pipelineEngagement';
 
@@ -80,6 +81,7 @@ export const submitPipelineHeart = async (lineageId: string, hearted: boolean) =
     const payload = await response.json() as { receipt?: unknown };
     const receipt = parsePipelineHeartReceipt(payload.receipt, lineageId, hearted);
     if (receipt.outcome !== 'committed' || !receipt.metric) return { outcome: 'uncertain' as const };
+    if (receipt.metric.hearted) notifyGuideStep('heart');
     return { outcome: 'committed' as const, receipt, metric: receipt.metric };
   } catch { return { outcome: 'uncertain' as const }; }
 };
