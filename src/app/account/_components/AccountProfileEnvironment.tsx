@@ -5,14 +5,13 @@ import { useUser } from '@clerk/nextjs';
 import { useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
-import { CircleHelp, CreditCard, Crown, HardDrive, UserCircle2, Wrench, X, type LucideIcon } from 'lucide-react';
+import { CreditCard, Crown, HardDrive, UserCircle2, Wrench, X, type LucideIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 import {
   CompactSettingRow,
   EnvironmentBoundaryNotice,
   EnvironmentSectionHeading,
-  EnvironmentShell,
   EnvironmentSearch,
   EnvironmentStatus,
   EnvironmentSurfaceHeader,
@@ -27,7 +26,6 @@ import {
   type EnvironmentViewer,
 } from '@/features/app-shell/client/environment';
 import { projectAccountExperience } from '@/features/account/client/experience';
-import { PublicAuthControls } from '@/features/account/client/auth';
 import { useAccountEntitlement } from '@/features/account/client/entitlement';
 import { getAccountAccessLabel, getAccountDisplayName } from '@/features/account/client/identity';
 import {
@@ -47,8 +45,7 @@ import type { McpAllowance } from '@/features/mcp-usage/client/plans';
 import type { StudioAutosaveDelaySeconds } from '@/features/experience-settings/client';
 import type { ProjectPersistenceScope } from '@/features/project/client/persistence-workspace';
 import { SavingPreferencesPanel } from '@/features/editor-preferences/client';
-import { WorkspaceUpdateNotices } from '@/features/project/client/ui';
-import { StorageLocationsTool, useAccountLibraryProjection } from '@/features/storage-management/client';
+import { AccountZoneFrame, StorageLocationsTool, useAccountLibraryProjection } from '@/features/storage-management/client';
 
 import { ContributorProfilePanel } from './ContributorProfilePanel';
 
@@ -313,29 +310,24 @@ function AccountProfileContent({
   const runAction = (action: ActionDescriptor) => { void actionRuntime.execute(action.id, { targetIds: [] }); };
 
   return (
-    <EnvironmentShell
+    <AccountZoneFrame
       ariaLabel="CardForge profile"
-      brand={{ src: '/brand/cardforge-studio/brand-mark.svg', alt: 'CardForge' }}
+      guide={{ label: guideLink.label, onClick: guideLink.open }}
       viewer={viewer}
       zones={zones}
       activeZone="profile"
-      viewportPolicy="desk"
-      primaryScroll="contained"
       presentation={deriveEnvironmentPresentation({
         focusDepth: activeUtility ? 'tool' : 'zone',
         activity: activeUtility ? 'task' : 'none',
       })}
       detail={null}
       actions={actions}
-      accountControlLabel="Account and notifications"
-      accountControl={<><WorkspaceUpdateNotices /><PublicAuthControls /></>}
       contextBand={activeUtility ? <div className="flex min-w-0 items-center gap-2"><strong className="min-w-0 flex-1 truncate">{activeUtility === 'storage' ? 'Locations' : activeUtility === 'billing' ? 'Plan & billing' : activeUtility === 'identity' ? 'Identity & security' : activeUtility === 'owner' ? 'Owner access' : 'Contributor'}</strong><Button data-tool-safe-action type="button" size="sm" variant="outline" aria-label="Close profile tool" onClick={() => toolCloseControl.current?.()}><X aria-hidden="true" />Done</Button></div> : undefined}
       search={activeUtility ? undefined : <EnvironmentSearch label="Search Profile utilities" value={query} onChange={setQuery} inputRef={searchRef} />}
       showPrimaryAction={false}
       surfaceRef={surfaceRef}
       statusContent={(
         <>
-          <EnvironmentStatus label={guideLink.label} compactLabel="Guide" icon={CircleHelp} onClick={guideLink.open} title="Open the CardForge Guide" />
           <EnvironmentStatus label="Storage" icon={HardDrive} onClick={() => openUtility('storage')} title="Open Locations & connections" />
           <span className="hidden md:contents">
             <EnvironmentStatus
@@ -461,6 +453,6 @@ function AccountProfileContent({
         ) : null}
       </div>
       </div>
-    </EnvironmentShell>
+    </AccountZoneFrame>
   );
 }

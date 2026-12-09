@@ -7,7 +7,7 @@ import { usePipelineReviewNotices } from '@/features/pipeline/client/review-noti
 import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-import { ArrowLeft, CircleHelp, HardDrive, MoreHorizontal, X } from 'lucide-react';
+import { ArrowLeft, HardDrive, MoreHorizontal, X } from 'lucide-react';
 
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
@@ -21,9 +21,9 @@ import { getCardTitle } from '@/domain/cards';
 import { createGoogleDriveProjectThumbnail } from '@/features/card-generator/client';
 import { LinkedFolderSave, SelectedDriveFileActions } from '@/features/project/client/locations';
 import type { AccountExperienceProjection } from '@/features/account/client/experience';
-import { PublicAuthControls } from '@/features/account/client/auth';
+import { AccountZoneFrame } from './AccountZoneFrame';
 import {
-  ENVIRONMENT_ZONES, EnvironmentBoundaryNotice, EnvironmentSearch, EnvironmentShell, EnvironmentStatus, EnvironmentToolLayer, useEnvironmentToolLifecycle,
+  ENVIRONMENT_ZONES, EnvironmentBoundaryNotice, EnvironmentSearch, EnvironmentStatus, EnvironmentToolLayer, useEnvironmentToolLifecycle,
   closeEnvironmentDetail, closeEnvironmentToolSession, createSelectionSession, deriveEnvironmentPresentation, getVisibleEnvironmentZones,
   openEnvironmentDetail, openEnvironmentToolSession, selectEnvironmentObject, setEnvironmentToolSessionDirty,
   type EnvironmentToolSession, type EnvironmentViewer, type SelectionSession,
@@ -40,7 +40,7 @@ import { NewSetDialog, usePublishedSetStarters } from '@/features/project/client
 import { useProjectLibraryWorkspace, type LibraryCardEditSession } from '@/features/project/client/libraryWorkspace';
 import { useCardEditLifecycle } from '@/features/project/client/useCardEditLifecycle';
 import { CardEditDiscardContent, FocusedArtifactWorkspace } from '@/features/artifact-edit/client';
-import { CardRemovalUndo, SetDirection, SetTemplates, SetUpdates, WorkspaceUpdateNotices, useWorkspaceUpdates, useProjectDownload } from '@/features/project/client/ui';
+import { CardRemovalUndo, SetDirection, SetTemplates, SetUpdates, useWorkspaceUpdates, useProjectDownload } from '@/features/project/client/ui';
 import { createDeskReturnHref } from '@/features/app-shell/client/navigation';
 import { CardPreview, getTemplateAccent } from '@/features/card-rendering/client';
 import { retainReviewedTemplateAttempt, resolveTemplatePipelineAttempt } from '@/features/template-editor/client';
@@ -845,9 +845,9 @@ export function UnifiedAccountLibrary({ persistenceScope, experience, businessId
     design: 'Close Design', 'card-edit': 'Close card editor',
   };
   return <>
-  <EnvironmentShell
-    ariaLabel="CardForge Library" brand={{ src: '/brand/cardforge-studio/brand-mark.svg', alt: 'CardForge' }} viewer={viewer}
-    zones={zones} activeZone="library" viewportPolicy="desk" primaryScroll="contained" detail={activeTool || openedSetId || !selection.detailOpen ? null : currentRecord}
+  <AccountZoneFrame
+    ariaLabel="CardForge Library" guide={{ label: guideLink.label, onClick: guideLink.open }} viewer={viewer}
+    zones={zones} activeZone="library" detail={activeTool || openedSetId || !selection.detailOpen ? null : currentRecord}
     presentation={presentation}
     detailVisual={currentItem ? <><LibraryDetailVisual key={currentItem.id} item={currentItem} cards={cardsFor(currentItem)} template={templateFor(currentItem)} />{currentItem.scope === 'personal' && currentItem.personal.kind === 'set' ? <Button type="button" disabled={Boolean(projection.busyItemId) || (!selectedLocalSet && !experience.capabilities.canUseProjectFiles)} onClick={() => {
       if (selectedLocalSet) setOpenedSet({ scope: persistenceScope, id: selectedLocalSet.id, listOffset: selection.listOffset, focusReturnId: selection.focusReturnId });
@@ -901,20 +901,18 @@ export function UnifiedAccountLibrary({ persistenceScope, experience, businessId
       </> : null}
     </div> : undefined}
     actions={actions}
-    accountControlLabel="Account and notifications"
-    accountControl={<><WorkspaceUpdateNotices pipelineReview={isSignedIn && experience.contributor.canReview ? {
+    pipelineReview={isSignedIn && experience.contributor.canReview ? {
       ...pipelineNotices,
       dismiss: id => pipelineNotices.acknowledge(id, 'dismissed'),
       open: target => {
         if (toolDirty || toolCloseBlocked || campaignExitReason) { toast({ title: 'Finish the current changes first', description: 'Save or close the open tool before reviewing a Pipeline revision.' }); return false; }
         setToolStack([]); setTrashReviewNotice(null); setSharedTrashMode(false); setRevisionMode(false); setScope('pipeline'); setRequestedReviewNotice(target); return true;
       },
-    } : undefined} /><PublicAuthControls /></>}
+    } : undefined}
     search={activeTool || openedSetId ? undefined : <EnvironmentSearch id="library-global-search" label={`Search ${activeScope}`} value={projection.query} onChange={projection.setQuery} inputRef={searchRef} />}
     focusReturnId={selection.focusReturnId ?? undefined}
     surfaceRef={surfaceRef}
     statusContent={<>
-      <EnvironmentStatus label={guideLink.label} compactLabel="Guide" icon={CircleHelp} onClick={guideLink.open} title="Open the CardForge Guide" />
       <EnvironmentStatus label="Storage" icon={HardDrive} tone={projection.failures.length ? 'warning' : 'success'} onClick={openLocations} title="Open Locations & connections" />
       <EnvironmentStatus label={`${scopeDefinition.label} · ${activeStatus.kind === 'ready' && activeScope !== 'campaigns' ? 'Ready' : activeStatus.label}`} tone={activeStatus.kind === 'unavailable' || activeStatus.kind === 'partial' ? 'warning' : activeStatus.kind === 'ready' ? 'success' : 'neutral'} />
     </>}
@@ -1200,7 +1198,7 @@ export function UnifiedAccountLibrary({ persistenceScope, experience, businessId
         </EnvironmentToolLayer>
       ) : null}
     </div>
-  </EnvironmentShell>
+  </AccountZoneFrame>
   <AlertDialog open={Boolean(pendingCardRemoval)} onOpenChange={(open) => { if (!open) setPendingCardRemoval(null); }}>
     <AlertDialogContent onCloseAutoFocus={(event) => { if (removedCardFocusRef.current) { event.preventDefault(); removedCardFocusRef.current = false; cardsSectionRef.current?.focus(); } }}>
       <AlertDialogHeader>

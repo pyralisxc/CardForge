@@ -51,12 +51,12 @@ for (const fail of [false, true]) test(`disposable ordinary Output after ${fail 
     const value=fail?'Unsaved Output proof':'Saved Output proof';
     await page.getByRole('textbox', { name: /Card Name/i }).fill(value);await editor.getByRole('button', { name: 'Save & Done', exact: true }).click();
     if (fail) {
-      await expect(page.getByRole('button', { name: /Local working copy not saved/ })).toBeVisible();
+      await expect(page.getByRole('button', { name: /This browser · Not saved/ })).toBeVisible();
       expect(await page.evaluate(()=>(window as typeof window & {__outputQuotaErrors:string[]}).__outputQuotaErrors)).toContain('QuotaExceededError');
       expect(await workspaceBytes(page)).toEqual(before);
     } else {
       await expect.poll(async()=>JSON.stringify(await workspaceBytes(page))).toContain(value);
-      await expect(page.getByRole('button', { name: /^Local working copy saved/ })).toBeVisible();
+      await expect(page.getByRole('button', { name: /^This browser · Saved/ })).toBeVisible();
     }
     await page.getByRole('button', { name: 'Back to Set', exact: true }).click();
     await page.getByRole('button', { name: 'Output', exact: true }).click();
@@ -119,10 +119,10 @@ test('@golden native quota failure preserves saved work and permits emergency ed
     expect(quota.quota).toBe(1);
     await page.getByRole('textbox', { name: /Card Name/i }).fill('Unsaved authored quota proof');
     await page.locator('[data-artifact-edit-workspace]').getByRole('button', { name: 'Save & Done', exact: true }).click();
-    await expect(page.getByRole('button', { name: /Local working copy not saved/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /This browser · Not saved/ })).toBeVisible();
     expect(await page.evaluate(() => (window as typeof window & { __quotaTransactionErrors: string[] }).__quotaTransactionErrors)).toContain('QuotaExceededError');
     expect(await workspaceBytes(page)).toEqual(before);
-    await page.getByRole('button', { name: /Local working copy not saved/ }).click();
+    await page.getByRole('button', { name: /This browser · Not saved/ }).click();
     const downloadPromise = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Download emergency backup', exact: true }).click();
     const download = await downloadPromise;
@@ -152,7 +152,7 @@ test('@golden native quota failure preserves saved work and permits emergency ed
 
     await session.send('Storage.overrideQuotaForOrigin', { origin });
     await page.getByRole('button', { name: 'Restore & reload', exact: true }).click();
-    await expect(page.getByRole('button', { name: /^Local working copy saved/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^This browser · Saved/ })).toBeVisible();
     const restored = await workspaceBytes(page);
     const activeKey = Object.keys(before).find((key) => key.endsWith(':workspace') && !key.includes(':__') && restored[key] !== before[key])!;
     expect(activeKey).toBeTruthy();
@@ -161,7 +161,7 @@ test('@golden native quota failure preserves saved work and permits emergency ed
     expect(restoredState.storedCards).toHaveLength(2);
     expect(restoredState.storedCards[0].data.cardName).toBe('Scale Card 0001');
 
-    await page.getByRole('button', { name: /^Local working copy saved/ }).click();
+    await page.getByRole('button', { name: /^This browser · Saved/ }).click();
     await page.getByRole('dialog').locator('input[type="file"]').setInputFiles(backupPath);
     await page.getByRole('button', { name: 'Open recovered copy', exact: true }).click();
     await expect(page.getByText('Recovered copy opened', { exact: true })).toBeVisible();
@@ -186,7 +186,7 @@ test('@golden an unreadable native workspace preserves original bytes through ex
   test.setTimeout(90_000);
   await seedGuestScaleWorkspace(page, 100, { cardLimit: 2, exportSample: true });
   await page.goto('/account', { waitUntil: 'domcontentloaded' });
-  await page.getByRole('button', { name: /^Local working copy saved/ }).click();
+  await page.getByRole('button', { name: /^This browser · Saved/ }).click();
   const backupDownload = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download emergency backup', exact: true }).click();
   const backup = await backupDownload;
