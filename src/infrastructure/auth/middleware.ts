@@ -22,6 +22,7 @@ export const cardforgeMiddleware = (
   if (
     request.nextUrl.pathname === '/mcp'
     || request.nextUrl.pathname === '/mcp/owner'
+    || request.nextUrl.pathname === '/mcp/contributor'
   ) {
     return oauthClerkHandler(request, event);
   }

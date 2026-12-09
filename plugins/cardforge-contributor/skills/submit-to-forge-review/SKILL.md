@@ -9,7 +9,7 @@ Use this skill when the user is a CardForge Contributor and wants to put a finis
 
 ## What you are allowed to do
 
-The CardForge server decides, per account and per call, which Contributor scopes are active. The Owner grants and removes them. Never assume a scope: call `get_cardforge_capabilities` first and tell the user plainly which of these they have.
+The CardForge server decides, per account and per call, which Contributor scopes are active. The Owner grants and removes them. Never assume a scope. A call without the needed scope is refused with a clear message; report it plainly. If the CardForge Studio plugin is also installed, its `get_cardforge_capabilities` lists the account's scopes.
 
 - `assets.submit`: save Pipeline metadata on your own draft.
 - `library.submit`: finalize (submit) your own Template draft. Only the original owner can submit.
@@ -19,8 +19,8 @@ If a scope is missing, explain what it unlocks and that the Owner grants it; do 
 
 ## Submission flow
 
-1. **Check quality before submitting.** Preview the Template (`preview_template_draft`). A submission represents the user publicly, so confirm with them that it looks finished: clear hierarchy, readable text, real assets, editable fields bound. If it looks thin, go back to the Studio skill instead of submitting.
-2. **Hand off to the Pipeline** with `continue_template_in_pipeline` only when the user explicitly asks to submit. It creates the Pipeline draft; it does not submit.
+1. **Check quality before submitting.** Preview the Template in CardForge Studio (`preview_template_draft` from the Studio plugin, or open it in Studio). A submission represents the user publicly, so confirm with them that it looks finished: clear hierarchy, readable text, real assets, editable fields bound. If it looks thin, go back to the Studio skill instead of submitting.
+2. **Hand off to the Pipeline** with `continue_template_in_pipeline` (needs the Studio document id of the finished Template) only when the user explicitly asks to submit. It creates the Pipeline draft; it does not submit.
 3. **Read the exact draft** with `get_contributor_pipeline_draft` (exact submission id). Never edit or retry from memory or from a sibling or "latest" draft.
 4. **Fill metadata** with `save_contributor_pipeline_metadata`: name, description, tags, classification. Write for the library audience, accurate and specific. Saving metadata does not submit.
 5. **Submit** with `finalize_contributor_template_submission` only after the user says to submit this exact draft. State what will happen first: it goes to review, it is not published.

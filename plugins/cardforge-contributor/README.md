@@ -1,6 +1,6 @@
 # CardForge Contributor plugin
 
-Skills-only companion for people the CardForge Owner has granted Contributor scopes. It connects to the same Studio endpoint (`https://cardforges.com/mcp`) and the same Clerk sign-in as CardForge Studio; there is no separate server. What each account can do is decided by the server from the scopes the Owner grants (`assets.submit`, `library.submit`, `campaigns.draft`, ...). Installing the plugin grants nothing.
+Skills-only companion for people the CardForge Owner has granted Contributor scopes. It connects to its own endpoint (`https://cardforges.com/mcp/contributor`), separate from Studio's `/mcp`, with the same Clerk sign-in; Studio users never see Contributor tools. What each account can do is decided by the server from the scopes the Owner grants (`assets.submit`, `library.submit`, `campaigns.draft`, ...). Installing the plugin grants nothing.
 
 Skills: `submit-to-forge-review` (draft, metadata, submit, reviewer feedback, Pipeline engagement) and `draft-marketing-campaigns` (private campaign drafts only).
 

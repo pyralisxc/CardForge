@@ -84,6 +84,7 @@ CardForge has **two plugin products**, with four intended environment-distinct c
 
 - Production Studio: `https://cardforges.com/mcp` — public submission/release has its own review gate.
 - Production Owner: `https://cardforges.com/mcp/owner` — private, server-authorized Owner only.
+- Contributor (Forge Review, Pipeline reads, campaign drafts; scopes from the Owner): `/mcp/contributor` on each origin, same Clerk sign-in as Studio. Studio `/mcp` no longer exposes Contributor or campaign tools.
 - Preview Studio: `https://card-forge-git-vercel-preview-pyralis-projects.vercel.app/mcp` — unpublished developer installation, Staging providers only.
 - Preview Owner: `https://card-forge-git-vercel-preview-pyralis-projects.vercel.app/mcp/owner` — unpublished developer installation, server-authorized Owner testing, Staging only.
 

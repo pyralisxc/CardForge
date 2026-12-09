@@ -383,6 +383,42 @@ export const registerEditableTemplateTools = ({
       },
     }),
   );
+};
+
+/** Contributor-only Template handoff; registered by the Contributor endpoint, not Studio. */
+export const registerPipelineHandoffTool = ({
+  server,
+  publicOrigin,
+  getAccess,
+  toolError,
+}: {
+  server: McpRegistrationServer;
+  publicOrigin: string;
+  getAccess: () => Promise<StudioAgentAccess>;
+  toolError: (error: unknown) => ToolErrorResult;
+}) => {
+  const absoluteUrl = (path: string) => `${publicOrigin}${path}`;
+  const runObservedMcpTool = async <Result>({
+    toolName,
+    input,
+    execute,
+  }: {
+    toolName: string;
+    input: unknown;
+    execute: (access: StudioAgentAccess) => Promise<Result>;
+  }): Promise<Result | ToolErrorResult> => {
+    try {
+      const access = await getAccess();
+      return await observeMcpToolExecution({
+        ownerUserId: access.user.id,
+        toolName,
+        input,
+        execute: async () => execute(access),
+      });
+    } catch (error) {
+      return toolError(error);
+    }
+  };
 
   server.registerTool(
     'continue_template_in_pipeline',

@@ -5,9 +5,9 @@ import { buildPluginArchive } from '../../../scripts/plugin-package-core.mjs';
 
 describe('CardForge Contributor plugin archive', () => {
   it.each([
-    ['production', 'cardforge-contributor', 'https://cardforges.com/mcp', ''],
-    ['preview', 'cardforge-contributor-preview', 'https://card-forge-git-vercel-preview-pyralis-projects.vercel.app/mcp', 'cardforge-contributor-preview/'],
-  ] as const)('builds a skills-only %s package on the shared Studio endpoint', async (environment, name, endpoint, prefix) => {
+    ['production', 'cardforge-contributor', 'https://cardforges.com/mcp/contributor', ''],
+    ['preview', 'cardforge-contributor-preview', 'https://card-forge-git-vercel-preview-pyralis-projects.vercel.app/mcp/contributor', 'cardforge-contributor-preview/'],
+  ] as const)('builds a skills-only %s package on the Contributor endpoint', async (environment, name, endpoint, prefix) => {
     const built = await buildPluginArchive('contributor', environment);
     expect(built.name).toBe(name);
     expect(built.endpoint).toBe(endpoint);

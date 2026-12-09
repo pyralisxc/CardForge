@@ -9,8 +9,8 @@ Use this skill when a Contributor wants to promote their CardForge work. You can
 
 ## Before you write
 
-1. Call `get_cardforge_capabilities` and confirm the account has `campaigns.draft`. If not, say so and stop; the Owner grants it.
-2. Call `get_campaign_planning_context` to read the real, allowed campaign ids, audiences, and versions. Never invent a campaign strategy or audience.
+1. Call `get_campaign_planning_context`. If the account lacks `campaigns.draft` the server refuses; say so and stop, because the Owner grants it.
+2. Use that context to read the real, allowed campaign ids, audiences, and versions. Never invent a campaign strategy or audience.
 3. Ask the user what they are promoting (a Template, a Set, a release), who it is for, and what they already have (images, wording). Use their approved work and existing media first. Create new artwork only when the user asks and has said what they want.
 
 ## Drafting

@@ -40,7 +40,6 @@ describe('CardForge MCP contract', () => {
       'attach_template_artworks',
       'checkout_project',
       'commit_project',
-      'continue_template_in_pipeline',
       'create_editable_template',
       'delete_card_set',
       'delete_cards',
@@ -69,8 +68,6 @@ describe('CardForge MCP contract', () => {
     ];
     const structuredActions = [
       ...coreActions,
-      'list_pipeline_submissions', 'get_pipeline_revision', 'get_pipeline_content_health',
-      'get_pipeline_engagement', 'vote_pipeline_revision', 'set_pipeline_heart',
       'discover_pipeline_previews', 'inspect_saved_source', 'preview_saved_source', 'export_saved_source',
     ];
     expect([...tools.keys()]).toEqual(expect.arrayContaining(structuredActions));
