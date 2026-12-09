@@ -53,7 +53,7 @@ const normalizePositiveInteger = (value: unknown, fallback: number): number =>
 
 const parseEmail = (value: unknown): string | null => {
   const normalized = normalizeText(value).toLowerCase();
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized) ? normalized : null;
+  return normalized.length <= 254 && /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(normalized) ? normalized : null;
 };
 
 const parseWebsiteUrl = (value: unknown): string | null => {

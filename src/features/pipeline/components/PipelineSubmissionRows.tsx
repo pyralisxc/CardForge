@@ -460,7 +460,7 @@ function AssetPreview({
           <style>{[
             '@font-face {',
             `  font-family: "${fontFamily}";`,
-            `  src: url("${fontUrl.replace(/"/g, '\\"')}") format("${getFontPreviewFormat(fontUrl)}");`,
+            `  src: url("${fontUrl.replace(/[\\"\r\n]/g, (char) => `\\${char === '\n' ? 'a ' : char === '\r' ? 'd ' : char}`)}") format("${getFontPreviewFormat(fontUrl)}");`,
             '  font-weight: 100 900;',
             '  font-style: normal;',
             '  font-display: swap;',

@@ -9,3 +9,12 @@ export const toTitleCase = (value: string): string => {
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
     .join(' ');
 };
+
+/** Strip a repeated edge character from both ends without a backtracking regex. */
+export const trimEdgeChar = (value: string, char: string): string => {
+  let start = 0;
+  let end = value.length;
+  while (start < end && value[start] === char) start += 1;
+  while (end > start && value[end - 1] === char) end -= 1;
+  return value.slice(start, end);
+};

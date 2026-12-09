@@ -7,7 +7,7 @@ export type LegalInlinePart =
   | { type: 'text'; text: string }
   | { type: 'link'; text: string; href: string };
 
-const rawHtmlPattern = /<(?:\/?[A-Za-z][^>]*>|!--|![A-Za-z]|!\[|\?)/i;
+const rawHtmlPattern = /<(?:\/?[A-Za-z][^<>]*>|!--|![A-Za-z]|!\[|\?)/i;
 const markdownLinkPattern = /\[([^\]\n]+)\]\(([^)\s]+)\)/g;
 
 export const isSafeLegalHref = (href: string): boolean => {

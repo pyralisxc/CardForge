@@ -1,3 +1,4 @@
+import { trimEdgeChar } from '@/shared/text';
 import {
   MARKETING_AUDIENCES,
   MARKETING_CONTENT_PILLARS,
@@ -115,10 +116,9 @@ const normalizeDate = (value: unknown): string | null | false => {
     : false;
 };
 
-const normalizeUtmKey = (value: unknown): string => cleanSingleLine(value)
+const normalizeUtmKey = (value: unknown): string => trimEdgeChar(cleanSingleLine(value)
   .toLowerCase()
-  .replace(/[^a-z0-9]+/gu, '_')
-  .replace(/^_+|_+$/gu, '');
+  .replace(/[^a-z0-9]+/gu, '_'), '_');
 
 export const normalizeMarketingCampaignInput = (
   input: Record<string, unknown>,

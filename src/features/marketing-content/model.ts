@@ -1,3 +1,4 @@
+import { trimEdgeChar } from '@/shared/text';
 import {
   MARKETING_CHANNELS,
   MARKETING_CHANNEL_LABELS,
@@ -250,7 +251,7 @@ export const normalizeCampaignInput = (input: CampaignInput): CampaignInputResul
   if (!callToAction || callToAction.length > CAMPAIGN_FIELD_LIMITS.callToAction) return { ok: false, message: 'Add a call to action of 500 characters or fewer.' };
   const creationSource = shortText(input.creationSource) as 'human' | 'contributor' | 'ai-assisted';
   if (!['human', 'contributor', 'ai-assisted'].includes(creationSource)) return { ok: false, message: 'Choose how this content was created.' };
-  const utmContent = shortText(input.utmContent).toLowerCase().replace(/[^a-z0-9]+/gu, '_').replace(/^_+|_+$/gu, '');
+  const utmContent = trimEdgeChar(shortText(input.utmContent).toLowerCase().replace(/[^a-z0-9]+/gu, '_'), '_');
   if (!utmContent || utmContent.length > CAMPAIGN_FIELD_LIMITS.utmContent) return { ok: false, message: 'Add a short tracking key for this content.' };
   if (!Array.isArray(input.variants) || !input.variants.length) return { ok: false, message: 'Add at least one channel variant.' };
   if (input.variants.length > 10) return { ok: false, message: 'A campaign can target at most 10 channels.' };
