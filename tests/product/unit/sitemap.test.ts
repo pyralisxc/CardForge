@@ -34,6 +34,7 @@ describe('sitemap', () => {
     expect(urls).toEqual([
       'https://cardforges.com/',
       'https://cardforges.com/about',
+      'https://cardforges.com/how-it-works',
       'https://cardforges.com/plans',
       'https://cardforges.com/contributors',
       'https://cardforges.com/roadmap',

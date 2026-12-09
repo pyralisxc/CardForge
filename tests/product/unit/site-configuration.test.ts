@@ -143,7 +143,7 @@ describe('public site configuration', () => {
 
     expect(configuration.primaryNavigation).toEqual([
       { id: 'account', label: 'Your cards', href: '/account', visible: false },
-      { id: 'about', label: 'Learn', href: '/about', visible: true },
+      { id: 'about', label: 'Learn', href: '/how-it-works', visible: true },
       { id: 'plans', label: 'Plans', href: '/plans', visible: true },
       { id: 'roadmap', label: 'Roadmap', href: '/roadmap', visible: true },
     ]);

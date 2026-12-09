@@ -10,7 +10,9 @@ export interface PublicNavigationGroup {
 
 const NAVIGATION_LINKS = {
   home: { href: '/', label: 'Home' },
-  about: { href: '/about', label: 'How it works' },
+  about: { href: '/about', label: 'About' },
+  howItWorks: { href: '/how-it-works', label: 'How it works' },
+  downloads: { href: '/downloads', label: 'Plugin downloads' },
   plans: { href: '/plans', label: 'Plans' },
   roadmap: { href: '/roadmap', label: 'Roadmap' },
   contributor: { href: '/contributors', label: 'Contributors' },
@@ -20,7 +22,7 @@ const NAVIGATION_LINKS = {
 
 export const PUBLIC_NAVIGATION = {
   primary: [
-    NAVIGATION_LINKS.about,
+    NAVIGATION_LINKS.howItWorks,
     NAVIGATION_LINKS.plans,
     NAVIGATION_LINKS.roadmap,
     NAVIGATION_LINKS.account,
@@ -33,7 +35,7 @@ export const PUBLIC_NAVIGATION = {
         NAVIGATION_LINKS.plans,
         NAVIGATION_LINKS.account,
         NAVIGATION_LINKS.roadmap,
-        {href:'/updates',label:'Updates'},
+        { href: '/updates', label: 'Updates' },
       ],
     },
     {
@@ -47,6 +49,8 @@ export const PUBLIC_NAVIGATION = {
     {
       label: 'Help',
       links: [
+        NAVIGATION_LINKS.howItWorks,
+        NAVIGATION_LINKS.downloads,
         { href: '/contact', label: 'Contact' },
         { href: '/accessibility', label: 'Accessibility' },
       ],

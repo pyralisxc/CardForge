@@ -73,7 +73,7 @@ export interface PublicSiteConfiguration {
 }
 
 const NAVIGATION_ROUTES: Record<BuiltinNavigationId, string> = {
-  about: '/about',
+  about: '/how-it-works',
   plans: '/plans',
   roadmap: '/roadmap',
   account: '/account',
