@@ -9,6 +9,8 @@ const fixture = buildSync({
   entryPoints: ['tests/product/fixtures/ownerSiteDraftPreview.tsx'], bundle: true,
   platform: 'browser', format: 'iife', write: false,
   outfile: join(tmpdir(), 'cardforge-owner-preview-test.js'),
+  // Next's bloom-filter chunk requires Node-only gzip-size lazily; it never runs in the browser.
+  external: ['fs', 'stream', 'zlib'],
   define: { 'process.env.NODE_ENV': '"production"', 'process.env': '{}' },
 });
 

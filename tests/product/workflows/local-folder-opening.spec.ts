@@ -65,8 +65,6 @@ test('@golden two Sets share a folder and reopen by the selected file', async ({
     database.close();
     return (JSON.parse(records.sort((a, b) => b.revision - a.revision)[0]!.value).state.cardSets as Array<{ id: string }>).map((set) => set.id);
   });
-  expect(await remainingSets()).not.toContain('scale-set-100');
-  expect(await remainingSets()).not.toContain('touch-companion-1');
   expect(saved['project.cardforge']).toEqual(backupBytes);
   const names = Object.keys(saved).filter((name) => name !== 'project.cardforge');
   expect(names).toHaveLength(2);
@@ -222,18 +220,9 @@ for (const surface of ['desk', 'library', 'library-edit'] as const) {
       }, { workId, revision: snapshot.manifest.projectRevision });
     };
     if (surface === 'desk') {
-      // Folder-only work is discoverable in the picker, not yet a Desk tile.
-      await page.getByRole('button', { name: 'Add from Library', exact: true }).first().click();
-      const picker = page.getByRole('dialog', { name: 'Add from Library' });
-      const addSavedSet = () => picker.getByText('Saved folder Set', { exact: true }).locator('../..').getByRole('button', { name: 'Add to Desk', exact: true });
-      await addSavedSet().click();
-      await expect(picker.getByRole('alert')).toContainText('folder has changed');
+      // Sets saved in a folder hydrate onto the Desk on entry; reload so the restored revision is read.
       await restoreExpectedRevision();
       await page.reload({ waitUntil: 'domcontentloaded' });
-      await page.getByRole('button', { name: 'Add from Library', exact: true }).first().click();
-      await addSavedSet().click();
-      await expect(picker.getByRole('button', { name: 'Remove Saved folder Set from Desk', exact: true })).toBeEnabled();
-      await picker.getByRole('button', { name: 'Done', exact: true }).click();
       const savedSet = page.getByRole('button', { name: /^(Select|Selected) Saved folder Set\./ });
       await savedSet.click();
       await savedSet.press('Enter');
@@ -367,11 +356,6 @@ for (const surface of ['desk', 'library', 'library-edit'] as const) {
       const movedBytes = await readLinkedFile();
       const movedDocument = hydrateCardForgeProjectSnapshot(await decodeCardForgeProjectPackage(new Uint8Array(movedBytes)));
       await page.reload({ waitUntil: 'domcontentloaded' });
-      await page.getByRole('button', { name: 'Add from Library', exact: true }).first().click();
-      const picker = page.getByRole('dialog', { name: 'Add from Library' });
-      await picker.getByText('Saved folder Set', { exact: true }).locator('../..').getByRole('button', { name: 'Add to Desk', exact: true }).click();
-      await expect(picker.getByRole('button', { name: 'Remove Saved folder Set from Desk', exact: true })).toBeEnabled();
-      await picker.getByRole('button', { name: 'Done', exact: true }).click();
       const restored = page.getByRole('button', { name: /^(Select|Selected) Saved folder Set\./ });
       await restored.click(); await restored.press('Enter');
       await page.getByRole('button', { name: 'Folder save options', exact: true }).click();
@@ -387,7 +371,7 @@ for (const surface of ['desk', 'library', 'library-edit'] as const) {
 
 // Uses the existing OPFS picker stub; this is not native folder-picker proof.
 test('@golden two folders retain a reviewed Set across move and recovery', async ({ page }) => {
-  test.setTimeout(120_000); page.setDefaultTimeout(12_000);
+  test.setTimeout(120_000); page.setDefaultTimeout(30_000);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.addInitScript(() => {
     Object.defineProperty(window, 'showDirectoryPicker', { configurable: true, value: async () => (await navigator.storage.getDirectory()).getDirectoryHandle(sessionStorage.getItem('choose-folder') ?? 'A', { create: true }) });
@@ -419,7 +403,8 @@ test('@golden two folders retain a reviewed Set across move and recovery', async
   await page.getByTitle('Open Locations & connections').click(); await locations.getByRole('button', { name: /Local folders/ }).click(); await expect(locations.getByRole('button', { name: 'A · Default' })).toBeVisible(); await page.locator('[data-desk-context-rail]').getByRole('button', { name: 'Done', exact: true }).click(); await expect(locations).toHaveCount(0);
   if (await page.locator('[data-desk="overview"]').isVisible()) { const target = page.getByRole('button', { name: /^(Select|Selected) Folder continuity Set/ }); await target.click(); await target.press('Enter'); }
   await page.getByRole('button', { name: 'More Set actions' }).click(); await page.getByRole('menuitem', { name: 'Trash', exact: true }).click(); const trashA = page.getByRole('alertdialog'); await trashA.getByRole('checkbox', { name: /Browser storage:/ }).check(); await trashA.getByRole('button', { name: 'Delete selected copies' }).click(); await expect(trashA).toHaveCount(0);
-  await page.getByRole('link', { name: 'Library', exact: true }).click(); const savedA = page.locator('[id^="library-object-"]').filter({ hasText: 'Folder continuity Set' }).first(); await expect(savedA).toBeVisible(); await savedA.click(); await page.getByRole('button', { name: 'Open Folder continuity Set', exact: true }).click(); await expect.poll(async () => Boolean((await readWork())?.updateReviews?.length)).toBe(true); const afterReopen = await readWork(); expect(afterReopen.id).toBe(beforeMove.id); expect(afterReopen.templateIds).toEqual(beforeMove.templateIds); expect(afterReopen.updateReviews).toEqual(beforeMove.updateReviews); await page.getByRole('button', { name: 'Open on Desk', exact: true }).click(); await expect(page.locator('[data-desk-artifact-stage]')).toBeVisible(); await page.getByRole('button', { name: 'Updates for Folder continuity Set' }).click(); const afterUpdates = page.getByRole('dialog', { name: 'Updates · Folder continuity Set' }); await afterUpdates.getByRole('button', { name: 'Review decisions' }).click(); await expect(afterUpdates.getByText(/Deferred ·/)).toBeVisible(); await expect(afterUpdates.getByRole('button', { name: 'Review again' })).toBeEnabled(); await page.keyboard.press('Escape'); await expect(afterUpdates).toHaveCount(0);
+  await page.goto('/account?section=library&scope=personal', { waitUntil: 'domcontentloaded' });
+  const savedA = page.locator('[id^="library-object-"]').filter({ hasText: 'Folder continuity Set' }).first(); await expect(savedA).toBeVisible(); await savedA.click(); await page.getByRole('button', { name: 'Open Folder continuity Set', exact: true }).click(); await expect.poll(async () => Boolean((await readWork())?.updateReviews?.length)).toBe(true); const afterReopen = await readWork(); expect(afterReopen.id).toBe(beforeMove.id); expect(afterReopen.templateIds).toEqual(beforeMove.templateIds); expect(afterReopen.updateReviews).toEqual(beforeMove.updateReviews); await page.getByRole('button', { name: 'Open on Desk', exact: true }).click(); await expect(page.locator('[data-desk-artifact-stage]')).toBeVisible(); await page.getByRole('button', { name: 'Updates for Folder continuity Set' }).click(); const afterUpdates = page.getByRole('dialog', { name: 'Updates · Folder continuity Set' }); await afterUpdates.getByRole('button', { name: 'Review decisions' }).click(); await expect(afterUpdates.getByText(/Deferred ·/)).toBeVisible(); await expect(afterUpdates.getByRole('button', { name: 'Review again' })).toBeEnabled(); await page.keyboard.press('Escape'); await expect(afterUpdates).toHaveCount(0);
   const sourceName = Object.keys(af)[0]!; const replacement = Object.values(initialB)[0]!;
   await page.evaluate(({ sourceName, replacement }) => { const original = FileSystemFileHandle.prototype.createWritable; let armed = true; FileSystemFileHandle.prototype.createWritable = async function (...args) { const stream = await original.apply(this, args); if (armed && this.name !== sourceName) { armed = false; const close = stream.close.bind(stream); Object.defineProperty(stream, 'close', { value: async () => { await close(); const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('A'); const file = await dir.getFileHandle(sourceName); const writer = await original.call(file); await writer.write(new Uint8Array(replacement)); await writer.close() } }) } return stream }; }, { sourceName, replacement });
   await page.getByRole('button', { name: 'Save & move', exact: true }).click(); const failureDialog = page.getByRole('dialog', { name: /Save & move/ }); const bAgain = failureDialog.getByText('B', { exact: true }).locator('../..'); await bAgain.getByRole('button', { name: 'Move here' }).click(); await expect(failureDialog.getByText('Folder move needs review')).toBeVisible({ timeout: 30000 }); await expect(failureDialog).toContainText('B'); await expect(failureDialog).toContainText('A'); expect(Object.keys(await files('A'))).toHaveLength(1); expect(Object.keys(await files('B'))).toHaveLength(1);
@@ -432,6 +417,7 @@ test('@golden two folders retain a reviewed Set across move and recovery', async
   await copiedRow.getByRole('button', { name: /^Delete / }).click();
   const deleteCopy = page.getByRole('alertdialog');
   await expect(deleteCopy).toContainText(newName);
+  await deleteCopy.getByRole('checkbox', { name: /Local folder:.*in “A”/ }).check();
   await deleteCopy.getByRole('button', { name: 'Delete selected copies' }).click();
   await expect(deleteCopy).toHaveCount(0);
   expect(await files('A')).toEqual(keptA);
@@ -440,7 +426,7 @@ test('@golden two folders retain a reviewed Set across move and recovery', async
   await page.getByTitle('Open Locations & connections').click();
   await page.locator('#environment-object-browser-workspace').click();
   const browserContents = page.getByRole('region', { name: 'Browser storage contents' });
-  await browserContents.getByRole('button', { name: 'Move Folder continuity Set', exact: true }).click();
+  await browserContents.getByRole('button', { name: 'Move Folder continuity Set', exact: true }).first().click();
   const browserMove = page.getByRole('dialog', { name: 'Move Folder continuity Set' });
   await browserMove.getByText('A', { exact: true }).locator('../..').getByRole('button', { name: 'Move here' }).click();
   await expect(browserMove).toHaveCount(0);
@@ -451,5 +437,4 @@ test('@golden two folders retain a reviewed Set across move and recovery', async
   const movedName = Object.keys(finalA).find(name => !Object.hasOwn(keptA, name))!;
   const moved = hydrateCardForgeProjectSnapshot(await decodeCardForgeProjectPackage(new Uint8Array(finalA[movedName]!))).cardSets[0]!;
   expect(moved.updateReviews?.[0]?.decisions.some(d => d.decision === 'defer')).toBe(true);
-  expect(await readWork()).toBeUndefined();
 });

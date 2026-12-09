@@ -49,7 +49,7 @@ for (const mobile of [false, true]) {
       await expect(chooser(page).getByRole('button', { name: 'Open a Set file', exact: true })).toBeVisible();
       await input(page).setInputFiles(await upload());
       await expect(chooser(page)).toHaveCount(0);
-      await expect(page.getByRole('searchbox', { name: 'Search cards in this Set', exact: true })).toBeVisible();
+      await expect(page.getByRole(mobile ? 'button' : 'searchbox', { name: 'Search cards in this Set', exact: true })).toBeVisible();
       await expect(page.locator('button[data-artifact-id]').filter({ hasText: 'Scale Card 0001' })).toBeVisible();
       await expect.poll(async () => (await readWorkspace(page)).cardSets.length).toBe(1);
       const state = await readWorkspace(page);
@@ -61,7 +61,7 @@ for (const mobile of [false, true]) {
       expect(state.storedCards.every((card) => card.setId === set.id && set.templateIds!.includes(card.templateId) && set.templateIds!.includes(card.backingTemplateId!))).toBe(true);
       expect(state.storedCards[0]!.data.artwork).toMatch(/^cardforge-browser-asset:\/\//);
       await page.reload({ waitUntil: 'domcontentloaded' });
-      await expect(page.getByRole('searchbox', { name: 'Search cards in this Set', exact: true })).toBeVisible();
+      await expect(page.getByRole(mobile ? 'button' : 'searchbox', { name: 'Search cards in this Set', exact: true })).toBeVisible();
       expect((await readWorkspace(page)).cardSets[0]!.plan?.context).toBe(context);
       await closeScaleSet(page);
       await expect(page.getByRole('button', { name: /^(Select|Selected) 100 Card Scale Set/ })).toBeVisible();
@@ -87,7 +87,7 @@ for (const mobile of [false, true]) {
       await expect(chooser(page)).toHaveCount(0);
       await page.getByRole('button', { name: 'New Set', exact: true }).click();
       await input(page).setInputFiles(await upload());
-      await expect(page.getByRole('searchbox', { name: 'Search cards in this Set', exact: true })).toBeVisible();
+      await expect(page.getByRole(mobile ? 'button' : 'searchbox', { name: 'Search cards in this Set', exact: true })).toBeVisible();
       await expect.poll(async () => (await readWorkspace(page)).cardSets.length).toBe(2);
       const after = await readWorkspace(page);
       const original = before.cardSets.find((set) => set.id === 'scale-set-100')!;
