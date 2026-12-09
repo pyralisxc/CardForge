@@ -66,7 +66,7 @@ import {
 } from '../model/desk';
 import { DeskContextRail } from './DeskContextRail';
 import { DeskQuickActions } from './DeskQuickActions';
-import { guideChipLabel, useGuide } from '@/features/guide/client';
+import { guideChipLabel, useGuide, type GuideStepId } from '@/features/guide/client';
 import { DeskOverviewSurface } from './DeskOverviewSurface';
 import { FocusedWorkSurface } from './FocusedWorkSurface';
 import { DeskPipelineTool } from './DeskPipelineTool';
@@ -185,6 +185,8 @@ function DeskContent({
   storageConnections,
 }: DeskProps) {
   const artifactSceneRef = useRef<ArtifactSceneHandle>(null);
+  // The Guide needs Desk state that the controller below produces, and the controller reports Guide events.
+  const guideCompleteRef = useRef<(id: GuideStepId) => void>(() => undefined);
   const transitionToDesk = useCallback((commit: () => void) => {
     if (artifactSceneRef.current) artifactSceneRef.current.returnToDesk(commit);
     else commit();
@@ -375,6 +377,7 @@ function DeskContent({
     workTemplate,
     zones,
   } = useDeskController({
+    onPublishedSetCreated: () => guideCompleteRef.current('start-deck'),
     protectedEditWorkId: artifactEditSession?.scope === persistenceScope ? artifactEditItem?.id : null,
     cardEditDirty: cardEdit.dirty,
     requestCardEditExit: requestCardEditHistoryExit,
@@ -405,6 +408,10 @@ function DeskContent({
   const presentedWork = retainedEditItem && !visibleWork.some((item) => item.id === retainedEditItem.id)
     ? [...visibleWork, retainedEditItem] : visibleWork;
   const guide = useGuide({ scope: persistenceScope, canInvite: !projection.isLoading && Math.max(workItems.length, presentedWork.length) === 0 });
+  const completeGuideStep = guide.complete;
+  guideCompleteRef.current = completeGuideStep;
+  const openSetOnDesk = Boolean(focusedLocalSetId);
+  useEffect(() => { if (openSetOnDesk) completeGuideStep('open-set'); }, [completeGuideStep, openSetOnDesk]);
   const primarySelectedSet = visibleWork.find((item) => selectedDeskIds.includes(item.id)) ?? null;
   const creatorSurface = deriveCreatorSurfaceContext({
     session: interactionSession,
@@ -753,7 +760,7 @@ function DeskContent({
               onEditDraftChange={cardEdit.setDraft}
               onSaveArtifact={(card) => {
                 const result = cardEdit.save(card);
-                if (result.kind === 'saved') { finishArtifactEdit(); return true; }
+                if (result.kind === 'saved') { completeGuideStep('edit-card'); finishArtifactEdit(); return true; }
                 toast({ title: 'Card was not updated', description: result.message, variant: 'destructive' });
                 return false;
               }}

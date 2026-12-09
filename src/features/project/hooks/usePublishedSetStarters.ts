@@ -9,11 +9,14 @@ import type { PublishedSetCatalogItem } from '@/domain/publishedSets';
 interface UseHomePublishedSetStartersOptions {
   focusCreatedSet: (setId: string) => void;
   refreshLibrary: () => void;
+  /** Fired after a starter copy actually exists (Guide step 1). */
+  onCreated?: (setId: string) => void;
 }
 
 export function usePublishedSetStarters({
   focusCreatedSet,
   refreshLibrary,
+  onCreated,
 }: UseHomePublishedSetStartersOptions) {
   const { toast } = useToast();
   const [createOpen, setCreateOpen] = useState(false);
@@ -44,6 +47,7 @@ export function usePublishedSetStarters({
     try {
       const result = await createPublishedSetCopy({ packageUrl: set.packageUrl, expectedName: set.name });
       focusCreatedSet(result.setId);
+      onCreated?.(result.setId);
       setCreateOpen(false);
       refreshLibrary();
       toast({

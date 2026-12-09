@@ -76,6 +76,7 @@ interface DeskControllerOptions {
   initialReturnContextKey?: string | null;
   accessStatus?: DeskAccountStatus;
   securityStatus?: DeskAccountStatus;
+  onPublishedSetCreated?: (setId: string) => void;
 }
 
 export function useDeskController({
@@ -92,6 +93,7 @@ export function useDeskController({
   initialReturnContextKey,
   accessStatus,
   securityStatus,
+  onPublishedSetCreated,
 }: DeskControllerOptions) {
   const { toast } = useToast();
   const workspaceUpdates = useWorkspaceUpdates();
@@ -601,6 +603,7 @@ export function useDeskController({
   const publishedSetStarters = usePublishedSetStarters({
     focusCreatedSet: (setId) => { focusWorkContext(`set:${setId}`, setId); },
     refreshLibrary: projection.refresh,
+    onCreated: onPublishedSetCreated,
   });
   const { openCreateMenu, setCreateOpen } = publishedSetStarters;
 

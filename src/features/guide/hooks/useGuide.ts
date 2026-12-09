@@ -51,6 +51,8 @@ export function useGuide({ scope, canInvite }: { scope: string; canInvite: boole
     void updateProjectPreference<GuideState>(key, (current) => reduce(parseGuideState(current))).then(setState).catch(() => {});
   }, [key]);
 
+  const complete = useCallback((id: GuideStepId) => apply((current) => completeStep(current, id)), [apply]);
+
   return useMemo(() => ({
     state,
     welcomeVisible: readable && canInvite && state.welcome === 'pending',
@@ -59,8 +61,8 @@ export function useGuide({ scope, canInvite }: { scope: string; canInvite: boole
     declineWelcome: () => apply(dismissWelcome),
     openPanel: () => setPanelOpen(true),
     closePanel: () => setPanelOpen(false),
-    complete: (id) => apply((current) => completeStep(current, id)),
+    complete,
     skip: (id) => apply((current) => skipStep(current, id)),
     reopen: (id) => apply((current) => reopenStep(current, id)),
-  }), [apply, canInvite, panelOpen, readable, state]);
+  }), [apply, canInvite, complete, panelOpen, readable, state]);
 }
