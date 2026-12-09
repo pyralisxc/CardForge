@@ -1,3 +1,4 @@
+import { trimEdgeChar } from '@/shared/text';
 export interface ContentTaxonomyOption {
   id: string;
   label: string;
@@ -52,11 +53,7 @@ const contentTagSet = new Set<string>([
 
 const normalizeTaxonomyTag = (value: unknown): string => (
   typeof value === 'string'
-    ? value
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '')
+    ? trimEdgeChar(value.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-'), '-')
       .slice(0, 40)
     : ''
 );
