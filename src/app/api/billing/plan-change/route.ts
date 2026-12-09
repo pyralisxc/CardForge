@@ -5,20 +5,15 @@ import type Stripe from 'stripe';
 
 import {
   discoverAccountBilling,
-  getBillingConfigStatus,
-  normalizeProductAccessOffering,
   type ProductAccessOffering,
 } from '@/features/billing/server';
+import { getBillingConfigStatusWithCatalog, getProductAccessPriceId } from '@/features/billing/server/planCatalogServer';
 import { syncSubscriptionAccess } from '@/features/billing/server/syncSubscriptionAccess';
 import { isClerkAuthConfigured } from '@/features/account/server';
 import { createApiErrorResponse, createNoStoreJsonResponse } from '@/infrastructure/http/apiResponses';
 import { createStripeClient } from '@/features/billing/server/stripeClient';
 
 export const dynamic = 'force-dynamic';
-
-const priceIdFor = (offering: ProductAccessOffering) => offering === 'designer_pass'
-  ? process.env.STRIPE_DESIGNER_PASS_PRICE_ID!
-  : process.env.STRIPE_CREATOR_PASS_PRICE_ID!;
 
 const billingFailure = (message: string, nextAction: string) => createApiErrorResponse(
   409,
@@ -49,7 +44,7 @@ export async function POST(request: Request) {
     const offering = normalizeProductAccessOffering(body.offering);
     if (!offering) return createApiErrorResponse(400, 'billing_plan_change_failed', 'Choose a valid CardForge plan.');
 
-    const config = getBillingConfigStatus();
+    const config = await getBillingConfigStatusWithCatalog();
     if (!(offering === 'designer_pass' ? config.designerPassConfigured : config.productAccessConfigured)) {
       return createApiErrorResponse(503, 'billing_not_configured', 'Plan changes are temporarily unavailable.', { nextAction: 'Try again later or contact CardForge support.' });
     }
@@ -81,7 +76,10 @@ export async function POST(request: Request) {
     const upgrade = offering === 'designer_pass';
     // Upgrades are invoiced now; downgrades credit the next invoice.
     const prorationBehavior = upgrade ? 'always_invoice' as const : 'create_prorations' as const;
-    const newPriceId = priceIdFor(offering);
+    const newPriceId = await getProductAccessPriceId(offering);
+    if (!newPriceId) {
+      return createApiErrorResponse(503, 'billing_not_configured', 'Plan changes are temporarily unavailable.', { nextAction: 'Try again later or contact CardForge support.' });
+    }
     const requestedDate = typeof body.prorationDate === 'number' && Number.isFinite(body.prorationDate) ? Math.floor(body.prorationDate) : null;
     const prorationDate = requestedDate && Math.abs(Date.now() / 1000 - requestedDate) < 15 * 60 ? requestedDate : Math.floor(Date.now() / 1000);
 
