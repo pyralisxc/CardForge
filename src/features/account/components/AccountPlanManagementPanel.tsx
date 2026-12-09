@@ -5,7 +5,7 @@ import { CheckCircle2, CreditCard } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { markSignUpIntent } from '@/features/analytics/client/tracking';
-import { AccountBillingActions } from '@/features/billing/client/account';
+import { AccountBillingActions, PlanSwitchPanel } from '@/features/billing/client/account';
 import { AccountMcpUsageSection } from '@/features/mcp-usage/client/account';
 import { PlanChoiceGrid, type McpAllowance, type McpUsagePlanKey } from '@/features/mcp-usage/client/plans';
 import { createAuthRouteHref } from '@/infrastructure/auth/clerk';
@@ -52,6 +52,7 @@ export function AccountPlanManagementPanel({
   downloadLabel,
   effectiveSignedIn,
   initialPlanIntent,
+  onPlanChanged,
   planLabel,
   plans,
   showCheckout,
@@ -65,6 +66,7 @@ export function AccountPlanManagementPanel({
   downloadLabel: string;
   effectiveSignedIn: boolean;
   initialPlanIntent: 'creator' | 'designer' | null;
+  onPlanChanged?: () => void;
   planLabel: string;
   plans: McpAllowance[];
   showCheckout: boolean;
@@ -144,6 +146,17 @@ export function AccountPlanManagementPanel({
             </div>
           </div>
         </div>
+
+        {canManageBilling && (currentPlanKey === 'creator' || currentPlanKey === 'designer') ? (
+          <PlanSwitchPanel
+            currentPlan={currentPlanKey}
+            onPlanChanged={onPlanChanged}
+            planNames={{
+              creator: plans.find((plan) => plan.planKey === 'creator')?.displayName ?? 'Creator Pass',
+              designer: plans.find((plan) => plan.planKey === 'designer')?.displayName ?? 'Designer Pass',
+            }}
+          />
+        ) : null}
 
         <details className="group mt-5 border-t border-[var(--cf-border-subtle)] pt-1" open={Boolean(initialPlanIntent) && !canExportClean}>
           <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-3 text-left [&::-webkit-details-marker]:hidden">

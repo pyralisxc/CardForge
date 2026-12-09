@@ -156,6 +156,7 @@ export function AccountPlanBillingUtility({
         downloadLabel={downloadLabel}
         effectiveSignedIn={signedIn}
         initialPlanIntent={initialPlanIntent}
+        onPlanChanged={onRetryEntitlement}
         planLabel={planLabel}
         plans={plans}
         showCheckout={projection.showCheckout}
