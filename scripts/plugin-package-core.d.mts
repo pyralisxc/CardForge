@@ -1,5 +1,5 @@
 export function buildPluginArchive(
-  product: 'studio' | 'owner',
+  product: 'studio' | 'owner' | 'contributor',
   environment: 'production' | 'preview',
 ): Promise<{
   bytes: Buffer;

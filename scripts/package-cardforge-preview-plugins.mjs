@@ -7,6 +7,7 @@ if (process.argv.length > 3 || process.argv[2]?.startsWith('--')) throw new Erro
 const prepared = await Promise.all([
   buildPluginArchive('studio', 'preview'),
   buildPluginArchive('owner', 'preview'),
+  buildPluginArchive('contributor', 'preview'),
 ]);
 const dir = path.resolve(process.cwd(), process.argv[2] || 'dist/plugins');
 await mkdir(dir, { recursive: true });

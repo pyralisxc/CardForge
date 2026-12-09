@@ -1,0 +1,43 @@
+{
+  "name": "cardforge-contributor",
+  "version": "0.1.0",
+  "description": "Submit Templates to CardForge Forge Review, read reviewer feedback, and draft marketing campaigns as a CardForge Contributor.",
+  "author": {
+    "name": "Cameron Locke",
+    "url": "https://cardforges.com"
+  },
+  "homepage": "https://cardforges.com/contributors",
+  "repository": "https://github.com/pyralisxc/CardForge",
+  "keywords": [
+    "contributor",
+    "forge-review",
+    "pipeline",
+    "campaigns",
+    "marketing",
+    "cardforge"
+  ],
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "CardForge Contributor",
+    "shortDescription": "Contribute to CardForge",
+    "longDescription": "Submit your finished CardForge Templates to Forge Review, read reviewer feedback on exact revisions, vote and heart in the Pipeline, and draft marketing campaign packages, all within the scopes the CardForge Owner has granted your account. Installing this plugin grants no access. Design Templates and Sets with the separate CardForge Studio plugin.",
+    "developerName": "Cameron Locke",
+    "category": "Productivity",
+    "capabilities": [
+      "Write"
+    ],
+    "websiteURL": "https://cardforges.com",
+    "privacyPolicyURL": "https://cardforges.com/privacy",
+    "termsOfServiceURL": "https://cardforges.com/terms",
+    "defaultPrompt": [
+      "Submit my finished Template to Forge Review.",
+      "Show reviewer feedback on my submission.",
+      "Draft a marketing campaign for my set."
+    ],
+    "brandColor": "#8A5A2B",
+    "supportURL": "https://cardforges.com/contact?kind=support",
+    "logo": "./assets/logo.png",
+    "composerIcon": "./assets/icon.png"
+  }
+}

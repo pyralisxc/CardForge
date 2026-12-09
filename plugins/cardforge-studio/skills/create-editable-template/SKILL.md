@@ -5,7 +5,38 @@ description: Design and refine an editable CardForge Template with native fields
 
 # Design editable CardForge Templates
 
-Use this skill when the user is designing the reusable visual structure of a card. Keep the work native, editable, and visually reviewable rather than flattening the design into an image.
+Use this skill when the user is designing the reusable visual structure of a card. Keep the work native, editable, and visually reviewable rather than flattening the design into an image. The goal is a Template that looks finished and professional, not a prototype.
+
+## Quality bar: plan with the user, then build from real resources
+
+A thin Template (flat rectangles, one font, default colors, empty slots) is a failure even when it technically saves. Before the first write:
+
+1. **Plan with the user.** Ask only what the request leaves open: what the card is for, game or brand tone, exact size or print format, and what the user already has (logo, frame, artwork, fonts, colors). Summarize the plan in a few lines and get approval. If the user clearly delegates the creative choices, say so and use `decisionMode: "delegated"`; otherwise record `"confirmed"` after they approve.
+2. **Use what exists, in this order:** (a) assets the user provided, (b) CardForge library assets, found with `search_studio_library` (frames, borders, textures, dividers, icons, fonts, styles, existing Templates), (c) native Studio structure: layered shapes, grouped regions, real typography hierarchy, color palette, borders, shadows, rounded corners. Reuse a published Template or style as a starting point when one fits.
+3. **Create new artwork only when the user asks for it and has planned it** (what subject, how many pieces, which slot). Never generate art unprompted to fill a slot. A slot with no approved asset gets a tasteful native treatment or an editable image field the user fills later, not filler art.
+4. **Compose with intent.** Establish a clear visual hierarchy (title, art, rules/body, stats), consistent margins, contrast that stays readable, two fonts at most, and a palette of three to five colors taken from the plan. Name every meaningful element and bind every editable field.
+5. **Review visually, then improve once.** After the first build, call `preview_template_draft`, compare it against the plan, fix spacing, alignment, contrast, and placeholder look, and preview again before showing it as done. Say honestly what is still plain.
+
+## Production plan shape
+
+`create_editable_template` needs a complete `productionPlan`. Minimal valid example:
+
+```json
+{
+  "version": 1,
+  "decisionMode": "confirmed",
+  "purpose": "Fantasy monster cards for a tabletop card game",
+  "deliverable": "Print-ready poker-size card front",
+  "outputSize": { "width": 63, "height": 88, "unit": "mm" },
+  "visualDirection": { "summary": "Weathered parchment with a gold frame", "palette": ["#2b1d12", "#c9a24b", "#f2e6c9"], "typography": ["Cinzel headings", "Lora body"] },
+  "editableFieldKeys": ["name", "art", "rules"],
+  "assets": [
+    { "id": "frame", "name": "Gold frame", "kind": "frame", "role": "Card frame", "source": "cardforge-library", "quantity": 1, "status": "selected", "assetId": "<library asset id>", "binding": "template.border" }
+  ]
+}
+```
+
+`decisionMode` is `confirmed` (the user approved the plan) or `delegated` (the user handed over the decisions). `source` is one of `cardforge-library`, `cardforge-output`, `user-provided`, `custom-generated`, `placeholder`. A selected library asset needs its `assetId`; a selected custom-generated asset needs an `assetUrl`, otherwise keep it `needed`. Every key in `editableFieldKeys` needs a matching field contract.
 
 ## Core composition rule
 
@@ -17,9 +48,9 @@ Keep the construction simple:
 
 When a selected frame already draws a title plate, rules box, stat region, or other boundary, do **not** add another decorative border around the text inside it. Keep that text transparent and borderless unless the user explicitly wants another panel.
 
-For fixed main art, target the intended native image element with `binding: element.image`. Prefer `attach_template_artworks` when more than one asset or target is changing; it normalizes and binds the complete batch in one revision. `attach_template_artwork` remains supported for a single legacy attachment. Never treat storage success as proof of visual health: after a meaningful Template change, call `preview_template_draft` to verify placement and decode/render health through the canonical CardForge renderer. Keep its displayed image as visual evidence and its separate revision-bound Studio URL as the exact handoff/navigation target. Check displayImages: reduced displays preserve the full composition but are not byte-identical to the canonical artifact described by renderArtifact.
+For fixed main art, target the intended native image element with `binding: element.image`. Prefer `attach_template_artworks` when more than one asset or target is changing. Never treat storage success as proof of visual health: after a meaningful Template change, call `preview_template_draft` to verify placement and rendering through the canonical CardForge renderer. Check displayImages: reduced displays preserve the full composition but are not byte-identical to the canonical artifact described by renderArtifact.
 
-CardForge normalizes raster Studio artwork to private WebP storage. An incoming individual raster attachment must be 2.4 MB or smaller before normalization and no source dimension may exceed 8192 px. Large transparent full-card frame PNGs are common failure candidates even when their width/height is reasonable; optimize them first rather than repeatedly retrying an oversized payload. PNG, JPEG, and WebP are decoded and normalized through the same server path before storage.
+CardForge normalizes raster artwork to private WebP storage. An individual raster attachment must be 2.4 MB or smaller before normalization and no dimension may exceed 8192 px. Optimize large transparent full-card frames before attaching.
 
 ## Efficient revision workflow
 
