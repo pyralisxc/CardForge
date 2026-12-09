@@ -72,11 +72,20 @@ import { DeskDialogs } from './DeskDialogs';
 import { useDeskController } from '../hooks/useDeskController';
 import styles from './Desk.module.css';
 
-const DeskToolLoading = () => (
-  <div role="status" aria-live="polite" className="flex min-h-0 flex-1 items-center justify-center p-6 text-sm text-[var(--cf-text-muted)]">
-    Loading workspace tools…
-  </div>
-);
+// Tool chunks usually arrive in well under half a second; showing text right
+// away makes opening Output flash a placeholder. Only show it if loading drags.
+const DeskToolLoading = () => {
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setVisible(true), 400);
+    return () => window.clearTimeout(timer);
+  }, []);
+  return (
+    <div role="status" aria-live="polite" className="flex min-h-0 flex-1 items-center justify-center p-6 text-sm text-[var(--cf-text-muted)]">
+      {visible ? 'Loading workspace tools…' : null}
+    </div>
+  );
+};
 
 const PipelineContributionPanel = dynamic(() => import(
   '@/features/pipeline/client/contribution-panel'

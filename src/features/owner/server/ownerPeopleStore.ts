@@ -1,7 +1,7 @@
 import { clerkClient } from '@clerk/nextjs/server';
 
 import { mapOwnerAccountSummary, resolveAccountEntitlement } from '@/features/account/server';
-import { resolveOwnerAccess } from '@/domain/entitlements';
+import { resolveOwnerAccess, verifiedEmailAddresses } from '@/domain/entitlements';
 import {
   fetchContributorProfileRowsForOwner,
   type ContributorProfileRow,
@@ -87,7 +87,7 @@ const mapPerson = (
   submissionCounts: Map<string, SubmissionCounts>,
 ): OwnerPerson => {
   const account = mapOwnerAccountSummary(user);
-  const emailAddresses = user.emailAddresses.map((address) => address.emailAddress).filter(Boolean);
+  const emailAddresses = verifiedEmailAddresses(user.emailAddresses);
   const ownerAccess = resolveOwnerAccess({
     authConfigured: true,
     isSignedIn: true,

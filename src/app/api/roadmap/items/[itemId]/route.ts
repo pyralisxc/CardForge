@@ -1,7 +1,7 @@
 import { currentUser } from '@clerk/nextjs/server';
 
 import { createApiErrorResponse, createNoStoreJsonResponse } from '@/infrastructure/http/apiResponses';
-import { resolveOwnerAccess } from '@/domain/entitlements';
+import { resolveOwnerAccess, verifiedEmailAddresses } from '@/domain/entitlements';
 import { deleteContributorRoadmapItem, getRoadmapEditItem, RoadmapStoreError } from '@/features/roadmap/server';
 import { AccountIdentityUnavailableError, AccountToolAccessError, getCurrentAccountToolAccess } from '@/features/account/server';
 import { ContributorAccessStoreError, hasContributionScope, readContributorCapabilities } from '@/features/contributor-access/server';
@@ -64,7 +64,7 @@ export async function DELETE(
       );
     }
 
-    const emailAddresses = user.emailAddresses.map((email) => email.emailAddress);
+    const emailAddresses = verifiedEmailAddresses(user.emailAddresses);
     const ownerAccess = resolveOwnerAccess({
       authConfigured: true,
       isSignedIn: true,

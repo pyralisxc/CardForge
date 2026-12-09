@@ -136,6 +136,7 @@ export function AccountPlanManagementPanel({
               plans={plans}
               currentPlanKey={currentPlanKey}
               creatorHref={creatorHref}
+              accessAlreadyActive={effectiveSignedIn && !canManageBilling && !showCheckout && canExportClean}
               designerHref={designerHref}
               featuredPlanKey={initialPlanIntent ?? 'creator'}
             />

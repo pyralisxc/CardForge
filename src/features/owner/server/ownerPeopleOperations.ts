@@ -1,6 +1,6 @@
 import { clerkClient } from '@clerk/nextjs/server';
 
-import { resolveOwnerAccess } from '@/domain/entitlements';
+import { resolveOwnerAccess, verifiedEmailAddresses } from '@/domain/entitlements';
 import {
   buildOwnerAccountMetadataPatch,
   mapOwnerAccountSummary,
@@ -180,11 +180,11 @@ export const updateOwnerPerson = async (
       const targetOwnerAccess = resolveOwnerAccess({
         authConfigured: true,
         isSignedIn: true,
-        emailAddresses: user.emailAddresses.map((address) => address.emailAddress),
+        emailAddresses: verifiedEmailAddresses(user.emailAddresses),
         publicMetadata: user.publicMetadata,
         privateMetadata: user.privateMetadata,
       });
-      const emailAddresses = user.emailAddresses.map((address) => address.emailAddress);
+      const emailAddresses = verifiedEmailAddresses(user.emailAddresses);
       const environmentContributor = hasEnvironmentContributorGrant(emailAddresses);
       const effectiveContributor = resolveAccountEntitlement({ authConfigured: true, isSignedIn: true,
         emailAddresses, privateMetadata: user.privateMetadata, ownerAccess: targetOwnerAccess }).authorities.contributor;
@@ -356,7 +356,7 @@ export const deleteOwnerPerson = async (
   const targetOwnerAccess = resolveOwnerAccess({
     authConfigured: true,
     isSignedIn: true,
-    emailAddresses: user.emailAddresses.map((address) => address.emailAddress),
+    emailAddresses: verifiedEmailAddresses(user.emailAddresses),
     publicMetadata: user.publicMetadata,
     privateMetadata: user.privateMetadata,
   });
