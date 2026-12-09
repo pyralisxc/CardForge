@@ -9,6 +9,7 @@ import {
 } from '@/features/billing/server';
 import type { BillingOffering, ClassifiedBillingPurpose } from '@/features/billing/server';
 import { createApiErrorResponse, createNoStoreJsonResponse } from '@/infrastructure/http/apiResponses';
+import { createStripeClient } from '@/features/billing/server/stripeClient';
 
 const getStripeObjectId = (value: string | { id: string } | null): string | null => {
   if (!value) return null;
@@ -153,7 +154,7 @@ export async function processStripeWebhook(request: Request) {
   let event: Stripe.Event;
   let stripe: Stripe;
   try {
-    stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
+    stripe = createStripeClient();
     event = stripe.webhooks.constructEvent(
       await request.text(),
       signature,

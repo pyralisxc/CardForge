@@ -6,6 +6,7 @@ import Stripe from 'stripe';
 import { resolveWithTimeout } from '@/shared/asyncTimeout';
 
 import { classifySubscriptionBillingPurpose } from './billingPurpose';
+import { createStripeClient } from '@/features/billing/server/stripeClient';
 
 export interface CreatorPassSubscriptionInput {
   id: string;
@@ -112,7 +113,7 @@ const loadCurrentCreatorPassRevenue = async ({
   stripeSecretKey: string;
   creatorPassPriceId: string;
 }): Promise<CreatorPassRevenueSnapshot> => {
-  const stripe = new Stripe(stripeSecretKey, {
+  const stripe = createStripeClient(stripeSecretKey, {
     maxNetworkRetries: 0,
     timeout: 3500,
   });

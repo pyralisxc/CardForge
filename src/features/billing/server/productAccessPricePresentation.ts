@@ -6,6 +6,7 @@ import { unstable_cache } from 'next/cache';
 import Stripe from 'stripe';
 
 import { resolveWithTimeout } from '@/shared/asyncTimeout';
+import { createStripeClient } from '@/features/billing/server/stripeClient';
 
 export type ProductAccessPricePlan = 'creator' | 'designer';
 
@@ -150,7 +151,7 @@ const loadStripeProductAccessPrices = async ({
   creatorPriceId: string | null;
   designerPriceId: string | null;
 }): Promise<ProductAccessPricePresentationMap> => {
-  const stripe = new Stripe(stripeSecretKey, {
+  const stripe = createStripeClient(stripeSecretKey, {
     maxNetworkRetries: 0,
     timeout: 3500,
   });

@@ -18,6 +18,7 @@ import {
 } from '@/features/billing/server';
 import { createApiErrorResponse, createNoStoreJsonResponse } from '@/infrastructure/http/apiResponses';
 import { getSupabaseServerClient } from '@/infrastructure/database/supabaseServer';
+import { createStripeClient } from '@/features/billing/server/stripeClient';
 
 export async function reconcileBillingState() {
   if (!process.env.STRIPE_SECRET_KEY) {
@@ -30,7 +31,7 @@ export async function reconcileBillingState() {
 
   try {
     const reconciledAt = new Date();
-    const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
+    const stripe = createStripeClient();
     const clerk = await clerkClient();
     const subscriptions: Stripe.Subscription[] = [];
     let startingAfter: string | undefined;
