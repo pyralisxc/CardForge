@@ -4,9 +4,8 @@ import {
   buildPlanHealth,
   stripeModeFromSecretKey,
   type CatalogPrice,
+  type PlanAdminSnapshot,
   type PaidPlanKey,
-  type PlanHealthIssue,
-  type StripeMode,
 } from '@/features/billing/lib/planCatalog';
 import { getResolvedPlanPrices } from '@/features/billing/server/planCatalogServer';
 import { getSupabaseServerClient } from '@/infrastructure/database/supabaseServer';
@@ -15,19 +14,6 @@ export class PlanCatalogAdminError extends Error {
   constructor(message: string, public readonly status: number) {
     super(message);
   }
-}
-
-export interface PlanAdminSnapshot {
-  mode: StripeMode | null;
-  plans: Array<{
-    planKey: PaidPlanKey;
-    priceId: string | null;
-    source: 'link' | 'env' | 'none';
-    retiredPriceIds: string[];
-  }>;
-  catalog: CatalogPrice[];
-  catalogError: string | null;
-  health: PlanHealthIssue[];
 }
 
 const MAX_PAGES = 3;

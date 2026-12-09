@@ -138,3 +138,18 @@ export const buildPlanHealth = ({
   }
   return issues;
 };
+
+/** Shape returned by the owner plan price API and shown in the owner panel. */
+export interface PlanAdminSnapshot {
+  mode: StripeMode | null;
+  plans: Array<{
+    planKey: PaidPlanKey;
+    priceId: string | null;
+    source: 'link' | 'env' | 'none';
+    retiredPriceIds: string[];
+  }>;
+  catalog: CatalogPrice[];
+  catalogError: string | null;
+  health: PlanHealthIssue[];
+}
+

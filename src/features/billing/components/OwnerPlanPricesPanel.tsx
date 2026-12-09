@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/use-toast';
-import type { PlanAdminSnapshot } from '@/features/billing/server/planCatalogAdmin';
+import type { PlanAdminSnapshot } from '@/features/billing/lib/planCatalog';
 import { readApiErrorMessage } from '@/infrastructure/http/clientResponses';
 
 const PLAN_LABELS = { creator: 'Creator', designer: 'Designer' } as const;
