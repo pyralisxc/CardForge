@@ -59,7 +59,7 @@ import { LibraryRevisionQueueControls } from './LibraryRevisionQueueControls';
 import { SharedPipelineTrashCollection } from './SharedPipelineTrashCollection';
 import { LibraryCollection } from './LibraryCollection';
 import { SetTrashDialog } from './SetTrashDialog';
-import { StorageLocationProvider } from './StorageLocationContents';
+import { StorageLocationsTool } from './StorageLocationsTool';
 import {
   LibraryDetailVisual,
   PipelineDetailContent,
@@ -1066,20 +1066,21 @@ export function UnifiedAccountLibrary({ persistenceScope, experience, businessId
         </EnvironmentToolLayer>
       ) : null}
       {activeTool === 'locations' ? (
-        <EnvironmentToolLayer railOwned closeControlRef={toolCloseControl}
+        <StorageLocationsTool
           id="library-locations-title"
           eyebrow="Library tool"
-          title="Locations & connections"
-          summary="Inspect one owner at a time. Changes affect only the named location."
           closeLabel="Close locations and connections"
           onClose={() => runAction(actions[0]!)}
+          closeControlRef={toolCloseControl}
           presentation={activeToolSession?.presentation}
-        >
-          {storageCallback ? <EnvironmentBoundaryNotice title={storageCallback.title} message={storageCallback.message} /> : null}
-          <StorageLocationProvider key={persistenceScope} projection={projection} isSignedIn={isSignedIn} canUseProjectFiles={experience.capabilities.canUseProjectFiles} onDeviceRemoved={() => closeDetail()}>
-            {storageConnections ?? <EnvironmentBoundaryNotice title="Location tools are unavailable" message="CardForge could not compose the location controls. Existing work remains unchanged." />}
-          </StorageLocationProvider>
-        </EnvironmentToolLayer>
+          notice={storageCallback ? <EnvironmentBoundaryNotice title={storageCallback.title} message={storageCallback.message} /> : null}
+          persistenceScope={persistenceScope}
+          projection={projection}
+          isSignedIn={isSignedIn}
+          canUseProjectFiles={experience.capabilities.canUseProjectFiles}
+          onDeviceRemoved={() => closeDetail()}
+          storageConnections={storageConnections}
+        />
       ) : null}
       {activeTool === 'contribute' ? (
         <EnvironmentToolLayer railOwned closeControlRef={toolCloseControl}

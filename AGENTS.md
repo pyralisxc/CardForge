@@ -106,6 +106,7 @@ Closed implementation plans, audits, migration cutovers, and rollout checklists 
 - Node `>=22.17` (`.nvmrc`); `npm ci`, then `npm run dev` (port 9002).
 - While working: `npm run verify:focused` (derives checks from the diff), `npm run lint`, `npm run typecheck`, `npm run test:product`.
 - `npm run verify:full` mirrors the CI `verify` gate (see Verification rules). Browser specs: `npm run smoke:ui` locally, `npm run smoke:preview` / `smoke:hosted` against hosted Preview.
+- Push discipline: every push starts a full CI run and cancels the previous one (about 40% of recent runs were cancelled). Batch commits, run `verify:focused` locally, and push once per logical change. Never push only to re-trigger CI, and keep draft PRs quiet until the work is ready.
 - Migrations are immutable and forward-only: add a new file under `supabase/migrations/`, never edit an applied one (`npm run migrations:check`).
 
 ## Verification rules

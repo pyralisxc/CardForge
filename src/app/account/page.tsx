@@ -211,7 +211,10 @@ export default async function AccountPage({
 
   return (
     <CardForgeAppProviders scope="shell">
-      {activeSection === 'profile' ? (
+      <AccountProjectWorkspaceBoundary persistenceScope={persistenceScope} canUseProjectFiles={entitlement.capabilities.canUseProjectFiles}>
+          <WorkspaceUpdatesBoundary scope={persistenceScope}>
+          <GoogleDrivePreviewWarmupBoundary enabled={entitlement.isSignedIn}>
+            {activeSection === 'profile' ? (
         <AccountProfileEnvironment
           persistenceScope={persistenceScope}
           storageConnections={storageConnections}
@@ -225,10 +228,7 @@ export default async function AccountPage({
           initialOwnerWorkspace={params.ownerWorkspace === 'audience' || params.ownerWorkspace === 'governance' ? params.ownerWorkspace : 'overview'}
           plans={plans}
         />
-      ) : <AccountProjectWorkspaceBoundary persistenceScope={persistenceScope} canUseProjectFiles={entitlement.capabilities.canUseProjectFiles}>
-          <WorkspaceUpdatesBoundary scope={persistenceScope}>
-          <GoogleDrivePreviewWarmupBoundary enabled={entitlement.isSignedIn}>
-            {activeSection === 'library' ? (
+            ) : activeSection === 'library' ? (
               <UnifiedAccountLibrary
                 persistenceScope={persistenceScope}
                 experience={experience}
@@ -269,7 +269,7 @@ export default async function AccountPage({
             )}
           </GoogleDrivePreviewWarmupBoundary>
           </WorkspaceUpdatesBoundary>
-      </AccountProjectWorkspaceBoundary>}
+      </AccountProjectWorkspaceBoundary>
     </CardForgeAppProviders>
   );
 }
