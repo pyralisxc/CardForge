@@ -1,5 +1,6 @@
 "use client";
 
+import { notifyGuideStep } from '@/features/guide/client';
 import type { TemplateSaveReceipt } from '../lib/templateSaveReceipt';
 import { retainTemplatePipelineAttempt, resolveTemplatePipelineAttempt } from '../lib/templatePipelineAttempts';
 import type { ManagedRasterSelection } from '@/features/pipeline/client';
@@ -220,6 +221,7 @@ export function useTemplateLibraryActions({
         toast({ title: 'Template saved locally; ChatGPT sync failed', description: error instanceof Error ? `${error.message} Your browser copy is safe.` : 'Your browser copy is safe, but CardForge could not update its linked ChatGPT working draft.', variant: 'destructive' });
       }
     }
+    notifyGuideStep('template-look');
     return { id: savedTemplateId, template: templateForFile };
   }, [commitTemplateChange, projectCapabilities.canSubmitTemplateRevisions, setGeneratorSelectedTemplateId, toast]);
 
