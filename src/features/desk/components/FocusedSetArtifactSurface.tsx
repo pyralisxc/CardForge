@@ -543,6 +543,12 @@ export function FocusedSetArtifactSurface({
       : [...session.selection, artifactId]);
   };
 
+  const selectAllArtifacts = () => {
+    const ids = layout.entries.map((entry) => entry.identity.artifactId);
+    selectionAnchorRef.current = ids[0] ?? null;
+    updateSelection(ids);
+  };
+
   const focusArtifact = (artifactId: string, source: 'spatial' | 'navigator' | 'browse' = 'spatial') => {
     setSelectedTemplateId(null);
     templateTapRef.current = null;
@@ -1107,6 +1113,7 @@ export function FocusedSetArtifactSurface({
           onNudge={nudgeSelection}
           onSetNavigatorFocus={setNavigatorFocusId}
           onToggleArtifact={toggleArtifact}
+          onSelectAll={selectAllArtifacts}
         />
       </div>
       </div>
