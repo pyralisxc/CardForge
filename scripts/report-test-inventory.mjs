@@ -47,6 +47,7 @@ const sourceReaderContracts = [
   ['tests/infrastructure/legacy-server-table-grants.test.ts', 'cross-migration least-privilege contract'],
   ['tests/infrastructure/pipeline-retention-batch-selection.test.ts', 'native SQL bounded-selection safety and liveness deployment contract; not database runtime proof'],
   ['tests/infrastructure/repository-security.test.ts', 'repository security and secret-hygiene contract'],
+  ['tests/product/unit/guide-targets.test.ts', 'every registered Guide target is carried by a real control (data-guide-anchor in source), so deleting a guided control fails CI'],
   ['tests/product/unit/api-validation.test.ts', 'published asset-metadata artifacts'],
   ['tests/product/unit/cardforge-plugin.test.ts', 'published plugin and submission artifacts'],
   ['tests/product/unit/cardforge-owner-plugin.test.ts', 'published Owner plugin package, endpoint separation, and manifest artifacts'],
