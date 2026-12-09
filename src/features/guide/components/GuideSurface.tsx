@@ -3,6 +3,7 @@
 import { Check, Minus, X } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import { GuideOutline, useGuideAnchor } from './GuideCoachMark';
 import { GUIDES, getGuide, getGuideSteps } from '../model/guideDefinition';
 import { doneCount, nextStepId } from '../model/guideProgress';
 import type { GuideController } from '../hooks/useGuide';
@@ -25,7 +26,9 @@ function GuidePanel({ guide }: { guide: GuideController }) {
   const steps = getGuideSteps(activeGuide.id);
   const currentId = nextStepId(guide.state);
   const current = steps.find((step) => step.id === currentId);
+  const anchor = useGuideAnchor(current?.anchor, true);
   return <aside className={styles.card} aria-label="CardForge Guide" data-guide="panel">
+    {anchor.frame ? <GuideOutline frame={anchor.frame} /> : null}
     <div className={styles.header}>
       <strong className={styles.title}>Guide · {doneCount(guide.state)} of {steps.length}</strong>
       <Button type="button" size="icon" variant="ghost" aria-label="Minimize the Guide" onClick={guide.closePanel}><Minus aria-hidden="true" /></Button>
@@ -46,7 +49,12 @@ function GuidePanel({ guide }: { guide: GuideController }) {
     {current
       ? <>
         <p className={styles.text}><strong>{current.title}.</strong> {current.goal}</p>
-        {'deeper' in current ? <p className={styles.note}>{current.deeper}</p> : null}
+        {current.anchor
+          ? anchor.visible
+            ? <p className={styles.note}>Look for the highlighted control. <button type="button" className={styles.link} onClick={anchor.hide}>Hide highlight</button></p>
+            : <p className={styles.note}>{current.where}</p>
+          : null}
+        {current.deeper ? <p className={styles.note}>{current.deeper}</p> : null}
         <div className={styles.actions}>
           <Button type="button" size="sm" variant="outline" onClick={() => guide.skip(current.id)}>Skip this step</Button>
         </div>
