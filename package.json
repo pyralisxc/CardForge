@@ -79,7 +79,7 @@
     "mcp-handler": "^2.1.1",
     "motion": "^13.2.0",
     "nanoid": "^5.0.7",
-    "next": "16.3.8",
+    "next": "16.5.1",
     "papaparse": "5.7.0",
     "pdf-lib": "1.17.1",
     "posthog-js": "^1.430.3",
