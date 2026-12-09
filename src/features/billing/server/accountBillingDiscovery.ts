@@ -3,6 +3,7 @@ import Stripe from 'stripe';
 import { getStripeCustomerIdFromMetadata } from '../lib/billing';
 import { classifySubscriptionBillingPurpose, type BillingOffering, type ClassifiedBillingPurpose } from '../lib/billingPurpose';
 import { getSupabaseServerClient } from '@/infrastructure/database/supabaseServer';
+import { createStripeClient } from '@/features/billing/server/stripeClient';
 
 const addCustomerId = (ids: Set<string>, value: unknown) => {
   if (typeof value === 'string' && value.trim()) ids.add(value.trim());
@@ -113,7 +114,7 @@ export const discoverAccountBilling = async ({
   let client = stripe;
   if (!client) {
     if (!process.env.STRIPE_SECRET_KEY) return { state: 'unknown', reason: 'billing_unconfigured' };
-    client = new Stripe(process.env.STRIPE_SECRET_KEY);
+    client = createStripeClient();
   }
 
   let subscriptions: Stripe.Subscription[];

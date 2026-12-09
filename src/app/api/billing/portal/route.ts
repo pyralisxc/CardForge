@@ -1,5 +1,4 @@
 import { auth, currentUser } from '@clerk/nextjs/server';
-import Stripe from 'stripe';
 
 import { isClerkAuthConfigured } from '@/features/account/server';
 import { createApiErrorResponse, createNoStoreJsonResponse } from '@/infrastructure/http/apiResponses';
@@ -10,6 +9,7 @@ import {
   getStripeCustomerIdFromMetadata,
 } from '@/features/billing/server';
 import { getPublicAppUrl } from '@/infrastructure/http/publicUrl';
+import { createStripeClient } from '@/features/billing/server/stripeClient';
 
 export const dynamic = 'force-dynamic';
 
@@ -53,7 +53,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
+    const stripe = createStripeClient();
     const rawBody = await request.text();
     let returnTo: string | undefined;
     let requestedCustomerId: string | undefined;

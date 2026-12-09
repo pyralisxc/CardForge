@@ -1,3 +1,5 @@
+import { parseEmailList } from './emailList';
+
 type OwnerEnvironment = Partial<Record<'CARDFORGE_OWNER_ACCOUNT_EMAILS', string>>;
 type AccountMetadata = Record<string, unknown>;
 
@@ -18,13 +20,6 @@ export interface OwnerAccess {
 const readEnvironment = (env?: OwnerEnvironment): OwnerEnvironment => env ?? {
   CARDFORGE_OWNER_ACCOUNT_EMAILS: process.env.CARDFORGE_OWNER_ACCOUNT_EMAILS,
 };
-
-const parseEmailList = (value?: string): string[] => (
-  [...new Set((value || '')
-    .split(',')
-    .map((email) => email.trim().toLowerCase())
-    .filter(Boolean))]
-);
 
 export const getCanonicalOwnerAccountEmail = (env?: OwnerEnvironment): string | null => {
   const ownerEmails = parseEmailList(readEnvironment(env).CARDFORGE_OWNER_ACCOUNT_EMAILS);

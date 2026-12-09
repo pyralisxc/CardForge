@@ -7,6 +7,7 @@ import {
 } from '@/features/contributor-access/server';
 
 import { recordOwnerActivity } from './ownerActivityStore';
+import { createStripeClient } from '@/features/billing/server/stripeClient';
 
 export const CLERK_WEBHOOK_ACTOR_ID = 'system:clerk-webhook';
 
@@ -71,7 +72,7 @@ export const cleanupDeletedClerkUser = async (
   };
 
   if (billing.state === 'live') {
-    const stripe = options.stripe ?? new Stripe(process.env.STRIPE_SECRET_KEY as string);
+    const stripe = options.stripe ?? createStripeClient();
     const end = async (subscription: AccountBillingSubscription) => {
       if (WINDDOWN_AT_PERIOD_END.has(subscription.status)) {
         await stripe.subscriptions.update(subscription.id, { cancel_at_period_end: true });

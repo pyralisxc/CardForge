@@ -1,5 +1,4 @@
 import { currentUser } from '@clerk/nextjs/server';
-import Stripe from 'stripe';
 
 import { primaryEmailAddress } from '@/domain/entitlements';
 import { isClerkAuthConfigured } from '@/features/account/server';
@@ -18,6 +17,7 @@ import {
   getRequestClientAddress,
   RateLimitUnavailableError,
 } from '@/infrastructure/security/abuseProtection';
+import { createStripeClient } from '@/features/billing/server/stripeClient';
 
 export const dynamic = 'force-dynamic';
 
@@ -64,7 +64,7 @@ export async function POST(request: Request) {
     }
 
     const user = isClerkAuthConfigured() ? await currentUser() : null;
-    const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
+    const stripe = createStripeClient();
     const priceId = offering === 'support_monthly'
       ? configured.monthlyPriceIds[monthlyAmountCents!]
       : undefined;

@@ -1,5 +1,4 @@
 import { clerkClient } from '@clerk/nextjs/server';
-import Stripe from 'stripe';
 
 import { createApiErrorResponse, createNoStoreJsonResponse } from '@/infrastructure/http/apiResponses';
 import { getBillingConfigStatus } from '@/features/billing/server';
@@ -18,6 +17,7 @@ import {
   updateOwnerBillingHistoryLimit,
 } from '@/features/billing/server';
 import { getCurrentOwnerAccess } from '@/features/owner/server';
+import { createStripeClient } from '@/features/billing/server/stripeClient';
 
 export const dynamic = 'force-dynamic';
 
@@ -62,7 +62,7 @@ export async function GET() {
       }));
     }
 
-    const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
+    const stripe = createStripeClient();
     const createdGte = Math.floor(Date.parse(historySettings.effectiveStart) / 1000);
     const [checkoutSessions, subscriptions, refunds] = await Promise.all([
       listStripeCheckoutHistory({

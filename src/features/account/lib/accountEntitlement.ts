@@ -6,6 +6,7 @@ import type {
 } from '@/domain/entitlements';
 import type { OwnerAccess } from '@/domain/entitlements';
 import { getStripeCustomerIdFromMetadata } from '@/features/billing/client';
+import { parseEmailList } from '@/domain/entitlements/emailList';
 import { getExportEntitlementCopy, getProjectCapabilities, resolveAccessMode } from '@/domain/entitlements';
 
 type EntitlementEnvironment = Partial<Record<
@@ -83,11 +84,7 @@ export const isClerkAuthConfigured = (env?: EntitlementEnvironment): boolean => 
   return Boolean(source.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY && source.CLERK_SECRET_KEY);
 };
 
-const parseEmailList = (value?: string): Set<string> =>
-  new Set((value || '')
-    .split(',')
-    .map((email) => email.trim().toLowerCase())
-    .filter(Boolean));
+const parseEmailSet = (value?: string): Set<string> => new Set(parseEmailList(value));
 
 const readMetadataAccessMode = (metadata: AccountMetadata | undefined): AccessMode | null => {
   const value = metadata?.cardforgeAccess;
@@ -99,7 +96,7 @@ const readMetadataPaidPlan = (metadata: AccountMetadata | undefined): PaidPlan =
 );
 
 export const hasEnvironmentContributorGrant = (emailAddresses: string[], env?: EntitlementEnvironment): boolean => {
-  const allowed = parseEmailList(readEnvironment(env).CARDFORGE_CONTRIBUTOR_ACCOUNT_EMAILS);
+  const allowed = parseEmailSet(readEnvironment(env).CARDFORGE_CONTRIBUTOR_ACCOUNT_EMAILS);
   return emailAddresses.some((email) => allowed.has(email.trim().toLowerCase()));
 };
 
@@ -176,7 +173,7 @@ export const resolveAccountAccessMode = ({
 
   const source = readEnvironment(env);
   const normalizedEmails = emailAddresses.map((email) => email.trim().toLowerCase()).filter(Boolean);
-  const paidEmails = parseEmailList(source.CARDFORGE_PAID_ACCOUNT_EMAILS);
+  const paidEmails = parseEmailSet(source.CARDFORGE_PAID_ACCOUNT_EMAILS);
 
   if (hasEnvironmentContributorGrant(normalizedEmails, source)) return 'contributor';
   if (normalizedEmails.some((email) => paidEmails.has(email))) return 'paid';

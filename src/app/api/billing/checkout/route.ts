@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto';
 
 import { currentUser } from '@clerk/nextjs/server';
-import Stripe from 'stripe';
 
 import {
   buildProductAccessCheckoutSessionParams,
@@ -14,6 +13,7 @@ import { primaryEmailAddress } from '@/domain/entitlements';
 import { isClerkAuthConfigured } from '@/features/account/server';
 import { createApiErrorResponse, createNoStoreJsonResponse } from '@/infrastructure/http/apiResponses';
 import { getPublicAppUrl } from '@/infrastructure/http/publicUrl';
+import { createStripeClient } from '@/features/billing/server/stripeClient';
 
 export const dynamic = 'force-dynamic';
 
@@ -63,7 +63,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
+    const stripe = createStripeClient();
 
     // Checkout with only an email creates a new Stripe customer every time, so a
     // repeat or concurrent checkout would leave a second, unmanaged subscription.
