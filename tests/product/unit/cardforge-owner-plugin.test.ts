@@ -34,6 +34,7 @@ describe('CardForge Owner plugin', () => {
       const zip = await JSZip.loadAsync(firstBytes);
       const files = Object.values(zip.files).filter((entry) => !entry.dir).map((entry) => entry.name).sort();
       expect(files).toEqual([
+        '.claude-plugin/plugin.json',
         '.codex-plugin/plugin.json',
         '.mcp.json',
         'assets/icon.png',
