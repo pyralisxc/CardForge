@@ -218,16 +218,16 @@ function AccountProfileContent({
       if (previous !== 'storage' && !returnFocus.current) {
         const active = document.activeElement;
         returnFocus.current = active instanceof HTMLElement && active !== document.body ? active : null;
-        if (!storageOpenedHere.current) returnScroll.current = window.scrollY;
+        if (!storageOpenedHere.current) returnScroll.current = (surfaceRef.current?.scrollTop ?? 0);
       }
       setActiveUtility('storage');
-      requestAnimationFrame(() => { window.scrollTo({ top: 0 }); surfaceRef.current?.scrollTo({ top: 0 }); document.getElementById('profile-utility-surface')?.focus({ preventScroll: true }); });
+      requestAnimationFrame(() => { surfaceRef.current?.scrollTo({ top: 0 }); document.getElementById('profile-utility-surface')?.focus({ preventScroll: true }); });
       return;
     }
     if (previous === 'storage') {
       const opener = returnFocus.current;
       returnFocus.current = null;
-      requestAnimationFrame(() => { window.scrollTo({ top: returnScroll.current }); (opener?.isConnected ? opener : document.getElementById('environment-object-profile-storage-connections'))?.focus({ preventScroll: true }); });
+      requestAnimationFrame(() => { surfaceRef.current?.scrollTo({ top: returnScroll.current }); (opener?.isConnected ? opener : document.getElementById('environment-object-profile-storage-connections'))?.focus({ preventScroll: true }); });
     }
     if (initialUtility === 'billing' || checkoutStatus !== null || initialPlanIntent !== null) {
       setActiveUtility('billing');
@@ -240,20 +240,19 @@ function AccountProfileContent({
     .sort((left, right) => Number(right.id === 'account-utilities') - Number(left.id === 'account-utilities'));
 
   const focusUtilitySurface = () => requestAnimationFrame(() => {
-    window.scrollTo({ top: 0 });
     surfaceRef.current?.scrollTo({ top: 0 });
     document.getElementById('profile-utility-surface')?.focus({ preventScroll: true });
   });
 
   const openIdentity = () => {
-    returnScroll.current = window.scrollY;
+    returnScroll.current = (surfaceRef.current?.scrollTop ?? 0);
     setActiveUtility('identity');
     focusUtilitySurface();
     router.push('/account?section=profile&utility=identity');
   };
 
   const openBilling = () => {
-    returnScroll.current = window.scrollY;
+    returnScroll.current = (surfaceRef.current?.scrollTop ?? 0);
     setActiveUtility('billing');
     focusUtilitySurface();
     router.push('/account?section=profile&utility=billing');
@@ -276,7 +275,7 @@ function AccountProfileContent({
           : 'environment-object-profile-identity';
     setActiveUtility(null);
     router.push('/account?section=profile');
-    requestAnimationFrame(() => { window.scrollTo({ top: returnScroll.current }); (opener?.isConnected ? opener : document.getElementById(focusId))?.focus({ preventScroll: true }); });
+    requestAnimationFrame(() => { surfaceRef.current?.scrollTo({ top: returnScroll.current }); (opener?.isConnected ? opener : document.getElementById(focusId))?.focus({ preventScroll: true }); });
   };
 
   const openUtility = (target: AccountProfileUtilityTarget, opener?: HTMLElement | null) => {
@@ -285,18 +284,18 @@ function AccountProfileContent({
     if (target === 'clerk') openIdentity();
     if (target === 'billing') openBilling();
     if (target === 'storage') {
-      returnScroll.current = window.scrollY;
+      returnScroll.current = (surfaceRef.current?.scrollTop ?? 0);
       storageOpenedHere.current = true;
       router.push('/account?section=profile&utility=storage');
     }
     if (target === 'contributor') {
-      returnScroll.current = window.scrollY;
+      returnScroll.current = (surfaceRef.current?.scrollTop ?? 0);
       setActiveUtility('contributor');
       focusUtilitySurface();
       router.push('/account?section=profile&utility=contributor');
     }
     if (target === 'owner') {
-      returnScroll.current = window.scrollY;
+      returnScroll.current = (surfaceRef.current?.scrollTop ?? 0);
       setActiveUtility('owner');
       focusUtilitySurface();
       router.push('/account?section=profile&utility=owner');
@@ -316,7 +315,8 @@ function AccountProfileContent({
       viewer={viewer}
       zones={zones}
       activeZone="profile"
-      viewportPolicy="flow"
+      viewportPolicy="desk"
+      primaryScroll="contained"
       presentation={deriveEnvironmentPresentation({
         focusDepth: activeUtility ? 'tool' : 'zone',
         activity: activeUtility ? 'task' : 'none',

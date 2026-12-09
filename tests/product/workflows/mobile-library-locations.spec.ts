@@ -451,7 +451,7 @@ test.describe('mobile Library location tools', () => {
       await page.waitForLoadState('networkidle');
       const opener = page.getByRole('button', { name: /Storage & connections/ });
       await opener.scrollIntoViewIfNeeded();
-      await opener.evaluate(element => element.addEventListener('click', () => { (window as typeof window & { profileOpenScroll?: number }).profileOpenScroll = window.scrollY; }, { capture: true, once: true }));
+      await opener.evaluate(element => element.addEventListener('click', () => { (window as typeof window & { profileOpenScroll?: number }).profileOpenScroll = document.querySelector('[data-scene-viewport]')?.scrollTop ?? 0; }, { capture: true, once: true }));
       await opener.click();
       profileScroll = await page.evaluate(() => (window as typeof window & { profileOpenScroll?: number }).profileOpenScroll ?? 0);
       await expect(page.getByRole('region', { name: 'Locations & connections', exact: true })).toBeVisible();
@@ -463,7 +463,7 @@ test.describe('mobile Library location tools', () => {
     }
     const tool = page.getByRole('region', { name: 'Locations & connections', exact: true });
     if (width < 768) {
-      const account = page.getByRole('button', { name: surface === 'Profile' ? 'Account' : 'Account and notifications', exact: true });
+      const account = page.getByRole('button', { name: 'Account and notifications', exact: true });
       await expect(account).toBeInViewport();
       const rail = page.locator('[data-environment-rail="top"]');
       await expect.poll(async () => {
@@ -489,7 +489,7 @@ test.describe('mobile Library location tools', () => {
       await page.getByRole('button', { name: 'Close profile tool' }).click();
       await expect(page.getByRole('button', { name: /Storage & connections/ })).toBeFocused();
       await expect(page).toHaveURL(/section=profile/);
-      await expect.poll(() => page.evaluate(() => window.scrollY)).toBeCloseTo(profileScroll, 0);
+      await expect.poll(() => page.evaluate(() => document.querySelector('[data-scene-viewport]')?.scrollTop ?? 0)).toBeCloseTo(profileScroll, 0);
     }
   });
 
