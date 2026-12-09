@@ -10,6 +10,8 @@ for (const width of [1280, 390]) {
     const saving = page.getByText('Google Drive autosave settings', { exact: true });
     await saving.click();
     await expect(page.getByLabel('Save after edits stop for')).toBeVisible();
+    await page.getByText('Update checks', { exact: true }).click();
+    await expect(page.getByRole('checkbox', { name: 'Show update notices' })).toBeVisible();
     const locations = page.getByRole('button', { name: 'Open Locations' });
     await locations.click();
     await expect(page.getByRole('region', { name: 'Locations & connections', exact: true })).toBeVisible();
