@@ -86,9 +86,21 @@ export async function POST(request: Request) {
       );
     }
     const storedCustomerId = getStripeCustomerIdFromMetadata(user.privateMetadata ?? {});
-    const customerId = storedCustomerId ?? (billing.customerIds.length === 1 ? billing.customerIds[0] : null);
-
     const primaryEmail = primaryEmailAddress(user);
+    let customerId = storedCustomerId ?? (billing.customerIds.length === 1 ? billing.customerIds[0] : null);
+    if (!customerId && billing.customerIds.length === 0) {
+      // First purchase: every concurrent checkout (two tabs, two plans) must share
+      // one Stripe customer, because Checkout with only an email creates a new one
+      // per session. The key depends on the account alone and the params are
+      // constant, so Stripe returns the same customer for the next 24 hours; the
+      // email is attached afterwards so a changed email cannot conflict with it.
+      const created = await stripe.customers.create(
+        { metadata: { clerkUserId: user.id } },
+        { idempotencyKey: `product-customer-${user.id}` },
+      );
+      customerId = created.id;
+      if (primaryEmail) await stripe.customers.update(customerId, { email: primaryEmail });
+    }
     const priceId = offering === 'designer_pass'
       ? process.env.STRIPE_DESIGNER_PASS_PRICE_ID!
       : process.env.STRIPE_CREATOR_PASS_PRICE_ID!;

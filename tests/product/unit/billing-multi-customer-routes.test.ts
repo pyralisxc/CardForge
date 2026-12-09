@@ -5,13 +5,15 @@ const h = vi.hoisted(() => ({
   discover: vi.fn(),
   collect: vi.fn(),
   checkoutCreate: vi.fn(),
+  customerCreate: vi.fn(),
+  customerUpdate: vi.fn(),
   portalCreate: vi.fn(),
 }));
 
 vi.mock('@clerk/nextjs/server', () => ({ currentUser: async () => h.user, auth: async () => ({ userId: h.user?.id ?? null }) }));
 vi.mock('@/features/account/server', () => ({ isClerkAuthConfigured: () => true }));
 vi.mock('stripe', () => ({
-  default: class { checkout = { sessions: { create: h.checkoutCreate } }; billingPortal = { sessions: { create: h.portalCreate } }; },
+  default: class { customers = { create: h.customerCreate, update: h.customerUpdate }; checkout = { sessions: { create: h.checkoutCreate } }; billingPortal = { sessions: { create: h.portalCreate } }; },
 }));
 vi.mock('@/features/billing/server', async () => ({
   ...await vi.importActual<object>('@/features/billing/lib/billing'),
@@ -42,17 +44,35 @@ beforeEach(() => {
   h.user = { id: 'user_1', emailAddresses: [{ emailAddress: 'ada@example.test' }], primaryEmailAddress: { emailAddress: 'ada@example.test' }, privateMetadata: {} };
   h.discover.mockResolvedValue(facts([], []));
   h.checkoutCreate.mockResolvedValue({ url: 'https://checkout.stripe.test/s' });
+  h.customerCreate.mockResolvedValue({ id: 'cus_new' });
+  h.customerUpdate.mockResolvedValue({ id: 'cus_new' });
   h.portalCreate.mockResolvedValue({ url: 'https://billing.stripe.test/p' });
 });
 
 describe('product checkout for an account with existing billing', () => {
-  it('starts a first checkout with email prefill and a replay key, without a customer', async () => {
+  it('starts a first checkout on one account-keyed customer with the email attached afterwards', async () => {
     const response = await post(checkout, { offering: 'creator_pass' });
     expect(response.status).toBe(200);
+    expect(h.customerCreate).toHaveBeenCalledWith({ metadata: { clerkUserId: 'user_1' } }, { idempotencyKey: 'product-customer-user_1' });
+    expect(h.customerUpdate).toHaveBeenCalledWith('cus_new', { email: 'ada@example.test' });
     const [params, options] = h.checkoutCreate.mock.calls[0];
-    expect(params).toMatchObject({ customer_email: 'ada@example.test' });
-    expect(params).not.toHaveProperty('customer');
+    expect(params).toMatchObject({ customer: 'cus_new' });
+    expect(params).not.toHaveProperty('customer_email');
     expect(options.idempotencyKey).toMatch(/^product-checkout-user_1-[0-9a-f]{24}-\d+$/);
+  });
+
+  it('shares one customer between checkouts of different plans started before the first webhook', async () => {
+    await Promise.all([post(checkout, { offering: 'creator_pass' }), post(checkout, { offering: 'designer_pass' })]);
+    const keys = h.customerCreate.mock.calls.map((call) => call[1].idempotencyKey);
+    expect(new Set(keys).size).toBe(1);
+    expect(h.checkoutCreate.mock.calls.map((call) => call[0].customer)).toEqual(['cus_new', 'cus_new']);
+  });
+
+  it('reuses a known customer without creating another', async () => {
+    h.discover.mockResolvedValue(facts([], ['cus_known']));
+    await post(checkout, { offering: 'creator_pass' });
+    expect(h.customerCreate).not.toHaveBeenCalled();
+    expect(h.checkoutCreate.mock.calls[0][0]).toMatchObject({ customer: 'cus_known' });
   });
 
   it('sends the same replay key for a repeated identical request and a different one for another plan', async () => {
