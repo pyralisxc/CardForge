@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { useToast } from '@/components/ui/use-toast';
 import type { ProductAccessOffering } from '@/features/billing/lib/billing';
 import { extractErrorMessage, withNextStep } from '@/shared/userFacingErrors';
-import { readApiError } from '@/infrastructure/http/clientResponses';
+import { ApiClientError, readApiError } from '@/infrastructure/http/clientResponses';
 import { createAuthRouteHref } from '@/infrastructure/auth/clerk';
 import {
   CHECKOUT_RESUME_KEY,
@@ -93,12 +93,14 @@ export function useCheckoutActions({
       window.location.assign(payload.url);
     } catch (error) {
       toast({
-        title: 'Checkout unavailable',
-        description: withNextStep(
-          extractErrorMessage(error),
-          'Retry once. If it still fails, contact CardForge support; your account and local work are unchanged.'
-        ),
-        variant: 'destructive',
+        title: error instanceof ApiClientError && error.kind === 'conflict' ? 'You already have a plan' : 'Checkout unavailable',
+        description: error instanceof ApiClientError && error.nextAction
+          ? withNextStep(error.message, error.nextAction)
+          : withNextStep(
+            extractErrorMessage(error),
+            'Retry once. If it still fails, contact CardForge support; your account and local work are unchanged.'
+          ),
+        variant: error instanceof ApiClientError && error.kind === 'conflict' ? 'default' : 'destructive',
       });
     } finally {
       setCheckoutOffering(null);
