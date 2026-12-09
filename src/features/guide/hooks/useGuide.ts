@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { readProjectPreferenceSafely, updateProjectPreference } from '@/features/project/client/persistence-preferences';
+import { subscribeToGuideSteps } from '../lib/guideEvents';
 import type { GuideStepId } from '../model/guideDefinition';
 import {
   INITIAL_GUIDE_STATE, completeStep, dismissWelcome, parseGuideState, reopenStep, skipStep, startGuide,
@@ -52,6 +53,8 @@ export function useGuide({ scope, canInvite }: { scope: string; canInvite: boole
   }, [key]);
 
   const complete = useCallback((id: GuideStepId) => apply((current) => completeStep(current, id)), [apply]);
+
+  useEffect(() => subscribeToGuideSteps(complete), [complete]);
 
   return useMemo(() => ({
     state,

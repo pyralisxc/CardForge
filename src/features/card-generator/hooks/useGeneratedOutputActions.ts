@@ -1,5 +1,6 @@
 "use client";
 
+import { notifyGuideStep } from '@/features/guide/client';
 import { useCallback } from 'react';
 import { nanoid } from 'nanoid';
 
@@ -32,6 +33,7 @@ export function useGeneratedOutputActions({
     addGeneratedCards(cards);
     if (cards.length > 0) {
       trackCardCreated('bulk', cards.length);
+      notifyGuideStep('generate-list');
       toast({ title: 'Cards added to your set', description: `${cards.length} card${cards.length === 1 ? '' : 's'} ${cards.length === 1 ? 'is' : 'are'} ready for review.` });
     }
   }, [addGeneratedCards, toast]);

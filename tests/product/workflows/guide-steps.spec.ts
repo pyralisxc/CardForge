@@ -2,7 +2,9 @@ import { expect, test, type Page } from '@playwright/test';
 import { openScaleSet, seedGuestScaleWorkspace } from './helpers/projectScaleBrowser';
 import { watchJourney } from './helpers/journeyGuards';
 
-// Guide steps complete only when the real action finishes: opening a Set, then saving a card edit.
+// Guide steps complete only when the real action finishes: opening a Set, saving a card edit, and
+// (through the notifyGuideStep event) saving a Template or adding generated cards. The event path is
+// exercised here directly; the owners' call sites are covered by their own journeys.
 const chip = (page: Page) => page.locator('[data-environment-status-items]').getByRole('button', { name: /Guide · \d of 9/ });
 
 test.describe('Guide steps 2-3 on desktop', () => {
@@ -37,6 +39,13 @@ test.describe('Guide steps 2-3 on desktop', () => {
     await expect(panel.getByRole('listitem').filter({ hasText: 'Open your Set (done)' })).toHaveCount(1);
     await expect(panel.getByRole('listitem').filter({ hasText: 'Change one card (done)' })).toHaveCount(1);
     await expect(panel.getByRole('listitem').filter({ hasText: 'Start from the 52-card deck (done)' })).toHaveCount(0);
+    // Template saves and bulk generation report through the same event; the Guide ticks and persists them.
+    await page.evaluate(() => {
+      for (const detail of ['template-look', 'generate-list', 'not-a-step']) window.dispatchEvent(new CustomEvent('cardforge:guide-step', { detail }));
+    });
+    await expect(chip(page)).toHaveText(/Guide · 4 of 9/);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(chip(page)).toHaveText(/Guide · 4 of 9/);
     journey.assertClean();
   });
 });
