@@ -53,3 +53,15 @@ export const expandTargetLabels = (text: string, readLabel: (id: GuideTargetId) 
 
 /** Every target id a piece of copy refers to (used by tests to catch typos). */
 export const targetTokensIn = (text: string): string[] => [...text.matchAll(TOKEN)].map((match) => match[1]);
+
+/**
+ * Where Show me points, best first. A path lists the controls to press in order (a menu, then its item);
+ * the furthest one on screen wins, and each target offers its fallback (a menu that holds it) after itself.
+ */
+export const showMeCandidates = (path: readonly GuideTargetId[]): GuideTargetId[] => {
+  const ordered: GuideTargetId[] = [];
+  for (const id of [...path].reverse()) {
+    for (let next: GuideTargetId | null = id; next && !ordered.includes(next); next = targetFallback(next)) ordered.push(next);
+  }
+  return ordered;
+};

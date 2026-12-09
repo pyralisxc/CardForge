@@ -7,20 +7,92 @@ import type { GuideTargetId } from './guideTargets';
  * action finished (see GuideStepId consumers), never because someone pressed Next.
  */
 export const GUIDE_STEPS = [
-  { id: 'start-deck', title: 'Start from the 52-card deck', goal: 'Make your own copy of the Standard 52-card deck. Changing your copy never changes the published original.' },
-  { id: 'open-set', title: 'Open your Set', goal: 'Open the Set to work with the cards inside it. Back to Desk brings you home.' },
-  { id: 'edit-card', title: 'Change one card', goal: 'Open a card, choose Edit and change its Card Title. Only that card changes.', anchor: 'card.edit', where: 'Open a Set, then select a card; Edit appears in the bar above.', deeper: 'Every field on a card is editable. The title is just the easiest place to start.' },
-  { id: 'template-look', title: 'Change the look of all 52', goal: 'Open the Template these cards use and change a border color. Every card using it changes together, and their titles stay.', anchor: 'template.design', where: 'Open a Set; Design is in the bar above.', deeper: 'Template Design also lets you add and arrange fields and layers whenever you want more.' },
-  { id: 'generate-list', title: 'Make cards from a list', goal: 'Paste three rows and Generate adds them as new cards. Check the preview before you add them.', anchor: 'generate.add', where: 'Open a Set; Generate is in the bar above.', deeper: 'You can also match columns by hand, or revise cards you already have from a file.' },
-  { id: 'keep-copy', title: 'Keep an editable copy', goal: 'Download a .cardforge file. It reopens anywhere and doubles as your backup.' },
-  { id: 'output', title: 'Make something to print or share', goal: 'Open Output and pick PNG, PDF or ZIP files. Your Set stays on the Desk.', anchor: 'output.open', where: 'Open a Set; Output is in the bar above.' },
-  { id: 'heart', title: 'Heart what you love', goal: 'Browse published Sets and assets and heart the ones you like. Hearts show creators what people enjoy.' },
-  { id: 'roadmap-vote', title: 'Vote on what comes next', goal: 'Open the roadmap and vote on an item. One account gets one vote per item, which keeps the board honest. You can change or withdraw a vote later.', href: '/roadmap', hrefLabel: 'Open the Roadmap' },
-  { id: 'roadmap-suggest', title: 'Suggest a feature', goal: 'Add one focused idea to the roadmap so others can vote on it. Keep it small enough to answer with a quick yes or no.', href: '/roadmap', hrefLabel: 'Open the Roadmap' },
+  {
+    id: 'start-deck', chapter: 'Get comfortable', title: 'Pick your start',
+    definition: 'A Set is a group of cards.',
+    action: 'Start with our 52 card deck, or begin with your own content.',
+    done: 'Your copy is on the Desk. The original is untouched.',
+    path: ['set.new', 'set.starter'],
+  },
+  {
+    id: 'open-set', chapter: 'Get comfortable', title: 'Open your Set',
+    definition: 'The Desk is where your Sets live. Back to Desk brings you home.',
+    action: 'Double-click your Set, or select it and press Enter.',
+    done: 'You are inside your Set.',
+    path: ['set.open'],
+  },
+  {
+    id: 'edit-card', chapter: 'Get comfortable', title: 'Change one card',
+    definition: 'Edit changes one card\'s words.',
+    action: 'Select a card, press {card.edit}, change its Card Title and save.',
+    done: 'Only that card changed. The others are the same.',
+    path: ['card.edit'], where: 'Select a card; {card.edit} appears in the bar above.',
+  },
+  {
+    id: 'template-look', chapter: 'See the leverage', title: 'Change every card\'s look',
+    definition: 'A Template is the layout every card shares. Edit changes one card; Design changes the shared layout.',
+    action: 'Press {template.design}, change a border color and save.',
+    done: 'Every card changed together and kept its title.',
+    path: ['template.design'], where: 'Open a Set; {template.design} is in the bar above.',
+  },
+  {
+    id: 'generate-list', chapter: 'See the leverage', title: 'Make cards from a list',
+    definition: 'Generate turns rows of text into new cards.',
+    action: 'Press {generate.add}, paste three rows, check the preview and add them.',
+    done: 'New cards were added. Your first cards are unchanged.',
+    path: ['generate.add'], where: 'Open a Set; {generate.add} is in the bar above.',
+  },
+  {
+    id: 'keep-copy', chapter: 'Keep and use it', title: 'Keep an editable copy',
+    definition: 'An editable copy is a file you can reopen anywhere to keep working.',
+    action: 'Open {set.more}, then choose {keep.copy}.',
+    done: 'Saved. Open it anywhere to keep working.',
+    path: ['set.more', 'keep.copy'],
+  },
+  {
+    id: 'output', chapter: 'Keep and use it', title: 'Make a print or share file',
+    definition: 'Output makes files to print or send.',
+    action: 'Press {output.open} and pick PDF, PNG or ZIP files.',
+    done: 'You made your first Set. It stays on your Desk.',
+    path: ['output.open'], where: 'Open a Set; {output.open} is in the bar above.',
+  },
+  {
+    id: 'heart', chapter: 'Interact', title: 'Heart what you love',
+    action: 'Browse published Sets and assets and heart the ones you like. Hearts show creators what people enjoy.',
+    done: 'Creators can see what people enjoy.',
+  },
+  {
+    id: 'roadmap-vote', chapter: 'Interact', title: 'Vote on what comes next',
+    action: 'Open the roadmap and vote on an item. You can change or withdraw a vote later.',
+    done: 'Your vote is counted.',
+    href: '/roadmap', hrefLabel: 'Open the Roadmap',
+  },
+  {
+    id: 'roadmap-suggest', chapter: 'Interact', title: 'Suggest a feature',
+    action: 'Add one focused idea to the roadmap so others can vote on it. Keep it small enough for a quick yes or no.',
+    done: 'Your idea is on the roadmap.',
+    href: '/roadmap', hrefLabel: 'Open the Roadmap',
+  },
 ] as const;
 
 export type GuideStepId = typeof GUIDE_STEPS[number]['id'];
-export interface GuideStep { id: GuideStepId; title: string; goal: string; deeper?: string; anchor?: GuideTargetId; where?: string; href?: string; hrefLabel?: string }
+/**
+ * One step as the coach card shows it: a title, a definition shown once, one action of 140 characters
+ * or fewer, a Done line, and the ordered path of real controls Show me outlines. Text may carry
+ * {target} tokens that read the control's own label at runtime.
+ */
+export interface GuideStep {
+  id: GuideStepId;
+  chapter: string;
+  title: string;
+  definition?: string;
+  action: string;
+  done: string;
+  path?: readonly GuideTargetId[];
+  where?: string;
+  href?: string;
+  hrefLabel?: string;
+}
 export const GUIDE_STEP_IDS: readonly GuideStepId[] = GUIDE_STEPS.map((step) => step.id);
 
 export const GUIDES = [

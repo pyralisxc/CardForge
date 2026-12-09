@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { GUIDE_STEPS } from '@/features/guide/model/guideDefinition';
-import { GUIDE_TARGET_IDS, GUIDE_TARGETS, expandTargetLabels, isGuideTargetId, targetFallback, targetTokensIn } from '@/features/guide/model/guideTargets';
+import { showMeCandidates, GUIDE_TARGET_IDS, GUIDE_TARGETS, expandTargetLabels, isGuideTargetId, targetFallback, targetTokensIn } from '@/features/guide/model/guideTargets';
 
 const walk = (dir: string): string[] => readdirSync(dir).flatMap((name) => {
   const path = join(dir, name);
@@ -36,6 +36,12 @@ describe('guide targets', () => {
     expect(expandTargetLabels('Press {template.design}.', () => null)).toBe('Press Design.');
     expect(expandTargetLabels('Press {nope.here}.', () => null)).toBe('Press {nope.here}.');
     expect(targetTokensIn('Press {card.edit}, then {output.open}')).toEqual(['card.edit', 'output.open']);
+  });
+
+  it('Show me points at the furthest control of the path that is on screen, then at what holds it', () => {
+    expect(showMeCandidates(['set.new', 'set.starter'])).toEqual(['set.starter', 'set.new']);
+    expect(showMeCandidates(['set.more', 'keep.copy'])).toEqual(['keep.copy', 'set.more']);
+    expect(showMeCandidates(['template.design'])).toEqual(['template.design', 'actions.more']);
   });
 
   it('the Guide feature never imports the app shell', () => {

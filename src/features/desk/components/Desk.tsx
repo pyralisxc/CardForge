@@ -517,6 +517,7 @@ function DeskContent({
     canUseProjectFiles: experience.capabilities.canUseProjectFiles,
     setId: focusedLocalSetId,
     toast,
+    onDownloaded: () => guideCompleteRef.current('keep-copy'),
   });
   const protectLocalWork = async () => {
     const nextStatus = await browserStoragePersistence.requestPersistence();

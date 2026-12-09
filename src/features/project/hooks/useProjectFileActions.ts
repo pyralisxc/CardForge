@@ -149,11 +149,13 @@ const useProjectFileGate = (projectFileGateMessage: string | null | undefined, t
   ) });
 }, [projectFileGateMessage, toast]);
 
-export function useProjectDownload({ canUseProjectFiles, projectFileGateMessage, setId, toast }: {
+export function useProjectDownload({ canUseProjectFiles, projectFileGateMessage, setId, toast, onDownloaded }: {
   canUseProjectFiles: boolean;
   projectFileGateMessage?: string | null;
   setId?: string | null;
   toast: ToastFn;
+  /** Called once the file was really produced, for callers that follow the download (the Guide). */
+  onDownloaded?: () => void;
 }) {
   const showProjectFileGate = useProjectFileGate(projectFileGateMessage, toast);
   const downloadProject = useCallback(async () => {
@@ -172,6 +174,7 @@ export function useProjectDownload({ canUseProjectFiles, projectFileGateMessage,
         onStart: (count) => trackExportStarted('project', count),
       });
       trackExportCompleted('project', cardCount);
+      onDownloaded?.();
       toast({
         title: 'Set downloaded',
         description: `${projectName}${CARDFORGE_PROJECT_FILE_EXTENSION} contains the selected Set and its portable artwork.`,
@@ -185,7 +188,7 @@ export function useProjectDownload({ canUseProjectFiles, projectFileGateMessage,
         variant: 'destructive',
       });
     }
-  }, [canUseProjectFiles, setId, showProjectFileGate, toast]);
+  }, [canUseProjectFiles, onDownloaded, setId, showProjectFileGate, toast]);
 
   return downloadProject;
 }

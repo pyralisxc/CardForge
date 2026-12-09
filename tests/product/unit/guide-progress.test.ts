@@ -33,7 +33,7 @@ it('reads stored progress defensively', () => {
   expect(parseGuideState(null)).toEqual(INITIAL_GUIDE_STATE);
   expect(parseGuideState('nope')).toEqual(INITIAL_GUIDE_STATE);
   expect(parseGuideState({ welcome: 'started', steps: { 'open-set': 'done', bogus: 'done', heart: 'maybe' } }))
-    .toEqual({ welcome: 'started', current: 'first-set', steps: { 'open-set': 'done' } });
+    .toEqual({ welcome: 'started', current: 'first-set', steps: { 'open-set': 'done' }, defined: [] });
 });
 
 it('splits steps across guides without sharing or losing any', () => {
@@ -51,4 +51,14 @@ it('keeps one progress record while each guide counts only its own steps', () =>
   expect(nextStepId(state)).toBe('roadmap-suggest');
   expect(parseGuideState({ ...state, current: 'nonsense' }).current).toBe('first-set');
   expect(parseGuideState(JSON.parse(JSON.stringify(state))).current).toBe('developer');
+});
+
+it('explains a step once: completing or skipping marks its definition as shown and replay keeps it hidden', () => {
+  let state = completeStep(INITIAL_GUIDE_STATE, 'edit-card');
+  expect(state.defined).toEqual(['edit-card']);
+  state = reopenStep(state, 'edit-card');
+  expect(state.steps['edit-card']).toBeUndefined();
+  expect(state.defined).toEqual(['edit-card']);
+  expect(skipStep(state, 'output').defined).toEqual(['edit-card', 'output']);
+  expect(parseGuideState({ defined: ['output', 'bogus'] }).defined).toEqual(['output']);
 });

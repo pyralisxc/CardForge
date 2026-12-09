@@ -50,6 +50,7 @@ import { useDeskLayout } from './useDeskLayout';
 import { useDeskArrival } from './useDeskArrival';
 import { useDeskWorkDiscovery } from './useDeskWorkDiscovery';
 import { useDeskViewPreferences, type DeskViewId } from './useDeskViewPreferences';
+import { notifyGuideStep } from '@/features/guide/client';
 import { usePublishedSetStarters } from '@/features/project/client/new-set';
 import { useDeskProjectWorkspace } from './useDeskProjectWorkspace';
 import { deskMembershipKey } from '../model/deskMembership';
@@ -808,6 +809,7 @@ export function useDeskController({
 
   const createWork = (openDesign = false) => {
     const id = createCardSet();
+    notifyGuideStep('start-deck');
     setCreateOpen(false);
     setRenaming(true);
     if (openDesign) {
