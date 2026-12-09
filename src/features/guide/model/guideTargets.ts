@@ -1,0 +1,55 @@
+/**
+ * Guide targets are named by meaning, never by screen. A real control carries
+ * data-guide-anchor="<target id>"; the id stays put when the control is moved, restyled or relabeled.
+ * Every id below must be carried by at least one real control (guide-targets.test.ts fails CI otherwise).
+ */
+export const GUIDE_TARGETS = {
+  /** Opens the new-Set chooser. */
+  'set.new': { label: 'New Set' },
+  /** A published starter listed in the chooser (the environment's own catalog). */
+  'set.starter': { label: 'Starter Set' },
+  /** The chooser's blank-Set choice. */
+  'set.fresh': { label: 'Fresh Set' },
+  /** The Set itself on the Desk. */
+  'set.open': { label: 'Open Set' },
+  /** Opens a card's content for editing. */
+  'card.edit': { label: 'Edit' },
+  /** Opens the shared card layout. */
+  'template.design': { label: 'Design', fallback: 'actions.more' },
+  /** Opens card creation from rows of text. */
+  'generate.add': { label: 'Generate', fallback: 'set.more' },
+  /** Menu that holds the less common Set actions. */
+  'set.more': { label: 'More Set actions' },
+  /** Menu that holds the less common card actions. */
+  'actions.more': { label: 'More Artifact actions' },
+  /** Downloads an editable copy of the Set. */
+  'keep.copy': { label: 'Download Set', via: 'set.more' },
+  /** Opens print and share files. */
+  'output.open': { label: 'Output', fallback: 'set.more' },
+} as const satisfies Record<string, { label: string; fallback?: string; via?: string }>;
+
+export type GuideTargetId = keyof typeof GUIDE_TARGETS;
+export const GUIDE_TARGET_IDS = Object.keys(GUIDE_TARGETS) as GuideTargetId[];
+export const isGuideTargetId = (value: unknown): value is GuideTargetId =>
+  typeof value === 'string' && Object.prototype.hasOwnProperty.call(GUIDE_TARGETS, value);
+
+type TargetEntry = { label: string; fallback?: GuideTargetId; via?: GuideTargetId };
+const entry = (id: GuideTargetId): TargetEntry => GUIDE_TARGETS[id] as TargetEntry;
+
+/** The written fallback for a target's label, used when the real control is not on screen. */
+export const targetFallbackLabel = (id: GuideTargetId): string => entry(id).label;
+/** Where to point when the target itself is not on screen (a narrow layout, a closed menu). */
+export const targetFallback = (id: GuideTargetId): GuideTargetId | null => entry(id).fallback ?? entry(id).via ?? null;
+
+const TOKEN = /\{([a-z]+\.[a-z-]+)\}/g;
+
+/**
+ * Coach text says "Press {card.edit}". The label is read from the real control's own name so a rename
+ * in the product reaches every guide without a copy edit. `readLabel` returns null when the control is
+ * not on screen, which falls back to the written label.
+ */
+export const expandTargetLabels = (text: string, readLabel: (id: GuideTargetId) => string | null): string =>
+  text.replace(TOKEN, (match, id: string) => isGuideTargetId(id) ? readLabel(id) ?? targetFallbackLabel(id) : match);
+
+/** Every target id a piece of copy refers to (used by tests to catch typos). */
+export const targetTokensIn = (text: string): string[] => [...text.matchAll(TOKEN)].map((match) => match[1]);

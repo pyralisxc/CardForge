@@ -35,7 +35,7 @@ export function EnvironmentCommandBand({ zone, brand, primaryAction, primaryDisa
     ? primaryAction.availability.reason
     : primaryDisabledReason;
   const primaryControl = primaryAction ? (
-    <button type="button" className={styles.primaryButton} data-environment-action={primaryAction.id} disabled={!isActionAvailable(primaryAction) || Boolean(disabledReason)} title={disabledReason ?? primaryAction.label} onClick={() => { if (isActionAvailable(primaryAction) && !disabledReason) onAction(primaryAction); }}>
+    <button type="button" className={styles.primaryButton} data-environment-action={primaryAction.id} data-guide-anchor={primaryAction.id === 'desk.create-set' ? 'set.new' : undefined} disabled={!isActionAvailable(primaryAction) || Boolean(disabledReason)} title={disabledReason ?? primaryAction.label} onClick={() => { if (isActionAvailable(primaryAction) && !disabledReason) onAction(primaryAction); }}>
       <span>{primaryAction.label}</span>
     </button>
   ) : null;
