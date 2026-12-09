@@ -1,0 +1,66 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from 'react';
+
+import { readProjectPreferenceSafely, updateProjectPreference } from '@/features/project/client/persistence-preferences';
+import type { GuideStepId } from '../model/guideDefinition';
+import {
+  INITIAL_GUIDE_STATE, completeStep, dismissWelcome, parseGuideState, reopenStep, skipStep, startGuide,
+  type GuideState,
+} from '../model/guideProgress';
+
+const guideStorageKey = (scope: string) => `cardforge-guide:v1:${scope}`;
+
+export interface GuideController {
+  state: GuideState;
+  /** The invitation is showing: opted in nowhere yet, empty Desk, readable progress. */
+  welcomeVisible: boolean;
+  panelOpen: boolean;
+  start: () => void;
+  declineWelcome: () => void;
+  openPanel: () => void;
+  closePanel: () => void;
+  complete: (id: GuideStepId) => void;
+  skip: (id: GuideStepId) => void;
+  reopen: (id: GuideStepId) => void;
+}
+
+/**
+ * Guide progress is learning state in this browser, keyed by account scope so two people
+ * sharing a computer never share progress. An unreadable record never opens the invitation.
+ */
+export function useGuide({ scope, canInvite }: { scope: string; canInvite: boolean }): GuideController {
+  const key = guideStorageKey(scope);
+  const [state, setState] = useState<GuideState>(INITIAL_GUIDE_STATE);
+  const [readable, setReadable] = useState(false);
+  const [panelOpen, setPanelOpen] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    setReadable(false);
+    setPanelOpen(false);
+    void readProjectPreferenceSafely<unknown>(key).then((result) => {
+      if (cancelled || result.kind === 'unavailable') return;
+      setState(result.kind === 'available' ? parseGuideState(result.value) : INITIAL_GUIDE_STATE);
+      setReadable(true);
+    });
+    return () => { cancelled = true; };
+  }, [key]);
+
+  const apply = useCallback((reduce: (current: GuideState) => GuideState) => {
+    void updateProjectPreference<GuideState>(key, (current) => reduce(parseGuideState(current))).then(setState).catch(() => {});
+  }, [key]);
+
+  return useMemo(() => ({
+    state,
+    welcomeVisible: readable && canInvite && state.welcome === 'pending',
+    panelOpen,
+    start: () => { apply(startGuide); setPanelOpen(true); },
+    declineWelcome: () => apply(dismissWelcome),
+    openPanel: () => setPanelOpen(true),
+    closePanel: () => setPanelOpen(false),
+    complete: (id) => apply((current) => completeStep(current, id)),
+    skip: (id) => apply((current) => skipStep(current, id)),
+    reopen: (id) => apply((current) => reopenStep(current, id)),
+  }), [apply, canInvite, panelOpen, readable, state]);
+}

@@ -1,4 +1,3 @@
-export const STUDIO_GUIDE_STORAGE_KEY = 'cardforge-studio-guide-dismissed';
 
 export const formatAccessExpiration = (value: string | null) => {
   if (!value) return null;

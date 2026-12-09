@@ -3,13 +3,12 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
-import { formatAccessExpiration, STUDIO_GUIDE_STORAGE_KEY } from '@/features/creator-workbench/lib/studioPresentation';
+import { formatAccessExpiration } from '@/features/creator-workbench/lib/studioPresentation';
 import { useToast } from '@/components/ui/use-toast';
 
 import { isExportEntitlementUnresolved, useAccountEntitlement } from '@/features/account/client/entitlement';
 import { useSafeCurrentReturnPath } from '@/infrastructure/auth/useSafeCurrentReturnPath';
 import { hasContributionScope, useContributorAccess, type ContributorAccessSessionState } from '@/features/contributor-access/client';
-import { StudioFirstRunGuide } from '@/features/creator-workbench/components/StudioFirstRunGuide';
 import { CardTemplateMaker, CardEditor, GenerationWorkspace } from '@/features/creator-workbench/components/StudioLazyWorkspaces';
 import { createDeskReturnHref, readSurfaceReturnContext, resolveStudioReturnTarget, storeSurfaceReturnContext } from '@/features/app-shell/client/navigation';
 import { StudioContextTools, type StudioContextTool } from '@/features/creator-workbench/components/StudioContextTools';
@@ -24,7 +23,6 @@ import { useCardZipExportActions, useGeneratedOutputActions } from '@/features/c
 import { shouldShowVisibleCardWatermark } from '@/features/card-rendering/client';
 import { useTemplateLibraryActions } from '@/features/template-editor/client';
 import { canUploadCustomLocalAssets } from '@/features/project/client/assets';
-import { readProjectPreference, writeProjectPreference } from '@/features/project/client/persistence-preferences';
 import { useStudioDocumentHandoff, orderedOutputCards as resolveOrderedOutputCards, prepareOutputOnDevice, verifyPreparedOutput, type OutputIntent } from '@/features/studio-documents/client';
 import type { DisplayCard } from '@/domain/rendering';
 import type { DesignToolIntent } from '../model/designToolIntent';
@@ -180,12 +178,10 @@ export function CreatorWorkbench({
   }, [activeCardSet, returnTarget.href, router]);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const firstRunGuideDismissedRef = useRef(false);
   const requestedTemplateHandledRef = useRef(false);
   const requestedToolHandledRef = useRef(false);
   const appliedContextTemplateRef = useRef<{ setId: string | null; templateId: string } | null>(null);
   const appliedArtifactDesignIntentRef = useRef<DesignToolIntent | null>(null);
-  const [showFirstRunGuide, setShowFirstRunGuide] = useState(false);
   const [openStudioSheet, setOpenStudioSheet] = useState<StudioContextTool>(null);
   const [saveMoveOpen, setSaveMoveOpen] = useState(false);
   const { isLoadingTemplates, retryLibraries, styleLibraryFailed, templateLibraryFailed } = useBootstrapLibraries({
@@ -303,7 +299,6 @@ export function CreatorWorkbench({
   });
   const { handleStartCheckout, isCheckoutStarting } = useCheckoutActions({ authConfigured: accountEntitlement.authConfigured, isSignedIn: accountEntitlement.isSignedIn, returnTo: checkoutReturnTo, toast });
 
-  const handleDismissFirstRunGuide = useCallback(() => { firstRunGuideDismissedRef.current = true; setShowFirstRunGuide(false); void writeProjectPreference(STUDIO_GUIDE_STORAGE_KEY, true); }, []);
   const focusStudioRegion = useCallback((selector: string) => {
     window.requestAnimationFrame(() => {
       const target = document.querySelector<HTMLElement>(selector);
@@ -340,8 +335,6 @@ export function CreatorWorkbench({
     toast,
   });
 
-  const handleStartMakingCards = useCallback(() => { setStudioViewAction('generate'); handleDismissFirstRunGuide(); focusStudioRegion('[data-workflow-step="setup"]'); }, [focusStudioRegion, handleDismissFirstRunGuide, setStudioViewAction]);
-  const handleEditDesignFirst = useCallback(() => { setStudioViewAction('template'); handleDismissFirstRunGuide(); focusStudioRegion('[data-testid="layout-studio-panel"]'); }, [focusStudioRegion, handleDismissFirstRunGuide, setStudioViewAction]);
   useEffect(() => {
     if (isLoadingTemplates || requestedTemplateHandledRef.current) return;
     const url = new URL(window.location.href);
@@ -367,12 +360,6 @@ export function CreatorWorkbench({
     else if (requestedTool === 'save') setSaveMoveOpen(true);
     requestedToolHandledRef.current = true;
   }, [canSubmitTemplateRevisions]);
-
-  useEffect(() => {
-    let cancelled = false;
-    void readProjectPreference<boolean>(STUDIO_GUIDE_STORAGE_KEY).then((dismissed) => { if (!cancelled && !firstRunGuideDismissedRef.current) setShowFirstRunGuide(dismissed !== true); });
-    return () => { cancelled = true; };
-  }, []);
 
   useEffect(() => {
     if (!contextTemplateId) { appliedContextTemplateRef.current = null; return; }
@@ -450,7 +437,6 @@ export function CreatorWorkbench({
       {!isOutput ? <div className="cardforge-studio-workbench flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden"><main className="cardforge-studio-main flex min-h-0 w-full max-w-full flex-1 flex-col overflow-hidden p-0">
         {isStudioReady ? <div data-testid="studio-ready" className="sr-only">Studio ready</div> : <div data-testid="studio-loading" className="sr-only">Preparing studio</div>}
         {templateLibraryFailed || styleLibraryFailed ? <div className="flex shrink-0 flex-col gap-2 border-b border-amber-500/45 bg-amber-500/10 py-2 pl-3 pr-16 text-sm text-[var(--cf-text)] sm:flex-row sm:items-center sm:justify-between" role="alert"><div><p className="font-semibold">Some Studio library content did not load</p><p className="mt-1 text-xs leading-5 text-[var(--cf-text-muted)]">{templateLibraryFailed && styleLibraryFailed ? 'Templates and appearance styles are temporarily unavailable.' : templateLibraryFailed ? 'Templates are temporarily unavailable.' : 'Appearance styles are temporarily unavailable.'} Your browser-saved work is unchanged.</p></div><Button type="button" variant="outline" size="sm" onClick={retryLibraries} disabled={isLoadingTemplates}>{isLoadingTemplates ? 'Retrying...' : 'Retry library'}</Button></div> : null}
-        {showFirstRunGuide && studioView === 'generate' && generatedDisplayCards.length === 0 ? <StudioFirstRunGuide onDismiss={handleDismissFirstRunGuide} onStartMakingCards={handleStartMakingCards} onEditDesignFirst={handleEditDesignFirst} /> : null}
 
         <div hidden={studioView !== 'template'} data-testid="layout-studio-panel" data-state={studioView === 'template' ? 'active' : 'inactive'} tabIndex={-1} className="min-h-0 flex-1 space-y-3">
           {generatorBackWorkflow ? <GeneratorBackWorkflowBanner mode={generatorBackWorkflow} onReturn={onReturnToGenerator ?? handleReturnToGenerator} /> : null}
