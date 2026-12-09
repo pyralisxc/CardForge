@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
-import { GUIDE_STEPS } from '@/features/guide/model/guideDefinition';
+import { GUIDES, GUIDE_STEPS, getGuide } from '@/features/guide/model/guideDefinition';
 import {
-  INITIAL_GUIDE_STATE, completeStep, dismissWelcome, doneCount, guideChipLabel, nextStepId, parseGuideState, reopenStep, skipStep, startGuide, unfinishedStepIds,
+  INITIAL_GUIDE_STATE, completeStep, dismissWelcome, doneCount, guideChipLabel, nextStepId, parseGuideState, reopenStep, selectGuide, skipStep, startGuide, unfinishedStepIds,
 } from '@/features/guide/model/guideProgress';
 
 it('walks the steps in order and counts only completed steps', () => {
@@ -10,7 +10,7 @@ it('walks the steps in order and counts only completed steps', () => {
   state = skipStep(completeStep(state, 'start-deck'), 'open-set');
   expect(nextStepId(state)).toBe('edit-card');
   expect(doneCount(state)).toBe(1);
-  expect(guideChipLabel(state)).toBe(`Guide · 1 of ${GUIDE_STEPS.length}`);
+  expect(guideChipLabel(state)).toBe(`Guide · 1 of ${getGuide('first-set').stepIds.length}`);
   expect(unfinishedStepIds(state)).not.toContain('start-deck');
   expect(unfinishedStepIds(state)).toContain('open-set');
 });
@@ -33,5 +33,22 @@ it('reads stored progress defensively', () => {
   expect(parseGuideState(null)).toEqual(INITIAL_GUIDE_STATE);
   expect(parseGuideState('nope')).toEqual(INITIAL_GUIDE_STATE);
   expect(parseGuideState({ welcome: 'started', steps: { 'open-set': 'done', bogus: 'done', heart: 'maybe' } }))
-    .toEqual({ welcome: 'started', steps: { 'open-set': 'done' } });
+    .toEqual({ welcome: 'started', current: 'first-set', steps: { 'open-set': 'done' } });
+});
+
+it('splits steps across guides without sharing or losing any', () => {
+  const owned = GUIDES.flatMap((guide) => [...guide.stepIds]);
+  expect(new Set(owned).size).toBe(owned.length);
+  expect([...owned].sort()).toEqual(GUIDE_STEPS.map((step) => step.id).sort());
+});
+
+it('keeps one progress record while each guide counts only its own steps', () => {
+  let state = completeStep(startGuide(INITIAL_GUIDE_STATE), 'roadmap-vote');
+  expect(doneCount(state)).toBe(0);
+  expect(doneCount(state, 'developer')).toBe(1);
+  state = selectGuide(state, 'developer');
+  expect(guideChipLabel(state)).toBe('Guide · 1 of 2');
+  expect(nextStepId(state)).toBe('roadmap-suggest');
+  expect(parseGuideState({ ...state, current: 'nonsense' }).current).toBe('first-set');
+  expect(parseGuideState(JSON.parse(JSON.stringify(state))).current).toBe('developer');
 });

@@ -3,7 +3,7 @@
 import { Check, Minus, X } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
-import { GUIDE_STEPS } from '../model/guideDefinition';
+import { GUIDES, getGuide, getGuideSteps } from '../model/guideDefinition';
 import { doneCount, nextStepId } from '../model/guideProgress';
 import type { GuideController } from '../hooks/useGuide';
 import styles from './GuideSurface.module.css';
@@ -21,15 +21,20 @@ function GuideWelcome({ guide }: { guide: GuideController }) {
 }
 
 function GuidePanel({ guide }: { guide: GuideController }) {
+  const activeGuide = getGuide(guide.state.current);
+  const steps = getGuideSteps(activeGuide.id);
   const currentId = nextStepId(guide.state);
-  const current = GUIDE_STEPS.find((step) => step.id === currentId);
+  const current = steps.find((step) => step.id === currentId);
   return <aside className={styles.card} aria-label="CardForge Guide" data-guide="panel">
     <div className={styles.header}>
-      <strong className={styles.title}>Guide · {doneCount(guide.state)} of {GUIDE_STEPS.length}</strong>
+      <strong className={styles.title}>Guide · {doneCount(guide.state)} of {steps.length}</strong>
       <Button type="button" size="icon" variant="ghost" aria-label="Minimize the Guide" onClick={guide.closePanel}><Minus aria-hidden="true" /></Button>
     </div>
+    <div className={styles.picker} role="group" aria-label="Choose a guide">
+      {GUIDES.map((entry) => <button key={entry.id} type="button" aria-pressed={entry.id === activeGuide.id} onClick={() => guide.select(entry.id)}>{entry.title}</button>)}
+    </div>
     <ol className={styles.steps}>
-      {GUIDE_STEPS.map((step) => {
+      {steps.map((step) => {
         const status = guide.state.steps[step.id];
         return <li key={step.id} data-current={step.id === currentId} data-status={status ?? 'open'} aria-current={step.id === currentId ? 'step' : undefined}>
           <span className={styles.mark} aria-hidden="true">{status === 'done' ? <Check /> : status === 'skipped' ? <X /> : null}</span>
@@ -46,7 +51,7 @@ function GuidePanel({ guide }: { guide: GuideController }) {
           <Button type="button" size="sm" variant="outline" onClick={() => guide.skip(current.id)}>Skip this step</Button>
         </div>
       </>
-      : <p className={styles.text}>You&apos;ve been through every step. Reopen any skipped step above, or replay one whenever you like.</p>}
+      : <p className={styles.text}>You&apos;ve been through every step of this guide. Reopen any skipped step above, or replay one whenever you like.</p>}
   </aside>;
 }
 

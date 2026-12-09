@@ -1,4 +1,4 @@
-import { GUIDE_STEPS, GUIDE_STEP_IDS, type GuideStepId } from './guideDefinition';
+import { DEFAULT_GUIDE_ID, GUIDE_IDS, GUIDE_STEP_IDS, getGuide, type GuideId, type GuideStepId } from './guideDefinition';
 
 export type GuideStepStatus = 'done' | 'skipped';
 /** pending: not asked yet. started: opted in. dismissed: declined the invitation (the rail chip still replays). */
@@ -6,17 +6,19 @@ export type GuideWelcome = 'pending' | 'started' | 'dismissed';
 
 export interface GuideState {
   welcome: GuideWelcome;
+  /** The guide the rail chip and panel show. */
+  current: GuideId;
   steps: Partial<Record<GuideStepId, GuideStepStatus>>;
 }
 
-export const INITIAL_GUIDE_STATE: GuideState = { welcome: 'pending', steps: {} };
+export const INITIAL_GUIDE_STATE: GuideState = { welcome: 'pending', current: DEFAULT_GUIDE_ID, steps: {} };
 
 const isStatus = (value: unknown): value is GuideStepStatus => value === 'done' || value === 'skipped';
 
 /** Learning state only. Anything unreadable falls back to a fresh Guide, never to authored work. */
 export const parseGuideState = (raw: unknown): GuideState => {
   if (typeof raw !== 'object' || raw === null) return INITIAL_GUIDE_STATE;
-  const { welcome, steps } = raw as { welcome?: unknown; steps?: unknown };
+  const { welcome, current, steps } = raw as { welcome?: unknown; current?: unknown; steps?: unknown };
   const parsedSteps: GuideState['steps'] = {};
   if (typeof steps === 'object' && steps !== null) {
     for (const id of GUIDE_STEP_IDS) {
@@ -26,6 +28,7 @@ export const parseGuideState = (raw: unknown): GuideState => {
   }
   return {
     welcome: welcome === 'started' || welcome === 'dismissed' ? welcome : 'pending',
+    current: (GUIDE_IDS as readonly unknown[]).includes(current) ? current as GuideId : DEFAULT_GUIDE_ID,
     steps: parsedSteps,
   };
 };
@@ -40,8 +43,10 @@ export const reopenStep = (state: GuideState, id: GuideStepId): GuideState => {
   return { ...state, steps };
 };
 
-export const doneCount = (state: GuideState): number => GUIDE_STEP_IDS.filter((id) => state.steps[id] === 'done').length;
-/** First step with no outcome yet, or null when every step is done or skipped. */
-export const nextStepId = (state: GuideState): GuideStepId | null => GUIDE_STEP_IDS.find((id) => !state.steps[id]) ?? null;
-export const unfinishedStepIds = (state: GuideState): GuideStepId[] => GUIDE_STEP_IDS.filter((id) => state.steps[id] !== 'done');
-export const guideChipLabel = (state: GuideState): string => `Guide · ${doneCount(state)} of ${GUIDE_STEPS.length}`;
+export const selectGuide = (state: GuideState, id: GuideId): GuideState => state.current === id ? state : { ...state, current: id };
+const stepIdsOf = (id: GuideId): readonly GuideStepId[] => getGuide(id).stepIds;
+export const doneCount = (state: GuideState, guide: GuideId = state.current): number => stepIdsOf(guide).filter((id) => state.steps[id] === 'done').length;
+/** First step of the guide with no outcome yet, or null when every step is done or skipped. */
+export const nextStepId = (state: GuideState, guide: GuideId = state.current): GuideStepId | null => stepIdsOf(guide).find((id) => !state.steps[id]) ?? null;
+export const unfinishedStepIds = (state: GuideState, guide: GuideId = state.current): GuideStepId[] => stepIdsOf(guide).filter((id) => state.steps[id] !== 'done');
+export const guideChipLabel = (state: GuideState): string => `Guide · ${doneCount(state)} of ${stepIdsOf(state.current).length}`;
