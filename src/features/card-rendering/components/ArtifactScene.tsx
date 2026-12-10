@@ -70,6 +70,10 @@ const SceneCardContent = memo(function SceneCardContent({ card, face, watermark,
   return <><CardPreview card={card} face={face} targetWidthPx={RENDER_WIDTH} interactionOverlay={interactionOverlay} />{watermark ? <CardWatermarkOverlay /> : null}</>;
 });
 
+function isSameBox(a: Pick<Projection, 'x' | 'y' | 'width'>, b: Pick<Projection, 'x' | 'y' | 'width'>) {
+  return Math.abs(a.x - b.x) < 1 && Math.abs(a.y - b.y) < 1 && Math.abs(a.width - b.width) < 1;
+}
+
 function SceneArtifactFrame({ item, origin, immediate, motionProfile, zoomingOut, inlineSettled, travelPending, onFlip, onSettled }: {
   item: Projection;
   origin: Projection;
@@ -84,17 +88,47 @@ function SceneArtifactFrame({ item, origin, immediate, motionProfile, zoomingOut
   const [settledDepth, setSettledDepth] = useState<Depth | null>(null);
   const controls = useAnimationControls();
   const wasInline = useRef(false);
+  // Focus and edit slots paint their settled pixels inline too, but they have
+  // no inline origin record (those exist only for stack/board tiles). Leaving
+  // one of them must start from where it was last seen, not from the board.
+  const settledAt = useRef<Projection | null>(null);
+  const holdSettle = useRef<number | null>(null);
+  useLayoutEffect(() => () => {
+    if (holdSettle.current !== null) window.clearTimeout(holdSettle.current);
+  }, []);
+  const heldAt = useRef<Projection | null>(null);
   useLayoutEffect(() => {
+    const held = heldAt.current;
+    // Re-measures that still report the outgoing geometry keep the hold.
+    if (held && !travelPending && held.depth === item.depth && isSameBox(held, item)) return;
+    heldAt.current = null;
+    if (holdSettle.current !== null) { window.clearTimeout(holdSettle.current); holdSettle.current = null; }
     if ((wasInline.current && !inlineSettled) || travelPending) {
       // Depth promotion: reseed the existing hidden frame from the current
       // tile-owned pixels before the scene becomes the visible travel owner.
-      controls.set({ x: origin.x, y: origin.y, scale: origin.width / RENDER_WIDTH, rotate: origin.rotation, opacity: 1 });
+      const lastSeen = settledAt.current;
+      const from = !travelPending && lastSeen && (lastSeen.depth === 'focus' || lastSeen.depth === 'edit') ? lastSeen : origin;
+      controls.set({ x: from.x, y: from.y, scale: from.width / RENDER_WIDTH, rotate: from.rotation, opacity: 1 });
+      // A new depth's slot can report the old geometry for a frame while its
+      // workspace (such as Edit's side panel) lays out. Settling on that
+      // zero-distance "move" would hand pixels to the slot and then jump.
+      // Keep the scene as owner until real geometry arrives, or briefly time out.
+      if (!travelPending && from !== origin && isSameBox(from, item)) {
+        heldAt.current = item;
+        holdSettle.current = window.setTimeout(() => {
+          holdSettle.current = null;
+          heldAt.current = null;
+          setSettledDepth(item.depth);
+          onSettled(item.card.uniqueId, item.depth);
+        }, motionProfile.zoomInMs);
+      }
       // The outgoing tile stays painted through the focus/RAF gap. Release
       // it in this layout effect once the existing scene frame is positioned
       // and opaque, before the next browser paint.
       if (travelPending) { wasInline.current = false; return; }
     }
     wasInline.current = inlineSettled;
+    settledAt.current = inlineSettled ? item : null;
     void controls.start({
       x: item.x, y: item.y, scale: item.width / RENDER_WIDTH,
       rotate: item.rotation, opacity: inlineSettled ? 0 : item.opacity,
@@ -125,6 +159,7 @@ function SceneArtifactFrame({ item, origin, immediate, motionProfile, zoomingOut
       animate={controls}
       exit={culled || immediate ? { opacity: 0, transition: { duration: 0 } } : { x: origin.x, y: origin.y, scale: origin.width / RENDER_WIDTH, rotate: origin.rotation, opacity: 0, transition: { type: 'spring', ...motionProfile.zoomOutSpring, opacity: { delay: motionProfile.zoomOutMs * 0.9 / 1000, duration: motionProfile.fadeMs / 1000 } } }}
       onAnimationComplete={() => {
+        if (holdSettle.current !== null) return;
         setSettledDepth(item.depth);
         onSettled(item.card.uniqueId, item.depth);
       }}
@@ -133,7 +168,7 @@ function SceneArtifactFrame({ item, origin, immediate, motionProfile, zoomingOut
       {item.interactionOverlay && !inlineSettled
         ? <SceneCardContent card={item.card} face={item.face} watermark={item.watermark} interactionOverlay={item.interactionOverlay} />
         : <div aria-hidden="true" inert><SceneCardContent card={item.card} face={item.face} watermark={item.watermark} /></div>}
-      {item.depth !== 'stack' ? <span data-artifact-template-border aria-hidden="true" style={{ position: 'absolute', inset: -3 * screenScale, border: `${2 * screenScale}px dashed ${getTemplateAccent(template.id ?? template.name)}`, borderRadius: 4 * screenScale, pointerEvents: 'none' }} /> : null}
+      {item.depth !== 'stack' && !travelling ? <span data-artifact-template-border aria-hidden="true" style={{ position: 'absolute', inset: -3 * screenScale, border: `${2 * screenScale}px dashed ${getTemplateAccent(template.id ?? template.name)}`, borderRadius: 4 * screenScale, pointerEvents: 'none' }} /> : null}
       {!inlineSettled && canOwnInlineFlip && item.flipLabel && item.opacity === 1 && hasCardBacking(item.card) ? <button
         type="button"
         onClick={() => onFlip(item.card.uniqueId, item.face === 'front' ? 'back' : 'front')}
@@ -363,16 +398,31 @@ export const ArtifactScene = forwardRef<ArtifactSceneHandle, { children: ReactNo
     if (steadyStack) return;
     if (frame.current === null) frame.current = requestAnimationFrame(measure);
   }, [measure]);
+  // A slot arriving or leaving is a depth hand-off: the outgoing inline owner
+  // is already gone from this commit. Measuring on the next animation frame
+  // leaves one painted frame with no card, so hand-offs measure before paint.
+  const handOffPending = useRef(false);
+  const measureHandOff = useCallback(() => {
+    refresh();
+    if (frame.current === null || handOffPending.current) return;
+    handOffPending.current = true;
+    queueMicrotask(() => {
+      handOffPending.current = false;
+      if (frame.current === null) return;
+      cancelAnimationFrame(frame.current);
+      flushSync(measure);
+    });
+  }, [measure, refresh]);
   const register = useCallback((id: string, slot: SceneSlot) => {
     slots.current.set(id, slot);
     observer.current?.observe(slot.node);
-    refresh();
+    measureHandOff();
     return () => {
       observer.current?.unobserve(slot.node);
       slots.current.delete(id);
-      refresh();
+      measureHandOff();
     };
-  }, [refresh]);
+  }, [measureHandOff]);
   useLayoutEffect(() => {
     observer.current = new ResizeObserver(refresh);
     for (const slot of slots.current.values()) observer.current.observe(slot.node);
@@ -442,7 +492,9 @@ export const ArtifactScene = forwardRef<ArtifactSceneHandle, { children: ReactNo
             key={item.card.uniqueId}
             item={item}
             origin={origin}
-            immediate={Boolean(reducedMotion) || (immediate && previousDepth.current.get(item.card.uniqueId) === item.depth)}
+            // Scroll/drag tracking snaps only frames already settled at this
+            // depth; a frame still arriving (its slot laid out in two steps) keeps travelling.
+            immediate={Boolean(reducedMotion) || (immediate && previousDepth.current.get(item.card.uniqueId) === item.depth && settledDepths[item.card.uniqueId] === item.depth)}
             motionProfile={motionProfile}
             zoomingOut={priority[item.depth] < priority[previousDepth.current.get(item.card.uniqueId) ?? item.depth]}
             inlineSettled={inlineSettled}
