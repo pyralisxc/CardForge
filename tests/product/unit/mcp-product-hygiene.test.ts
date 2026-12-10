@@ -54,11 +54,13 @@ describe('CardForge MCP contract', () => {
       'list_connected_projects',
       'list_editable_templates',
       'move_cards',
+      'open_work',
       'patch_cards',
       'patch_working_document',
       'preview_card_set',
       'preview_cards',
       'preview_template_draft',
+      'save_work',
       'search_personal_library',
       'search_studio_library',
       'update_editable_template',
@@ -76,7 +78,7 @@ describe('CardForge MCP contract', () => {
 
     const destructiveActions = new Set([
       'attach_template_artwork', 'attach_template_artworks', 'commit_project',
-      'delete_card_set', 'delete_cards', 'move_cards', 'patch_cards',
+      'delete_card_set', 'delete_cards', 'move_cards', 'patch_cards', 'save_work',
       'patch_working_document', 'update_editable_template', 'upsert_card',
       'upsert_card_set', 'upsert_cards',
     ]);
