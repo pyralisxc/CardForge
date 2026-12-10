@@ -2,9 +2,9 @@ import { recordOwnerActivity } from '@/infrastructure/database/ownerActivityWrit
 import { fromJsonSchema } from '@modelcontextprotocol/server';
 import { deleteOwnerRevision, inspectOwnerRevisionDeletion } from '@/features/pipeline/server';
 import { observeMcpToolExecution } from '@/features/mcp-usage/server';
-import type { registerAccountWorkflowTools } from './mcpAccountWorkflowTools';
+import type { OwnerToolRegistration } from './mcpOwnerToolRegistration';
 
-export function registerRevisionDeletionTools({ server, getAccess, toolError }: Parameters<typeof registerAccountWorkflowTools>[0]) {
+export function registerRevisionDeletionTools({ server, getAccess, toolError }: OwnerToolRegistration) {
   server.registerTool('get_pipeline_revision_deletion', {
     title: 'Inspect one Owner revision for permanent deletion',
     description: 'Owner only. Reads product state and records normal MCP usage telemetry. Inspect an exact submission UUID and obtain its exact name/path confirmation and current blockers. This is one unpublished trashed revision, not catalog-lineage Trash or generic asset deletion. Eligibility is an observation, not authority; the delete command rechecks under native locks. An absent row alone does not prove a previous deletion committed.',

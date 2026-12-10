@@ -1,9 +1,6 @@
 import { registerOutputHandoffTools } from './mcpOutputHandoffTools';
-import { registerRevisionDeletionTools } from './mcpRevisionDeletionTools';
-import { registerRevisionRecoveryTools } from './mcpRevisionRecoveryTools';
 import { createMcpHandler } from 'mcp-handler';
 
-import { registerCatalogTrashTools } from './mcpCatalogTrashTools';
 import { registerAgentTemplateTools } from './mcpAgentTemplateTools';
 import { CARDFORGE_MCP_CONTRACT_VERSION } from './mcpContractVersion';
 import { registerEditableTemplateTools } from './mcpEditableTemplateTools';
@@ -27,9 +24,6 @@ export const cardForgeMcpHandler = createMcpHandler(
     };
     registerAgentTemplateTools(options);
     registerOutputHandoffTools(options);
-    registerCatalogTrashTools(options);
-    registerRevisionDeletionTools(options);
-    registerRevisionRecoveryTools(options);
     registerEditableTemplateTools(options);
   },
   {

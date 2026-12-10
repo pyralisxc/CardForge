@@ -2,7 +2,7 @@ import { dependencyImpactJsonSchema } from '@/features/pipeline/server';
 import { fromJsonSchema } from '@modelcontextprotocol/server';
 import { changeCatalogTrash, readCatalogTrash, revalidateCardForgeCatalog } from '@/features/pipeline/server';
 import type { CatalogTrashCommand, CatalogTrashSnapshot } from '@/features/pipeline/server';
-import type { registerAccountWorkflowTools } from './mcpAccountWorkflowTools';
+import type { OwnerToolRegistration } from './mcpOwnerToolRegistration';
 import { observeMcpToolExecution } from '@/features/mcp-usage/server';
 
 const snapshotOutputSchema = fromJsonSchema<CatalogTrashSnapshot>({
@@ -17,7 +17,7 @@ const snapshotOutputSchema = fromJsonSchema<CatalogTrashSnapshot>({
   },
 });
 
-export function registerCatalogTrashTools({ server, getAccess, toolError }: Parameters<typeof registerAccountWorkflowTools>[0]) {
+export function registerCatalogTrashTools({ server, getAccess, toolError }: OwnerToolRegistration) {
   const run = async (name: string, input: unknown, execute: (userId: string) => Promise<CatalogTrashSnapshot>) => {
     try {
       const access = await getAccess();

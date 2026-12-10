@@ -5,6 +5,8 @@ import { registerCampaignDraftTools } from './mcpCampaignDraftTools';
 import { registerContributorDraftTools } from './mcpContributorDraftTools';
 import { registerPipelineHandoffTool } from './mcpEditableTemplateTools';
 import { registerPipelineTools } from './mcpPipelineTools';
+import { registerPipelinePreviewDiscoveryTool } from './mcpSavedSourceTools';
+import { registerRevisionRecoveryTools } from './mcpRevisionRecoveryTools';
 import { getMcpStudioAccess, getMcpStudioReadAccess } from './mcpStudioAccess';
 import { createMcpToolError } from './mcpToolError';
 
@@ -28,6 +30,8 @@ export const cardForgeContributorMcpHandler = createMcpHandler(
     };
     registerPipelineHandoffTool(options);
     registerPipelineTools(options);
+    registerPipelinePreviewDiscoveryTool(options);
+    registerRevisionRecoveryTools(options);
     registerContributorDraftTools(options);
     registerCampaignDraftTools(options);
   },

@@ -132,6 +132,7 @@ const connectionSchema = {
     provider: providerSchema,
     configured: { type: 'boolean' },
     connected: { type: 'boolean' },
+    accountId: { anyOf: [{ type: 'string' }, { type: 'null' }] },
     displayName: { anyOf: [{ type: 'string' }, { type: 'null' }] },
     rootFolderId: { anyOf: [{ type: 'string' }, { type: 'null' }] },
     status: { type: 'string', enum: ['active', 'error', 'unconfigured', 'disconnected'] },
