@@ -24,7 +24,7 @@ for (const { name, use } of viewports) {
       const welcome = page.getByRole('complementary', { name: 'Welcome to your Desk', exact: true });
       await expect(page.getByText('Your desk is ready', { exact: true })).toBeVisible();
       await expect(welcome).toBeVisible();
-      await expect(welcome).toContainText('No account needed to begin');
+      await expect(welcome).toContainText("No account needed");
       await expectNoHorizontalOverflow(page, 'Desk with Guide invitation');
 
       // The invitation never covers the primary action.
@@ -68,6 +68,30 @@ for (const { name, use } of viewports) {
       await expect(welcome).toHaveCount(0);
       await chip(page).click();
       await expect(page.getByRole('complementary', { name: 'CardForge Guide', exact: true })).toBeVisible();
+    });
+
+    test('@golden a half-finished Guide offers Resume after a reload, and Restart Guide begins again', async ({ page }) => {
+      await seedGuestScaleWorkspace(page, 100, { emptyDesk: true });
+      await page.goto('/account', { waitUntil: 'domcontentloaded' });
+      const welcome = page.getByRole('complementary', { name: 'Welcome to your Desk', exact: true });
+      await welcome.getByRole('button', { name: 'Start the Guide', exact: true }).click();
+      const panel = page.getByRole('complementary', { name: 'CardForge Guide', exact: true });
+      await expect(panel).toContainText('Guide · 0 of 4');
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      const resume = page.getByRole('complementary', { name: 'Resume the Guide', exact: true });
+      await expect(resume).toContainText('Create your 52 card Set');
+      await resume.getByRole('button', { name: 'Resume Guide', exact: true }).click();
+      await expect(panel).toBeVisible();
+      await expect(resume).toHaveCount(0);
+      // Restart Guide is always in the panel, not tucked away.
+      await panel.getByRole('button', { name: 'Restart Guide', exact: true }).click();
+      await expect(panel).toContainText('Guide · 0 of 4');
+    });
+
+    test('@golden a Set already on the Desk finishes step 1 by itself', async ({ page }) => {
+      await seedGuestScaleWorkspace(page, 100);
+      await page.goto('/account', { waitUntil: 'domcontentloaded' });
+      await expect(page.locator('[data-environment-status-items]').getByRole('button', { name: 'Guide · 1 of 4' })).toBeVisible();
     });
 
     test('@golden people who already have work are not interrupted', async ({ page }) => {

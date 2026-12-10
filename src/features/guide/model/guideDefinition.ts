@@ -9,7 +9,6 @@ import type { GuideTargetId } from './guideTargets';
 export const GUIDE_STEPS = [
   {
     id: 'start-deck', title: 'Create your 52 card Set',
-    definition: 'A Set is a group of cards. Your copy is yours to change; the original deck never changes.',
     action: 'Press {set.new}, then pick the 52 card starter deck.',
     done: 'Your Set is on the Desk.',
     path: ['set.new', 'set.starter'],
@@ -18,7 +17,6 @@ export const GUIDE_STEPS = [
   },
   {
     id: 'open-set', title: 'Explore your Set',
-    definition: 'The Desk is where your Sets live. Back to Desk brings you home.',
     action: 'Double-click your Set to open it.',
     done: 'You are inside your Set. Each card is one row of the deck.',
     path: ['set.open'],
@@ -29,7 +27,6 @@ export const GUIDE_STEPS = [
   },
   {
     id: 'edit-card', title: 'Change a card',
-    definition: 'Edit changes one card\'s words. The other cards stay the same.',
     action: 'Select a card, press {card.edit}, change its title and save.',
     done: 'Only that card changed.',
     path: ['card.edit', 'edit.fields', 'edit.save'],
@@ -38,7 +35,6 @@ export const GUIDE_STEPS = [
   },
   {
     id: 'output', title: 'Export your Set',
-    definition: 'Output makes files to print or send.',
     action: 'Press {output.open} and pick PDF, PNG or ZIP files.',
     done: 'You made and exported your first Set. It stays on your Desk.',
     path: ['output.open', 'output.export'], where: 'Open a Set; {output.open} is in the bar above.',
@@ -46,21 +42,18 @@ export const GUIDE_STEPS = [
   },
   {
     id: 'template-look', title: 'Change every card\'s look',
-    definition: 'A Template is the layout every card shares. Edit changes one card; Design changes the shared layout.',
     action: 'Press {template.design}, change a border color and save.',
     done: 'Every card changed together and kept its title.',
     path: ['template.design'], where: 'Open a Set; {template.design} is in the bar above.',
   },
   {
     id: 'generate-list', title: 'Make cards from a list',
-    definition: 'Generate turns rows of text into new cards.',
     action: 'Press {generate.add}, paste a few rows, check the preview and add them.',
     done: 'New cards were added. Your first cards are unchanged.',
     path: ['generate.add'], where: 'Open a Set; {generate.add} is in the bar above.',
   },
   {
     id: 'keep-copy', title: 'Keep an editable copy',
-    definition: 'An editable copy is a file you can reopen anywhere to keep working.',
     action: 'Open {set.more}, then choose {keep.copy}.',
     done: 'Saved. Open it anywhere to keep working.',
     path: ['set.more', 'keep.copy'],
@@ -86,14 +79,13 @@ export const GUIDE_STEPS = [
 
 export type GuideStepId = typeof GUIDE_STEPS[number]['id'];
 /**
- * One step as the coach card shows it: a title, a definition shown once, one action of 140 characters
+ * One step as the coach card shows it: a title, one action of 140 characters
  * or fewer, a Done line, and the ordered path of real controls Show me outlines. Text may carry
  * {target} tokens that read the control's own label at runtime.
  */
 export interface GuideStep {
   id: GuideStepId;
   title: string;
-  definition?: string;
   action: string;
   done: string;
   path?: readonly GuideTargetId[];

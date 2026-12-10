@@ -413,7 +413,9 @@ function DeskContent({
     void import('@/features/creator-workbench/client');
     void import('@/features/card-generator/client/generation-workspace');
   }, [focusedLocalSetId]);
-  const guide = useGuide({ scope: persistenceScope, canInvite: !projection.isLoading && Math.max(workItems.length, presentedWork.length) === 0 });
+  const deskLoaded = !projection.isLoading;
+  const deskHasSet = Math.max(workItems.length, presentedWork.length) > 0;
+  const guide = useGuide({ scope: persistenceScope, canInvite: deskLoaded && !deskHasSet, hasSet: deskLoaded ? deskHasSet : null });
   const completeGuideStep = guide.complete;
   guideCompleteRef.current = completeGuideStep;
   const openGuidePanel = guide.openPanel;
@@ -426,7 +428,8 @@ function DeskContent({
     window.history.replaceState(window.history.state, '', url);
   }, [openGuidePanel]);
   const openSetOnDesk = Boolean(focusedLocalSetId);
-  useEffect(() => { if (openSetOnDesk) completeGuideStep('open-set'); }, [completeGuideStep, openSetOnDesk]);
+  const openSetDone = guide.state.steps['open-set'] === 'done';
+  useEffect(() => { if (openSetOnDesk && !openSetDone) completeGuideStep('open-set'); }, [completeGuideStep, openSetOnDesk, openSetDone]);
   const primarySelectedSet = visibleWork.find((item) => selectedDeskIds.includes(item.id)) ?? null;
   const creatorSurface = deriveCreatorSurfaceContext({
     session: interactionSession,

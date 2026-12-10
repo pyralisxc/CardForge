@@ -12,11 +12,24 @@ import { backLabel, doneCount, nextStepId } from '../model/guideProgress';
 import type { GuideController } from '../hooks/useGuide';
 import styles from './GuideSurface.module.css';
 
+/** A half-finished Guide found on a fresh page load: pick it up or begin again. Once per page load. */
+function GuideResume({ guide }: { guide: GuideController }) {
+  const next = getGuideStep(nextStepId(guide.state) ?? 'start-deck');
+  return <aside className={styles.card} aria-label="Resume the Guide" data-guide="resume">
+    <strong className={styles.title}>Welcome back</strong>
+    <p className={styles.text}>Next: {next?.title}.</p>
+    <div className={styles.actions}>
+      <Button type="button" size="sm" onClick={guide.openPanel}>Resume Guide</Button>
+      <Button type="button" size="sm" variant="outline" onClick={guide.restart}>Restart Guide</Button>
+      <Button type="button" size="sm" variant="ghost" onClick={guide.declineResume}>Not now</Button>
+    </div>
+  </aside>;
+}
+
 function GuideWelcome({ guide }: { guide: GuideController }) {
   return <aside className={styles.card} aria-label="Welcome to your Desk" data-guide="welcome">
     <strong className={styles.title}>Welcome to your Desk</strong>
-    <p className={`${styles.text} ${styles.welcomeBody}`}>Make your first Set of cards from a starter deck in about 5 minutes.</p>
-    <p className={styles.reassure}>No account needed to begin. You can pause at any time.</p>
+    <p className={`${styles.text} ${styles.welcomeBody}`}>Make your first Set from a starter deck in about 5 minutes. No account needed.</p>
     <div className={styles.actions}>
       <Button type="button" size="sm" onClick={guide.start}>Start the Guide</Button>
       <Button type="button" size="sm" variant="outline" onClick={guide.declineWelcome}>I&apos;ll explore</Button>
@@ -70,10 +83,6 @@ function CoachStep({ step, anchor, onGoDeeper, onBack, onSkip }: {
     <p className={styles.text}>{action}</p>
     {step.path?.length ? <p className={styles.note}>{anchor.visible ? first : where}</p> : null}
     {step.href ? <p className={styles.note}><Link className={styles.link} href={step.href}>{step.hrefLabel ?? 'Open'}</Link></p> : null}
-    {step.definition ? <details className={styles.more}>
-      <summary>What is this?</summary>
-      <p>{step.definition}</p>
-    </details> : null}
     <div className={styles.actions}>
       {onBack ? <Button type="button" size="sm" variant="ghost" onClick={onBack}>Back</Button> : null}
       <Button type="button" size="sm" variant="ghost" onClick={onSkip}>Skip</Button>
@@ -148,7 +157,8 @@ function GuidePanel({ guide }: { guide: GuideController }) {
           onGoDeeper={current.deeper && hasGuide(current.deeper.guide) ? () => guide.goDeeper(current.deeper!.guide, current.id) : undefined}
           onBack={previousSkipped ? () => guide.reopen(previousSkipped.id) : undefined}
           onSkip={() => guide.skip(current.id)} />
-        : <p className={styles.text}>You&apos;ve been through every step. Reopen a skipped step below, or replay any time.</p>}
+        : <p className={styles.text}>You&apos;ve been through every step.</p>}
+    <div className={styles.actions}><Button type="button" size="sm" variant="ghost" onClick={guide.restart}>Restart Guide</Button></div>
     <details className={styles.more}>
       <summary>All steps</summary>
       <div className={styles.picker} role="group" aria-label="Choose a guide">
@@ -171,6 +181,7 @@ function GuidePanel({ guide }: { guide: GuideController }) {
 /** The Guide's single on-Desk presence: the invitation on an empty Desk, otherwise the panel when open. */
 export function GuideSurface({ guide }: { guide: GuideController }) {
   if (guide.welcomeVisible) return <GuideWelcome guide={guide} />;
+  if (guide.resumeVisible) return <GuideResume guide={guide} />;
   if (guide.panelOpen) return <GuidePanel guide={guide} />;
   return null;
 }

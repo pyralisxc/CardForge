@@ -46,11 +46,6 @@
   color: var(--cf-text-muted);
 }
 
-.reassure {
-  margin: 0.4rem 0 0;
-  color: var(--cf-text-muted);
-}
-
 .actions {
   display: flex;
   flex-wrap: wrap;
