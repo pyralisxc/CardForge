@@ -424,7 +424,10 @@ test('@golden two folders retain a reviewed Set across move and recovery', async
   expect(await files('B')).toEqual(keptB);
   await page.locator('[data-desk-context-rail]').getByRole('button', { name: 'Done', exact: true }).click();
   await page.getByTitle('Open Locations & connections').click();
-  await page.locator('#environment-object-browser-workspace').click();
+  const locationsTool = page.getByRole('region', { name: 'Locations & connections', exact: true });
+  // Locations reopens on the last location (Local folders); step back to the list to reach Browser storage.
+  await locationsTool.getByRole('button', { name: 'Close Local folders', exact: true }).click();
+  await locationsTool.getByRole('button', { name: /Browser storage/ }).click();
   const browserContents = page.getByRole('region', { name: 'Browser storage contents' });
   await browserContents.getByRole('button', { name: 'Move Folder continuity Set', exact: true }).first().click();
   const browserMove = page.getByRole('dialog', { name: 'Move Folder continuity Set' });
