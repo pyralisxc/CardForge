@@ -388,6 +388,10 @@
 }
 
 .toolPanel {
+  /* Tools zoom in from the edge they belong to; workspaces grow in place.
+     backwards fill: no transform remains once the panel has landed. */
+  animation: tool-zoom-in var(--cf-motion-zoom-in) var(--cf-ease-zoom-in) backwards;
+  transform-origin: right center;
   min-height: 0;
   min-width: 0;
   border-left: 1px solid var(--cf-border-strong);
@@ -482,6 +486,7 @@
 
 .toolPanelWorkspace {
   --cf-workspace-close-reserve: 4rem;
+  transform-origin: 50% 40%;
 
   position: relative;
   display: flex;
@@ -1499,4 +1504,15 @@
     grid-template-columns: minmax(0, 1fr) minmax(0, 17.5rem) auto;
     gap: 0.25rem;
   }
+}
+
+@keyframes tool-zoom-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+@media (max-width: 767px) {
+  .toolPanel { transform-origin: 50% 100%; }
 }

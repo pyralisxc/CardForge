@@ -653,3 +653,13 @@ html[data-site-inline-editing="true"] [data-site-navigation-id]:focus-visible {
     --cf-zoom-recede-scale: 1;
   }
 }
+
+/* A status that only appears when work takes longer than a glance (400 ms). */
+.cf-delayed-status {
+  opacity: 0;
+  animation: cf-delayed-status-in var(--cf-motion-fade) ease-out 400ms forwards;
+}
+
+@keyframes cf-delayed-status-in {
+  to { opacity: 1; }
+}
