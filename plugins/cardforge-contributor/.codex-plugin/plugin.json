@@ -1,6 +1,6 @@
 {
   "name": "cardforge-contributor",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Submit Templates to CardForge Forge Review, read reviewer feedback, and draft marketing campaigns as a CardForge Contributor.",
   "author": {
     "name": "Cameron Locke",

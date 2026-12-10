@@ -30,6 +30,7 @@ If a scope is missing, explain what it unlocks and that the Owner grants it; do 
 
 - `get_contributor_review_feedback` (exact revision) shows reviewer feedback. Summarize it, propose concrete fixes with the user, make the fixes in Studio, and resubmit as a new revision rather than editing a submitted one.
 - `list_pipeline_submissions`, `get_pipeline_revision`, `get_pipeline_content_health`, and `get_pipeline_engagement` show what is visible to you. They are read-only.
+- `vote_roadmap_item` sets or withdraws YOUR vote (`up`, `down`, `withdraw`) on one public Roadmap item, same rules as the website. Use it only when the user asks and has named the item.
 - `vote_pipeline_revision` and `set_pipeline_heart` are real engagement on exact revisions. Use them only when the user asks, and confirm which revision.
 
 ## Safety
