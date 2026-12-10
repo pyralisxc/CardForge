@@ -1,3 +1,5 @@
+import { registerCatalogTrashTools } from '@/features/studio-documents/server/mcpCatalogTrashTools';
+import { registerRevisionDeletionTools } from '@/features/studio-documents/server/mcpRevisionDeletionTools';
 import { registerOwnerRetainedPluginReadTools } from './mcpRetainedPluginReadTools';
 import { registerOwnerStudioDependencyTools } from './mcpStudioDependencyTools';
 import { registerOwnerPeopleInboxTools } from './mcpPeopleInboxTools';
@@ -32,6 +34,8 @@ const ownerMcpHandler = createMcpHandler(
     registerOwnerPeopleInboxTools(options);
     registerOwnerStudioDependencyTools(options);
     registerOwnerRetainedPluginReadTools(options);
+    registerCatalogTrashTools(options);
+    registerRevisionDeletionTools(options);
   },
   {
     serverInfo: {

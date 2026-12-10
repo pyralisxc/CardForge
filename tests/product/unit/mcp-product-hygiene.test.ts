@@ -68,7 +68,7 @@ describe('CardForge MCP contract', () => {
     ];
     const structuredActions = [
       ...coreActions,
-      'discover_pipeline_previews', 'inspect_saved_source', 'preview_saved_source', 'export_saved_source',
+      'inspect_saved_source', 'preview_saved_source', 'export_saved_source',
     ];
     expect([...tools.keys()]).toEqual(expect.arrayContaining(structuredActions));
     for (const name of structuredActions) expect(tools.get(name)?.outputSchema, name).toBeDefined();

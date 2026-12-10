@@ -31,35 +31,29 @@ describe('Studio MCP HTTP discovery', () => {
     type ObjectSchema = { type: string; properties: Record<string, unknown>; required?: string[] };
     const tools = result.result.tools as Array<{ name: string; inputSchema: ObjectSchema; outputSchema?: ObjectSchema; annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean } }>;
     expect(tools.map((tool) => tool.name)).toEqual(expect.arrayContaining([
-      'get_pipeline_revision_deletion', 'delete_pipeline_revision_now',
-      'get_pipeline_revision_recovery', 'change_pipeline_revision_recovery',
-      'discover_pipeline_previews', 'inspect_saved_source', 'preview_saved_source', 'export_saved_source',
+      'inspect_saved_source', 'preview_saved_source', 'export_saved_source',
     ]));
     expect(tools.find(tool => tool.name === 'prepare_output_handoff')?.inputSchema.required).toEqual(expect.arrayContaining(['documentId', 'revision', 'setId', 'cardIds']));
+    for (const name of ['get_pipeline_revision_deletion', 'delete_pipeline_revision_now', 'get_pipeline_revision_recovery', 'change_pipeline_revision_recovery', 'discover_pipeline_previews', 'get_catalog_trash', 'change_catalog_trash']) {
+      expect(tools.map(tool => tool.name)).not.toContain(name);
+    }
     expect(tools.map(tool => tool.name)).not.toContain('save_pipeline_editorial_review');
     expect(tools.map(tool => tool.name)).not.toContain('get_pipeline_publication_decision');
     expect(tools.map((tool) => tool.name).sort()).toMatchInlineSnapshot(`
       [
         "attach_template_artwork",
         "attach_template_artworks",
-        "change_catalog_trash",
-        "change_pipeline_revision_recovery",
         "checkout_project",
         "commit_project",
         "create_editable_template",
         "delete_card_set",
         "delete_cards",
-        "delete_pipeline_revision_now",
-        "discover_pipeline_previews",
         "export_saved_source",
         "get_agent_install_status",
         "get_card_generation_contract",
         "get_cardforge_capabilities",
-        "get_catalog_trash",
         "get_editable_template",
         "get_personal_library_item",
-        "get_pipeline_revision_deletion",
-        "get_pipeline_revision_recovery",
         "get_studio_creation_guide",
         "get_working_document_operation_status",
         "inspect_saved_source",
@@ -93,13 +87,5 @@ describe('Studio MCP HTTP discovery', () => {
         expect((schema.required ?? []).filter(key => !(key in schema.properties)), tool.name).toEqual([]);
       }
     }
-    const deletion = tools.find((tool) => tool.name === 'delete_pipeline_revision_now')!;
-    expect(Object.keys(deletion.inputSchema.properties).sort()).toEqual(['name', 'storagePath', 'submissionId']);
-    expect(deletion.inputSchema.required).toEqual(['submissionId', 'name', 'storagePath']);
-    expect(deletion.inputSchema.properties.submissionId).toMatchObject({ type: 'string', format: 'uuid' });
-    expect(deletion.inputSchema.properties.storagePath).toMatchObject({ type: ['string', 'null'] });
-    // Inspection does not write product/profile state, but existing aggregate
-    // usage metering is a real write and must remain truthful in tools/list.
-    expect(tools.find(tool => tool.name === 'get_pipeline_revision_recovery')?.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: false });
   });
 });

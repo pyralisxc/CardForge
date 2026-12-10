@@ -17,7 +17,8 @@ const sourceProperty = z.toJSONSchema(savedSourceSelectionSchema);
 const arbitraryObject = {type:'object',additionalProperties:true};
 
 type Server = Parameters<Parameters<typeof createMcpHandler>[0]>[0];
-export function registerSavedSourceTools({ server, publicOrigin, getAccess, toolError }: { server: Server; publicOrigin: string; getAccess: () => Promise<StudioAgentAccess>; toolError: (error: unknown) => { isError: boolean; content: Array<{type:'text';text:string}> } }) {
+/** Contributor endpoint only: exact published Pipeline identities for Pipeline reads. */
+export function registerPipelinePreviewDiscoveryTool({ server, getAccess, toolError }: { server: Server; getAccess: () => Promise<StudioAgentAccess>; toolError: (error: unknown) => { isError: boolean; content: Array<{type:'text';text:string}> } }) {
   const run = async <T>(name: string, input: unknown, execute: (access: StudioAgentAccess) => Promise<T>) => {
     try { const access = await getAccess(); return await observeMcpToolExecution({ ownerUserId: access.user.id, toolName: name, input, execute: () => execute(access) }); }
     catch (error) { return toolError(error); }
@@ -36,6 +37,13 @@ export function registerSavedSourceTools({ server, publicOrigin, getAccess, tool
     }));
     return {content:[{type:'text' as const,text:`Found ${items.length} exact accessible publications.`}],structuredContent:{items}};
   }));
+}
+
+export function registerSavedSourceTools({ server, publicOrigin, getAccess, toolError }: { server: Server; publicOrigin: string; getAccess: () => Promise<StudioAgentAccess>; toolError: (error: unknown) => { isError: boolean; content: Array<{type:'text';text:string}> } }) {
+  const run = async <T>(name: string, input: unknown, execute: (access: StudioAgentAccess) => Promise<T>) => {
+    try { const access = await getAccess(); return await observeMcpToolExecution({ ownerUserId: access.user.id, toolName: name, input, execute: () => execute(access) }); }
+    catch (error) { return toolError(error); }
+  };
   server.registerTool('inspect_saved_source', {
     title:'Inspect exact Pipeline or saved Drive source',
     outputSchema: output({title:{type:'string'},source:sourceProperty,sourceVersion:{type:'string'},identity,sourceIntegrity:integrity,specimen:{type:'string'},availableSelections:{type:'array',items:arbitraryObject}},['title','source','sourceVersion','identity','specimen']),
