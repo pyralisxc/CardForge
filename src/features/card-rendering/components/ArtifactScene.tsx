@@ -74,9 +74,11 @@ function isSameBox(a: Pick<Projection, 'x' | 'y' | 'width'>, b: Pick<Projection,
   return Math.abs(a.x - b.x) < 1 && Math.abs(a.y - b.y) < 1 && Math.abs(a.width - b.width) < 1;
 }
 
-function SceneArtifactFrame({ item, origin, immediate, motionProfile, zoomingOut, inlineSettled, travelPending, onFlip, onSettled }: {
+function SceneArtifactFrame({ item, origin, exitTo, immediate, motionProfile, zoomingOut, inlineSettled, travelPending, onFlip, onSettled }: {
   item: Projection;
   origin: Projection;
+  /** Where the frame folds to if its slot disappears: the Set's stack. */
+  exitTo: Projection;
   immediate: boolean;
   motionProfile: MotionProfile;
   zoomingOut: boolean;
@@ -157,13 +159,15 @@ function SceneArtifactFrame({ item, origin, immediate, motionProfile, zoomingOut
       data-scene-moving={travelling}
       initial={{ x: origin.x, y: origin.y, scale: origin.width / RENDER_WIDTH, rotate: origin.rotation, opacity: 0 }}
       animate={controls}
-      exit={culled || immediate ? { opacity: 0, transition: { duration: 0 } } : { x: origin.x, y: origin.y, scale: origin.width / RENDER_WIDTH, rotate: origin.rotation, opacity: 0, transition: { type: 'spring', ...motionProfile.zoomOutSpring, opacity: { delay: motionProfile.zoomOutMs * 0.9 / 1000, duration: motionProfile.fadeMs / 1000 } } }}
+      // Cards without a stack slot fold into the stack and dissolve on the way
+      // instead of holding their board spot and fading in place.
+      exit={culled || immediate ? { opacity: 0, transition: { duration: 0 } } : { x: exitTo.x, y: exitTo.y, scale: exitTo.width / RENDER_WIDTH, rotate: exitTo.rotation, opacity: 0, transition: { type: 'spring', ...motionProfile.zoomOutSpring, opacity: { delay: motionProfile.zoomOutMs * 0.35 / 1000, duration: motionProfile.zoomOutMs * 0.55 / 1000 } } }}
       onAnimationComplete={() => {
         if (holdSettle.current !== null) return;
         setSettledDepth(item.depth);
         onSettled(item.card.uniqueId, item.depth);
       }}
-      style={{ position: 'absolute', left: 0, top: 0, width: RENDER_WIDTH, visibility: inlineSettled ? 'hidden' : 'visible', transformOrigin: '0 0', filter: 'drop-shadow(0 12px 18px rgb(0 0 0 / 24%))', '--artifact-hit-scale': screenScale / Math.max(previewScale, 0.001) } as React.CSSProperties}
+      style={{ position: 'absolute', left: 0, top: 0, width: RENDER_WIDTH, visibility: inlineSettled ? 'hidden' : 'visible', transformOrigin: '0 0', filter: item.depth === 'board' ? undefined : 'drop-shadow(0 12px 18px rgb(0 0 0 / 24%))', '--artifact-hit-scale': screenScale / Math.max(previewScale, 0.001) } as React.CSSProperties}
     >
       {item.interactionOverlay && !inlineSettled
         ? <SceneCardContent card={item.card} face={item.face} watermark={item.watermark} interactionOverlay={item.interactionOverlay} />
@@ -492,6 +496,7 @@ export const ArtifactScene = forwardRef<ArtifactSceneHandle, { children: ReactNo
             key={item.card.uniqueId}
             item={item}
             origin={origin}
+            exitTo={origins.current.get(item.setId) ?? origin}
             // Scroll/drag tracking snaps only frames already settled at this
             // depth; a frame still arriving (its slot laid out in two steps) keeps travelling.
             immediate={Boolean(reducedMotion) || (immediate && previousDepth.current.get(item.card.uniqueId) === item.depth && settledDepths[item.card.uniqueId] === item.depth)}
