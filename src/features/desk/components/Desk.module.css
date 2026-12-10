@@ -1325,10 +1325,13 @@
   flex: 1;
   min-height: 0;
   min-width: 0;
-  transition: opacity 180ms ease;
+  /* Dimming behind a focused card follows the zoom: in on the way down, out on the way back. */
+  transition: opacity var(--cf-motion-zoom-out) var(--cf-ease-zoom-out), filter var(--cf-motion-zoom-out) var(--cf-ease-zoom-out);
 }
 
 .artifactContextField[data-surface-authority="context"] {
+  transition-duration: var(--cf-motion-zoom-in);
+  transition-timing-function: var(--cf-ease-zoom-in);
   height: 100%;
   opacity: 0.34;
   filter: saturate(0.72) brightness(0.72);
