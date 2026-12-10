@@ -124,6 +124,8 @@ for (const mobile of [false, true]) {
       await expect(page.getByRole('region', { name: 'Design', exact: true })).toHaveCount(0);
       expect(await position()).toEqual(moved);
       await page.getByRole('button', { name: 'Back to Desk', exact: true }).click();
+      // Reload only once the Desk return has landed; reloading mid-return reopens the Set from its focus URL.
+      await expect(page).not.toHaveURL(/[?&]focus=/);
       await page.reload({ waitUntil: 'domcontentloaded' });
       await openScaleSet(page, 100);
       expect(await position()).toEqual(moved);
@@ -181,6 +183,8 @@ for (const mobile of [false, true]) {
         await expect(templateA).toHaveCount(0);
 
         await page.getByRole('button', { name: 'Back to Desk', exact: true }).click();
+        // Reload only once the Desk return has landed; reloading mid-return reopens the Set from its focus URL.
+        await expect(page).not.toHaveURL(/[?&]focus=/);
         await page.reload({ waitUntil: 'domcontentloaded' });
         await openScaleSet(page, 100);
         await expect(templateA).toHaveCount(0);

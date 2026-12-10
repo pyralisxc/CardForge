@@ -49,9 +49,13 @@ export const placePopover = (frames: readonly Frame[], size: { width: number; he
     { top: margin, left: view.width - size.width - margin },
     { top: margin, left: margin },
   ];
-  const clear = (box: { top: number; left: number }) => frames.every((lit) =>
-    box.left + size.width + 8 <= lit.left || box.left >= lit.left + lit.width + 8 || box.top + size.height + 8 <= lit.top || box.top >= lit.top + lit.height + 8);
-  return candidates.find((box) => box.top >= margin && box.left >= margin && box.top + size.height <= view.height - margin && box.left + size.width <= view.width - margin && clear(box)) ?? null;
+  const apart = (box: { top: number; left: number }, lit: Frame) =>
+    box.left + size.width + 8 <= lit.left || box.left >= lit.left + lit.width + 8 || box.top + size.height + 8 <= lit.top || box.top >= lit.top + lit.height + 8;
+  const fits = (box: { top: number; left: number }) => box.top >= margin && box.left >= margin && box.top + size.height <= view.height - margin && box.left + size.width <= view.width - margin;
+  // Nowhere clear of every lit place (a phone with a lit sheet and a lit card): keep at least the control to press uncovered.
+  return candidates.find((box) => fits(box) && frames.every((lit) => apart(box, lit)))
+    ?? candidates.find((box) => fits(box) && apart(box, frame))
+    ?? null;
 };
 
 function CoachStep({ step, anchor, done, onGoDeeper, onSkip, onList, onResume }: {
@@ -63,11 +67,12 @@ function CoachStep({ step, anchor, done, onGoDeeper, onSkip, onList, onResume }:
   const last = step.path?.[step.path.length - 1];
   // A narrow screen points at the menu that holds the control: say so in a few words.
   const first = anchor.matchedId && anchor.matchedId !== last
-    ? step.path?.includes(anchor.matchedId) ? targetCue(anchor.matchedId) : `Open ${readGuideAnchorLabel(anchor.matchedId) ?? targetFallbackLabel(anchor.matchedId)} first.`
+    ? targetCue(anchor.matchedId) ?? (step.path?.includes(anchor.matchedId) ? null : `Open ${readGuideAnchorLabel(anchor.matchedId) ?? targetFallbackLabel(anchor.matchedId)} first.`)
     : (anchor.matchedId ? targetCue(anchor.matchedId) : null);
   return <>
     <p className={styles.text}><strong>{step.title}</strong>{done ? <span className={styles.badge}> Done</span> : null}</p>
-    <p className={styles.text}>{action}</p>
+    {/* On a phone the short note beside the lit control is enough; the full sentence shows on wider screens. */}
+    <p className={`${styles.text} ${step.path?.length && (anchor.visible ? first : where) ? styles.detail : ''}`}>{action}</p>
     {step.path?.length ? <p className={styles.note}>{anchor.visible ? first : where}</p> : null}
     {step.href ? <p className={styles.note}><Link className={styles.link} href={step.href}>{step.hrefLabel ?? 'Open'}</Link></p> : null}
     <div className={styles.actions}>
@@ -182,7 +187,7 @@ function GuidePanel({ guide }: { guide: GuideController }) {
       <Button type="button" size="icon" variant="ghost" aria-label="Minimize the Guide" onClick={guide.closePanel}><Minus aria-hidden="true" /></Button>
     </div>
     {back ? <button type="button" className={styles.link} onClick={guide.backFromDeeper}>{back}</button> : null}
-    {finished && !listing ? <p className={styles.text} role="status"><Check aria-hidden="true" className={styles.doneIcon} /> <strong>Done: {finished.title}.</strong> {finished.done}</p> : null}
+    {finished && !listing ? <p className={styles.text} role="status"><Check aria-hidden="true" className={styles.doneIcon} /> <strong>Done: {finished.title}.</strong> <span className={styles.detail}>{finished.done}</span></p> : null}
     {listing
       ? <StepList guide={guide} />
       : beats && guide.look

@@ -111,6 +111,14 @@ export function FocusedArtifactWorkspace({
     onDraftChange?.(next, !isSameData(next.front, initialFront[1]) || !isSameData(next.back, initialBack[1]));
   };
   const fieldMap = useMemo(() => buildArtifactFieldTargetMap(template), [template]);
+  // Edit opens on the card's title (else its first text field) with the cursor in it, so changing a card
+  // starts with typing. Tapping another region, All fields, or Choose field still pick something else.
+  const firstFieldTargetId = useMemo(() => {
+    const text = fieldMap.targets.filter((target) => target.kind === 'artifact-field' && target.fields.some((field) => !field.isImage));
+    return (text.find((target) => target.fields.some((field) => /title|name/i.test(field.key))) ?? text[0])?.element.id ?? null;
+  }, [fieldMap]);
+  const inspectorRef = useRef<HTMLElement>(null);
+  const openedOnFieldRef = useRef<string | null>(null);
   const selectedTarget = selectedTargetId ? fieldMap.targets.find((target) => target.element.id === selectedTargetId) ?? null : null;
   const inspectorFields = showAllFields ? fieldMap.fields : selectedTarget?.fields ?? [];
   const dirty = !isSameData(frontData, initialFront[1]) || !isSameData(backData, initialBack[1]);
@@ -165,6 +173,17 @@ export function FocusedArtifactWorkspace({
     setSelectedTargetId(null);
     setShowAllFields(false);
   }, [face]);
+  // After the resets above, so a fresh edit session lands on its first field.
+  useEffect(() => {
+    if (!editing) { openedOnFieldRef.current = null; return; }
+    const session = `${artifactId}:${face}`;
+    if (openedOnFieldRef.current === session || !firstFieldTargetId) return;
+    openedOnFieldRef.current = session;
+    setShowAllFields(false);
+    setSelectedTargetId(firstFieldTargetId);
+    const frame = requestAnimationFrame(() => inspectorRef.current?.querySelector<HTMLElement>('input:not([type="file"]):not([type="hidden"]), textarea, [contenteditable="true"]')?.focus({ preventScroll: true }));
+    return () => cancelAnimationFrame(frame);
+  }, [artifactId, editing, face, firstFieldTargetId]);
 
   const browse = (direction: ArtifactBrowseDirection) => {
     if (!editing && availableDirections[direction]) onBrowse(direction);
@@ -425,7 +444,7 @@ export function FocusedArtifactWorkspace({
       </div>
     </div>
 
-    {editing ? <aside className={styles.artifactFieldInspector} aria-label="Artifact field inspector" data-guide-anchor="edit.fields">
+    {editing ? <aside ref={inspectorRef} className={styles.artifactFieldInspector} aria-label="Artifact field inspector" data-guide-anchor="edit.fields">
       <header className={styles.artifactInspectorHeader}>
         <div>
           <p>Card edit · {face === 'front' ? 'Front' : 'Back'}</p>

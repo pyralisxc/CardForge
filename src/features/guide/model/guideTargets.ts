@@ -18,8 +18,10 @@ export const GUIDE_TARGETS = {
   'template.design': { label: 'Design', fallback: 'actions.more' },
   /** Opens card creation from rows of text. */
   'generate.add': { label: 'Generate', fallback: 'set.more' },
-  /** Menu that holds the less common Set actions. */
-  'set.more': { label: 'More Set actions' },
+  /** Menu that holds the less common Set actions. Shown once the Set (not a card) is in focus. */
+  'set.more': { label: 'More Set actions', fallback: 'set.back' },
+  /** Leaves the selected card for the Set's own actions. */
+  'set.back': { label: 'Back to Set', cue: 'Go back to your Set first.' },
   /** Menu that holds the less common card actions. */
   'actions.more': { label: 'More Artifact actions' },
   /** Downloads an editable copy of the Set. */
@@ -30,14 +32,18 @@ export const GUIDE_TARGETS = {
   'set.cards': { label: 'Cards' },
   /** The bar above the Set that holds Edit, Design, Generate and Output. */
   'set.bar': { label: 'Set actions' },
+  /** The first card shown in the open Set: where to start when no card is selected yet. */
+  'card.pick': { label: 'a card', cue: 'Select this card (or any card).' },
   /** The card that is selected on the Set. */
   'card.selected': { label: 'Selected card' },
   /** The card itself while it is being edited. */
   'edit.card': { label: 'Card' },
   /** The field panel while a card is being edited. */
-  'edit.fields': { label: 'Fields', cue: 'Change a field, then save.' },
+  'edit.fields': { label: 'Fields', cue: 'Type your change, then save.' },
   /** Saves the card edit; carried only once something has changed. */
   'edit.save': { label: 'Save & Done' },
+  /** The file type choice in Output, lit together with the button that makes the file. */
+  'output.type': { label: 'File type' },
   /** The button that makes the file, whichever file type is chosen. */
   'output.export': { label: 'Download', cue: 'Pick a file type, then download.' },
 } as const satisfies Record<string, { label: string; fallback?: string; via?: string; cue?: string }>;

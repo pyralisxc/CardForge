@@ -29,7 +29,7 @@ export const GUIDE_STEPS = [
     id: 'edit-card', place: 'set', title: 'Change a card',
     action: 'Select a card, press {card.edit}, change its title and save.',
     done: 'Only that card changed.',
-    path: ['card.edit', 'edit.fields', 'edit.save'],
+    path: ['card.pick', 'card.edit', 'edit.fields', 'edit.save'],
     also: ['card.selected', 'edit.card'], where: 'Select a card; {card.edit} appears in the bar above.',
     deeper: { guide: 'more' },
   },
@@ -37,7 +37,7 @@ export const GUIDE_STEPS = [
     id: 'output', place: 'set', title: 'Export your Set',
     action: 'Press {output.open} and pick PDF, PNG or ZIP files.',
     done: 'You made and exported your first Set. It stays on your Desk.',
-    path: ['output.open', 'output.export'], where: 'Open a Set; {output.open} is in the bar above.',
+    path: ['output.open', 'output.export'], also: ['output.type'], where: 'Open a Set; {output.open} is in the bar above.',
     deeper: { guide: 'more' },
   },
   {

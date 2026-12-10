@@ -13,16 +13,21 @@ const HIGHLIGHTED_ATTRIBUTE = 'data-guide-highlighted';
 export interface Frame { top: number; left: number; width: number; height: number }
 
 /**
- * A control counts as on screen only when a person could press it: it has a size and nothing else
- * (a tool layer, a dialog) covers its middle. The Guide's own card and spotlight never count as cover.
+ * A control counts as on screen only when a person could press it: it has a size and some of it is not
+ * covered by something else (a tool layer, a dialog). Cards on a board may overlap each other, so the
+ * middle and four inset points are tried. The Guide's own card and spotlight never count as cover.
  * A control scrolled out of view still counts, so the spotlight can bring it back.
  */
 const isUncovered = (element: HTMLElement, box: DOMRect): boolean => {
-  const x = box.left + box.width / 2;
-  const y = box.top + box.height / 2;
-  if (x < 0 || y < 0 || x > window.innerWidth || y > window.innerHeight) return true;
-  const hit = document.elementFromPoint(x, y);
-  return !hit || element.contains(hit) || hit.contains(element) || Boolean(hit.closest('[data-guide]'));
+  const cx = box.left + box.width / 2;
+  const cy = box.top + box.height / 2;
+  if (cx < 0 || cy < 0 || cx > window.innerWidth || cy > window.innerHeight) return true;
+  const points = [[cx, cy], [box.left + box.width * 0.2, box.top + box.height * 0.2], [box.right - box.width * 0.2, box.top + box.height * 0.2],
+    [box.left + box.width * 0.2, box.bottom - box.height * 0.2], [box.right - box.width * 0.2, box.bottom - box.height * 0.2]];
+  return points.some(([x, y]) => {
+    const hit = document.elementFromPoint(x, y);
+    return !hit || element.contains(hit) || hit.contains(element) || Boolean(hit.closest('[data-guide]'));
+  });
 };
 
 export const findGuideAnchor = (id: string, prefer?: RegExp): HTMLElement | null => {

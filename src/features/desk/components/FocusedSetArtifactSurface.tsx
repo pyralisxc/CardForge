@@ -1007,7 +1007,7 @@ export function FocusedSetArtifactSurface({
             {organization.arrangement !== 'manual' && organization.groupBy !== 'none' ? layout.groups.map((group) => (
               <div key={group.label} data-artifact-group-label className={styles.artifactGroupLabel} style={{ left: group.x, top: group.y, width: group.width, height: group.height }}><strong title={group.label}>{group.label}</strong><span>{group.count}</span></div>
             )) : null}
-            {projectedEntries.map((entry) => {
+            {projectedEntries.map((entry, entryIndex) => {
               const artifactId = entry.identity.artifactId;
               const card = cardById.get(artifactId);
               const position = dragPreview[artifactId] ?? entry.position;
@@ -1037,7 +1037,7 @@ export function FocusedSetArtifactSurface({
                   className={styles.cardButton}
                   data-artifact-id={artifactId}
                   data-artifact-type={entry.identity.artifactType}
-                  data-guide-anchor={selected ? 'card.selected' : undefined}
+                  data-guide-anchor={selected ? 'card.selected' : entryIndex === 0 ? 'card.pick' : undefined}
                   data-viewport-visible={visibleArtifactIds.has(artifactId) ? 'true' : 'false'}
                   data-focused={session.focusPath.artifactId === artifactId}
                   aria-label={`${entry.title}. ${entry.subtitle}`}
