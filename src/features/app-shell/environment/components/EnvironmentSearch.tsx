@@ -16,7 +16,7 @@ const isServer = () => false;
 
 export function EnvironmentSearch({ id, label, value, onChange, inputRef, disabled = false }: {
   id?: string; label: string; value: string; onChange: (value: string) => void;
-  inputRef?: RefObject<HTMLInputElement>; disabled?: boolean;
+  inputRef?: RefObject<HTMLInputElement | null>; disabled?: boolean;
 }) {
   const localRef = useRef<HTMLInputElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);

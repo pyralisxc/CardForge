@@ -77,7 +77,7 @@ interface CardTemplateMakerProps {
   canSubmitSharedTemplateRevision: boolean;
   canPublishSharedLibrary: boolean;
   canUploadCustomAssets: boolean;
-  fileInputRef: RefObject<HTMLInputElement>;
+  fileInputRef: RefObject<HTMLInputElement | null>;
   isCheckoutStarting: boolean;
   isActive: boolean;
   onReturnToTemplateMaker: () => void;

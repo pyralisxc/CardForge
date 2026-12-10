@@ -24,7 +24,7 @@ interface UseProjectFileActionsInput {
   exportDpi: number;
   projectFileGateMessage?: string | null;
   exportMode: ExportMode;
-  fileInputRef: RefObject<HTMLInputElement>;
+  fileInputRef: RefObject<HTMLInputElement | null>;
   pdfCardSpacingMm: number;
   pdfDuplexLayout: PdfDuplexLayout;
   pdfIncludeCutLines: boolean;

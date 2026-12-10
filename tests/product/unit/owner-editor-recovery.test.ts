@@ -43,9 +43,9 @@ import { OwnerRoadmapItemEditor } from '@/features/roadmap/components/OwnerRoadm
 import type { RoadmapItem } from '@/features/roadmap/model/roadmap';
 
 // Exercise the real component handlers with deterministic hook state; no simulated DOM or provider identity.
-function render<T>(component: (props: T) => ReactElement, props: T) {
+function render<T>(component: (props: T) => ReactElement, props: T): Node {
   hooks.cursor = 0;
-  return component(props);
+  return component(props) as Node;
 }
 type Node = ReactElement<Record<string, unknown>>;
 function nodes(root: ReactNode): Node[] {
