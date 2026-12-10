@@ -30,6 +30,10 @@ export const GUIDE_TARGETS = {
   'set.cards': { label: 'Cards' },
   /** The bar above the Set that holds Edit, Design, Generate and Output. */
   'set.bar': { label: 'Set actions' },
+  /** The card that is selected on the Set. */
+  'card.selected': { label: 'Selected card' },
+  /** The card itself while it is being edited. */
+  'edit.card': { label: 'Card' },
   /** The field panel while a card is being edited. */
   'edit.fields': { label: 'Fields', cue: 'Change a field, then save.' },
   /** Saves the card edit; carried only once something has changed. */

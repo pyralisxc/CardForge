@@ -10,6 +10,9 @@ import {
   type GuideState,
 } from '../model/guideProgress';
 
+/** What the Guide was showing, kept for this browser tab so a remounted Desk picks up where it was. */
+const retainedView = new Map<string, { panelOpen: boolean; justDone: GuideStepId[]; look: { stepId: GuideStepId; index: number } | null }>();
+
 const guideStorageKey = (scope: string) => `cardforge-guide:v1:${scope}`;
 
 export interface GuideController {
@@ -48,20 +51,24 @@ export interface GuideController {
  */
 export function useGuide({ scope, canInvite }: { scope: string; canInvite: boolean }): GuideController {
   const key = guideStorageKey(scope);
+  // The Desk remounts when a Set opens from some routes; what the person is looking at must survive that.
+  const kept = retainedView.get(key);
   const [state, setState] = useState<GuideState>(INITIAL_GUIDE_STATE);
   const [readable, setReadable] = useState(false);
-  const [panelOpen, setPanelOpen] = useState(false);
-  const [justDone, setJustDone] = useState<GuideStepId[]>([]);
-  const [look, setLook] = useState<{ stepId: GuideStepId; index: number } | null>(null);
+  const [panelOpen, setPanelOpen] = useState(kept?.panelOpen ?? false);
+  const [justDone, setJustDone] = useState<GuideStepId[]>(kept?.justDone ?? []);
+  const [look, setLook] = useState<{ stepId: GuideStepId; index: number } | null>(kept?.look ?? null);
   const latest = useRef(state);
   latest.current = state;
+  useEffect(() => { retainedView.set(key, { panelOpen, justDone, look }); }, [key, panelOpen, justDone, look]);
+  const firstKey = useRef<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     setReadable(false);
-    setPanelOpen(false);
-    setJustDone([]);
-    setLook(null);
+    // A new scope starts with the panel closed; a remount in the same scope keeps what was showing.
+    if (firstKey.current !== null && firstKey.current !== key) { setPanelOpen(false); setJustDone([]); setLook(null); }
+    firstKey.current = key;
     void readProjectPreferenceSafely<unknown>(key).then((result) => {
       if (cancelled || result.kind === 'unavailable') return;
       setState(result.kind === 'available' ? parseGuideState(result.value) : INITIAL_GUIDE_STATE);

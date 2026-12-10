@@ -1,7 +1,7 @@
 /* The Guide is a dismissible card over the Desk. It never blocks the Desk and is reopened from the bottom-rail chip. */
 .card {
   position: absolute;
-  z-index: 14;
+  z-index: 60;
   bottom: 0.75rem;
   left: 0.75rem;
   width: min(23rem, calc(100% - 1.5rem));
@@ -151,19 +151,27 @@
 }
 
 .card[data-anchored='true'] {
-  z-index: 62;
+  z-index: 64;
   width: min(20rem, calc(100vw - 1.5rem));
   max-height: calc(100vh - 1.5rem);
 }
 
-/* The spotlight: a cut-out around the real control, everything else dimmed by one oversized shadow. It never takes pointer events. */
+/* The spotlight: one dimming mask with a cut-out per lit place, plus a ring on each. It never takes pointer events. */
+.dim {
+  position: fixed;
+  inset: 0;
+  z-index: 59;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+}
+
 .outline {
   position: fixed;
   z-index: 60;
   pointer-events: none;
   border: 2px solid var(--cf-accent-strong, currentColor);
   border-radius: 0.5rem;
-  box-shadow: 0 0 0 200vmax rgb(0 0 0 / 0.55);
 }
 
 .outline {
