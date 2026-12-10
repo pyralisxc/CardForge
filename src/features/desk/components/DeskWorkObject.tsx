@@ -24,6 +24,8 @@ interface DeskWorkObjectProps {
   obscured: boolean;
   position?: DeskPosition;
   presentationSize?: { width: number; height: number; visualHeight: number; physical: boolean };
+  /** Fly the Desk camera into this tile before the Set opens. */
+  zoomInto?: (rect: { x: number; y: number; width: number; height: number }, arrive: () => void) => void;
   canUseProjectFiles: boolean;
   canSubmit: boolean;
   isOwner?: boolean;
@@ -57,8 +59,11 @@ export function DeskWorkObject(props: DeskWorkObjectProps) {
   const suppressTouchSelectionClickRef = useRef(false);
   const openSet = () => {
     const setId = props.item.references.localSetId;
-    if (setId && captureStackOrigins) captureStackOrigins(setId, () => props.onFocus(props.item));
-    else props.onFocus(props.item);
+    if (!setId || !captureStackOrigins) { props.onFocus(props.item); return; }
+    const open = () => captureStackOrigins(setId, () => props.onFocus(props.item));
+    if (props.position && props.zoomInto) {
+      props.zoomInto({ x: props.position.x, y: props.position.y, width: props.presentationSize?.width ?? 82, height: props.presentationSize?.height ?? 126 }, open);
+    } else open();
   };
   const presentationMeta = getDeskWorkPresentationMeta(props.item);
   const positionStyle = props.position

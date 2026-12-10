@@ -214,8 +214,26 @@
   gap: 0.55rem;
 }
 
-.desk[data-focused="true"] > :not(.workSurface) {
+.desk[data-focused="true"] > :not(.workSurface):not([data-guide]) {
   display: none;
+}
+
+/* Desk chrome recedes while the camera flies into a Set and fades back in
+   when the Set folds closed (display returns, so @starting-style applies). */
+.desk > :not(.workSurface):not([data-guide]) {
+  transition: opacity var(--cf-motion-zoom-out) var(--cf-ease-zoom-out);
+}
+
+.desk[data-zooming="true"] > :not(.workSurface):not([data-guide]) {
+  opacity: 0;
+  transition-duration: var(--cf-motion-zoom-in);
+  transition-timing-function: var(--cf-ease-zoom-in);
+}
+
+@starting-style {
+  .desk:not([data-focused="true"]) > :not(.workSurface):not([data-guide]) {
+    opacity: 0;
+  }
 }
 
 .desk[data-focused="true"] .deskToolbar {

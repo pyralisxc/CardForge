@@ -80,6 +80,9 @@ export type DeskCamera = ReturnType<typeof useSpatialGestures> & {
   minimapViewport: { left: number; top: number; width: number; height: number };
   centerOnMinimapPoint: (point: SpatialPoint) => void;
   revealArrival: (rect: SpatialRect) => void;
+  /** Fly into a Set's tile, calling arrive as the close-up lands; the next return flies back out. */
+  zoomInto: (rect: SpatialRect, arrive: () => void) => void;
+  zooming: boolean;
   projectClientPoint: (point: ClientSpatialPoint) => SpatialPoint;
   edgePan: (point: ClientSpatialPoint, elapsedMs: number) => boolean;
   capture: () => DeskCameraSnapshot;
@@ -113,6 +116,10 @@ export function useDeskCamera({
   const [viewport, setViewport] = useState({ width: 1200, height: 720 });
   const [cameraState, setCameraState] = useState<SpatialCamera2D>(cameraRef.current);
   const [mode, setMode] = useState<DeskCameraMode>('fit-work');
+  // Opening a Set flies the camera into its tile; closing it starts from that
+  // close-up and flies back to where the person was.
+  const zoomReturnRef = useRef<{ snapshot: DeskCameraSnapshot; zoomed: SpatialCamera2D; entered: boolean } | null>(null);
+  const [zooming, setZooming] = useState(false);
 
   const cancelCameraAnimation = useCallback(() => {
     if (animationFrameRef.current !== null) cancelAnimationFrame(animationFrameRef.current);
@@ -181,12 +188,13 @@ export function useDeskCamera({
     };
   }, [hasItems, selectionBounds, workBounds, worldSize]);
 
-  const animateCameraTo = useCallback((target: SpatialCamera2D, nextMode: DeskCameraMode, smooth: boolean) => {
+  const animateCameraTo = useCallback((target: SpatialCamera2D, nextMode: DeskCameraMode, smooth: boolean, onProgress?: (progress: number) => void) => {
     cancelCameraAnimation();
     setCameraMode(nextMode);
     const motion = readActiveMotionProfile();
     if (!smooth || motion.reduced) {
       commitCamera(target);
+      onProgress?.(1);
       return;
     }
 
@@ -201,6 +209,7 @@ export function useDeskCamera({
         y: start.y + (target.y - start.y) * eased,
         zoom: start.zoom + (target.zoom - start.zoom) * eased,
       });
+      onProgress?.(progress);
       if (progress < 1) animationFrameRef.current = requestAnimationFrame(frame);
       else animationFrameRef.current = null;
     };
@@ -238,11 +247,23 @@ export function useDeskCamera({
   }, [commitCamera, focused, getSemanticTarget, setCameraMode, viewportRef]);
 
   useLayoutEffect(() => {
-    if (focused || cameraModeRef.current === 'custom') return;
+    const zoomReturn = zoomReturnRef.current;
+    if (focused) {
+      if (zoomReturn) zoomReturn.entered = true;
+      return;
+    }
+    if (zoomReturn?.entered) {
+      zoomReturnRef.current = null;
+      setZooming(false);
+      commitCamera(zoomReturn.zoomed);
+      animateCameraTo(zoomReturn.snapshot.camera, zoomReturn.snapshot.mode, true);
+      return;
+    }
+    if (cameraModeRef.current === 'custom') return;
     const semantic = getSemanticTarget(cameraModeRef.current);
     setCameraMode(semantic.mode);
     commitCamera(semantic.camera);
-  }, [commitCamera, focused, getSemanticTarget, selectionBounds, setCameraMode, workBounds]);
+  }, [animateCameraTo, commitCamera, focused, getSemanticTarget, selectionBounds, setCameraMode, workBounds]);
 
   const enterCustom = useCallback(() => {
     cancelCameraAnimation();
@@ -279,6 +300,7 @@ export function useDeskCamera({
     const previousLocal = previousPoint
       ? { x: previousPoint.clientX - bounds.left, y: previousPoint.clientY - bounds.top }
       : local;
+    zoomReturnRef.current = null;
     const anchoredWorld = projectSpatialScreenToWorld(previousLocal, current, currentViewport);
     commitCamera({
       x: anchoredWorld.x - (local.x - center.x) / next,
@@ -291,6 +313,7 @@ export function useDeskCamera({
   const panByScreen = useCallback((delta: SpatialPoint) => {
     if (delta.x === 0 && delta.y === 0) return;
     cancelCameraAnimation();
+    zoomReturnRef.current = null;
     const current = cameraRef.current;
     commitCamera({
       x: current.x + finite(delta.x) / current.zoom,
@@ -368,6 +391,31 @@ export function useDeskCamera({
     });
   }, [commitCamera, enterCustom, wholeRect]);
 
+  const zoomInto = useCallback((rect: SpatialRect, arrive: () => void) => {
+    const motion = readActiveMotionProfile();
+    const viewportNow = viewportStateRef.current;
+    if (focused || motion.reduced) { arrive(); return; }
+    const target = fitSpatialCameraToRect({
+      bounds: rect,
+      viewport: viewportNow,
+      padding: Math.round(Math.min(viewportNow.width, viewportNow.height) * 0.12),
+      minZoom: MIN_DESK_ZOOM,
+      maxZoom: MAX_DESK_ZOOM,
+    });
+    if (target.zoom <= cameraRef.current.zoom * 1.05) { arrive(); return; }
+    zoomReturnRef.current = { snapshot: { camera: { ...cameraRef.current }, mode: cameraModeRef.current }, zoomed: target, entered: false };
+    setZooming(true);
+    let arrived = false;
+    // Hand over to the Set once the close-up has nearly landed; the cards
+    // then spread from the enlarged stack instead of jumping from a thumbnail.
+    animateCameraTo(target, 'custom', true, (progress) => {
+      if (arrived || progress < 0.75) return;
+      arrived = true;
+      setZooming(false);
+      arrive();
+    });
+  }, [animateCameraTo, focused]);
+
   const revealArrival = useCallback((rect: SpatialRect) => {
     const target = fitSpatialCameraToRect({ bounds: rect, viewport: viewportStateRef.current, padding: DESK_FIT_PADDING, minZoom: MIN_DESK_ZOOM, maxZoom: MAX_DESK_ZOOM });
     animateCameraTo({ ...target, zoom: Math.min(target.zoom, cameraRef.current.zoom) }, 'custom', false);
@@ -396,6 +444,8 @@ export function useDeskCamera({
     minimapViewport,
     centerOnMinimapPoint,
     revealArrival,
+    zoomInto,
+    zooming,
     projectClientPoint,
     edgePan,
     capture,
