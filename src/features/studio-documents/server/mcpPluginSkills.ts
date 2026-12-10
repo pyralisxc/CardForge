@@ -68,6 +68,7 @@ const loadSkill = (directoryName: string) => {
 const pluginSkills = [
   loadSkill('create-editable-template'),
   loadSkill('create-cards-and-sets'),
+  loadSkill('help-finish-cardforge-project'),
 ];
 
 const catalog = pluginSkills.map(({ content: _content, ...skill }) => skill);

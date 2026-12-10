@@ -1,7 +1,7 @@
 {
   "name": "cardforge-contributor",
-  "version": "0.1.1",
-  "description": "Submit Templates to CardForge Forge Review, read reviewer feedback, and draft marketing campaigns as a CardForge Contributor.",
+  "version": "0.2.0",
+  "description": "Submit Templates to CardForge Forge Review, read reviewer feedback, draft marketing campaigns and, with the right scope, edit the public Roadmap as a CardForge Contributor.",
   "author": {
     "name": "Cameron Locke",
     "url": "https://cardforges.com"
@@ -14,6 +14,7 @@
     "pipeline",
     "campaigns",
     "marketing",
+    "roadmap",
     "cardforge"
   ],
   "skills": "./skills/",

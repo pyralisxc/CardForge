@@ -53,3 +53,6 @@ The actual reviewer video/demo and credential entry are owner tasks. No demo URL
 ## Domain verification
 
 When OpenAI issues the challenge value, set `OPENAI_APPS_CHALLENGE_TOKEN` in the production Vercel environment and redeploy. Verify `https://cardforges.com/.well-known/openai-apps-challenge` returns only the exact plain-text token with no HTML, JSON wrapper, redirect, or surrounding whitespace. Never commit the value.
+## 1.2.0 release note
+
+Adds the `help-finish-cardforge-project` skill: a read-only guidance playbook (no new tools, scopes or endpoints) that tells the assistant how to coach a user from idea to finished Set, what the assistant can do through tools versus what the user does on the site, a quality rubric, common blockers, and honest limits. The five positive and five negative review cases are unchanged.
