@@ -136,7 +136,7 @@ export const registerAccountWorkflowTools = ({
             guidance: {
               serverIdentity,
               normalCustomerTools: ['Template creation/revision', 'card and Set creation/revision', 'temporary working documents', 'connected-project checkout and commit'],
-              gatedContributionTools: 'Forge Review, shared-library publication, and owner-only publication actions remain scope-gated even though the same MCP server can describe them.',
+              gatedContributionTools: 'Forge Review, Pipeline, catalog Trash/recovery and campaign tools are not on this Studio endpoint; they live on the Contributor endpoint (/mcp/contributor) and stay scope-gated there.',
               renderGuidance: 'Preview tools never prove that a revision was installed in Studio. They render the exact server revision; use get_agent_install_status separately when local application state matters.',
             },
           },
