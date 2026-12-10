@@ -5,7 +5,7 @@ vi.mock('@/features/roadmap/server', async (original) => ({ ...await original<ob
 vi.mock('@/features/owner/server/ownerSiteCommands', () => ({
   publishOwnerRoadmapCreate: f.create, publishOwnerRoadmapDetails: f.update, publishOwnerRoadmapStatus: f.status, publishOwnerRoadmapDelete: f.del,
 }));
-import { editRoadmapItemAsAccount, listRoadmapItemsForEdit } from '@/features/studio-documents/server/mcpRoadmapEditTools';
+import { editRoadmapItemAsAccount, listRoadmapItemsForEdit } from '@/features/owner/server/mcpRoadmapEditTools';
 
 const row = { id: 'i1', title: 'Marketplace', description: null, itemType: 'feature', status: 'planned', source: 'official', visibleMonth: '2026-05', monthlyCostCents: null, expenseProvider: null, expensePlan: null, expenseSourceUrl: null, expenseVerifiedAt: null, expenseState: null, shippedAt: null, updatedAt: '2026-12-01T00:00:00.000Z' };
 const receipt = { activityRecorded: true, refreshComplete: true };
@@ -58,4 +58,12 @@ it('create returns the new item and rejects unknown or forged fields', async () 
 it('warns when the activity log entry could not be recorded', async () => {
   f.status.mockResolvedValue({ value: { ...row, status: 'shipped' }, receipt: { activityRecorded: false, refreshComplete: true } });
   expect((await editRoadmapItemAsAccount(owner, { action: 'set_status', itemId: 'i1', status: 'shipped', expectedUpdatedAt: row.updatedAt })).warning).toMatch(/activity log/);
+});
+
+it('registers exactly the two Roadmap edit tools, with strict schemas, on the connector it is composed into', async () => {
+  const { registerRoadmapEditTools } = await import('@/features/owner/server/mcpRoadmapEditTools');
+  const registered: Array<{ name: string; config: { inputSchema: { additionalProperties?: boolean }; annotations: { destructiveHint: boolean } } }> = [];
+  registerRoadmapEditTools({ server: { registerTool: (name: string, config: never) => registered.push({ name, config }) }, getReadAccess: vi.fn(), toolError: vi.fn() } as never);
+  expect(registered.map((tool) => tool.name)).toEqual(['list_roadmap_items_for_edit', 'edit_roadmap_item']);
+  expect(registered[1].config.annotations.destructiveHint).toBe(true);
 });

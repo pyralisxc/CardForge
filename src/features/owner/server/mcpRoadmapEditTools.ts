@@ -13,9 +13,8 @@ import {
   publishOwnerRoadmapDelete,
   publishOwnerRoadmapDetails,
   publishOwnerRoadmapStatus,
-} from '@/features/owner/server/ownerSiteCommands';
-import type { registerPipelineTools } from './mcpPipelineTools';
-import type { McpStudioAccess } from './mcpStudioAccess';
+} from './ownerSiteCommands';
+import type { ContributorMcpToolOptions, McpStudioAccess } from '@/features/studio-documents/server';
 
 const itemType = z.enum(['feature', 'shipped_update', 'roi_checkpoint']);
 const status = z.enum(['planned', 'in_progress', 'testing', 'shipped', 'archived_negative_signal']);
@@ -121,7 +120,7 @@ export async function editRoadmapItemAsAccount(access: Pick<McpStudioAccess, 'is
   return done('update', v.itemId, publication.value, publication);
 }
 
-export function registerRoadmapEditTools({ server, getReadAccess, toolError }: Parameters<typeof registerPipelineTools>[0]) {
+export function registerRoadmapEditTools({ server, getReadAccess, toolError }: ContributorMcpToolOptions) {
   server.registerTool('list_roadmap_items_for_edit', {
     description: 'Read the Roadmap items you may edit, with the exact updatedAt needed for edit_roadmap_item (official items, or one exact item by id including a user suggestion). Owner, or a Contributor granted roadmap.edit. Read-only.',
     inputSchema: fromJsonSchema<Record<string, unknown>>(z.toJSONSchema(roadmapEditListInput, { io: 'input' }) as JsonSchemaType),

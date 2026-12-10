@@ -145,7 +145,7 @@ it('finalizes a governed correction through the Studio MCP entry point without a
 it('lists all three explicit schemas and calls read/save/finalize through real HTTP and canonical native commands', async () => {
   await http(1, 'initialize', { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'contributor-proof', version: '1' } });
   const listed = await http(2, 'tools/list', {});
-  expect(listed.result.tools).toHaveLength(24);
+  expect(listed.result.tools).toHaveLength(22);
   expect(listed.result.tools.map((tool: { name: string }) => tool.name)).toEqual(expect.arrayContaining(['get_pipeline_revision_recovery', 'change_pipeline_revision_recovery', 'discover_pipeline_previews']));
   expect(listed.result.tools.map((tool: { name: string }) => tool.name)).not.toContain('delete_pipeline_revision_now');
   for (const name of ['get_contributor_pipeline_draft', 'save_contributor_pipeline_metadata', 'finalize_contributor_template_submission']) {

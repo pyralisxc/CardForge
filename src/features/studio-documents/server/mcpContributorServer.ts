@@ -7,7 +7,6 @@ import { registerPipelineHandoffTool } from './mcpEditableTemplateTools';
 import { registerPipelineTools } from './mcpPipelineTools';
 import { registerPipelinePreviewDiscoveryTool } from './mcpSavedSourceTools';
 import { registerRoadmapTools } from './mcpRoadmapTools';
-import { registerRoadmapEditTools } from './mcpRoadmapEditTools';
 import { registerRevisionRecoveryTools } from './mcpRevisionRecoveryTools';
 import { getMcpStudioAccess, getMcpStudioReadAccess } from './mcpStudioAccess';
 import { createMcpToolError } from './mcpToolError';
@@ -21,7 +20,11 @@ const publicOrigin = () => (
  * campaign drafts. Same Clerk sign-in and the same server-resolved scopes as
  * Studio; nothing here is reachable from the Studio endpoint.
  */
-export const cardForgeContributorMcpHandler = createMcpHandler(
+export type ContributorMcpToolOptions = Parameters<typeof registerPipelineTools>[0];
+export type { McpStudioAccess } from './mcpStudioAccess';
+
+/** `extraTools` lets the app route add tools owned by other features (e.g. Roadmap editing from `owner`) without a feature dependency cycle. */
+export const createCardForgeContributorMcpHandler = (extraTools: ReadonlyArray<(options: ContributorMcpToolOptions) => void> = []) => createMcpHandler(
   (server) => {
     const options = {
       server,
@@ -37,7 +40,7 @@ export const cardForgeContributorMcpHandler = createMcpHandler(
     registerContributorDraftTools(options);
     registerCampaignDraftTools(options);
     registerRoadmapTools(options);
-    registerRoadmapEditTools(options);
+    for (const register of extraTools) register(options);
   },
   {
     serverInfo: { name: 'cardforge-contributor', version: CARDFORGE_MCP_CONTRACT_VERSION },
@@ -50,3 +53,5 @@ export const cardForgeContributorMcpHandler = createMcpHandler(
     maxSubscriptions: 0,
   },
 );
+
+export const cardForgeContributorMcpHandler = createCardForgeContributorMcpHandler();
