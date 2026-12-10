@@ -24,11 +24,14 @@ interface EnvironmentNavigationProps {
   brand: { src: string; alt: string };
   onActiveZoneNavigate?: () => void;
   onNavigateAway?: (href: string) => void;
+  /** A zone navigation started outside <Link> (a guarded router.push) that is still loading. */
+  pendingZoneHref?: string | null;
   mobilePersistent?: boolean;
 }
 
-function ZoneLinkContents({ Icon, label }: { Icon: LucideIcon; label: string }) {
-  const { pending } = useLinkStatus();
+function ZoneLinkContents({ Icon, label, forcedPending = false }: { Icon: LucideIcon; label: string; forcedPending?: boolean }) {
+  const { pending: linkPending } = useLinkStatus();
+  const pending = linkPending || forcedPending;
   const StatusIcon = pending ? LoaderCircle : Icon;
   return <>
     <StatusIcon className={pending ? styles.zonePendingIcon : undefined} size={19} aria-hidden="true" />
@@ -41,11 +44,13 @@ function MobileZoneButton({
   activeZone,
   onActiveZoneNavigate,
   onNavigateAway,
+  pendingZoneHref,
 }: {
   zone: ZoneDefinition;
   activeZone: ZoneId;
   onActiveZoneNavigate?: () => void;
   onNavigateAway?: (href: string) => void;
+  pendingZoneHref?: string | null;
 }) {
   const Icon = ZONE_ICONS[zone.id];
   return (
@@ -63,18 +68,18 @@ function MobileZoneButton({
         onNavigateAway(zone.href);
       } : undefined}
     >
-      <ZoneLinkContents Icon={Icon} label={zone.shortLabel} />
+      <ZoneLinkContents Icon={Icon} label={zone.shortLabel} forcedPending={pendingZoneHref === zone.href} />
     </Link>
   );
 }
 
-export function EnvironmentNavigation({ zones, activeZone, brand, onActiveZoneNavigate, onNavigateAway, mobilePersistent = false }: EnvironmentNavigationProps) {
+export function EnvironmentNavigation({ zones, activeZone, brand, onActiveZoneNavigate, onNavigateAway, pendingZoneHref = null, mobilePersistent = false }: EnvironmentNavigationProps) {
   const coreZones = zones.filter((zone) => zone.minimumAccess === 'guest' || zone.minimumAccess === 'member');
   const protectedZones = zones.filter((zone) => zone.minimumAccess === 'contributor' || zone.minimumAccess === 'owner');
 
   return (
     <>
-      <aside className={styles.rail} aria-label="CardForge zones">
+      <aside className={styles.rail} aria-label="CardForge zones" style={{ viewTransitionName: 'cf-zone-rail' }}>
         <Link href="/" prefetch={false} className={styles.brand} aria-label="Open the CardForge public site" title="CardForge public site" onNavigate={onNavigateAway ? (event) => { event.preventDefault(); onNavigateAway('/'); } : undefined}><Image src={brand.src} alt="" width={30} height={30} priority /></Link>
         <nav className={styles.railNav} aria-label="Environment zones">
           {zones.map((zone, index) => {
@@ -94,7 +99,7 @@ export function EnvironmentNavigation({ zones, activeZone, brand, onActiveZoneNa
                     onNavigateAway(zone.href);
                   } : undefined}
                 >
-                  <ZoneLinkContents Icon={Icon} label={zone.shortLabel} />
+                  <ZoneLinkContents Icon={Icon} label={zone.shortLabel} forcedPending={pendingZoneHref === zone.href} />
                 </Link>
               </div>
             );
@@ -108,13 +113,14 @@ export function EnvironmentNavigation({ zones, activeZone, brand, onActiveZoneNa
         data-mobile-environment-navigation
         style={{
           gridTemplateColumns: `repeat(${coreZones.length + (protectedZones.length > 0 ? 1 : 0)}, minmax(0, 1fr))`,
+          viewTransitionName: 'cf-zone-mobile-nav',
         }}
       >
         {coreZones.map((zone) => (
-          <MobileZoneButton key={zone.id} zone={zone} activeZone={activeZone} onActiveZoneNavigate={onActiveZoneNavigate} onNavigateAway={onNavigateAway} />
+          <MobileZoneButton key={zone.id} zone={zone} activeZone={activeZone} onActiveZoneNavigate={onActiveZoneNavigate} onNavigateAway={onNavigateAway} pendingZoneHref={pendingZoneHref} />
         ))}
         {protectedZones.length === 1 ? (
-          <MobileZoneButton zone={protectedZones[0]!} activeZone={activeZone} onActiveZoneNavigate={onActiveZoneNavigate} onNavigateAway={onNavigateAway} />
+          <MobileZoneButton zone={protectedZones[0]!} activeZone={activeZone} onActiveZoneNavigate={onActiveZoneNavigate} onNavigateAway={onNavigateAway} pendingZoneHref={pendingZoneHref} />
         ) : protectedZones.length > 1 ? (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>

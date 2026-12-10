@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { ViewTransition } from 'react';
 import { unstable_rethrow } from 'next/navigation';
 
 import { AccountDeskBoundary } from '@/features/account/client/profile';
@@ -214,6 +215,9 @@ export default async function AccountPage({
       <AccountProjectWorkspaceBoundary persistenceScope={persistenceScope} canUseProjectFiles={entitlement.capabilities.canUseProjectFiles}>
           <WorkspaceUpdatesBoundary scope={persistenceScope}>
           <GoogleDrivePreviewWarmupBoundary enabled={entitlement.isSignedIn}>
+            {/* Desk, Library and Profile are siblings: switching slides across
+                (a crossfade on the motion tokens) while the zone rail stays put. */}
+            <ViewTransition key={activeSection} enter="cf-zone-across" exit="cf-zone-across" default="none">
             {activeSection === 'profile' ? (
         <AccountProfileEnvironment
           persistenceScope={persistenceScope}
@@ -267,6 +271,7 @@ export default async function AccountPage({
                 />
               </AccountDeskBoundary>
             )}
+            </ViewTransition>
           </GoogleDrivePreviewWarmupBoundary>
           </WorkspaceUpdatesBoundary>
       </AccountProjectWorkspaceBoundary>

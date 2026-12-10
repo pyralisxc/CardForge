@@ -7,7 +7,7 @@ import { SelectedDriveFileActions } from '@/features/project/client/locations';
 import { createDeskReturnHref } from '@/features/app-shell/client/navigation';
 import dynamic from 'next/dynamic';
 import { AnimatePresence } from 'motion/react';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, useTransition, type ReactNode } from 'react';
 import {
   Boxes,
   Cloud,
@@ -188,6 +188,10 @@ function DeskContent({
     else commit();
   }, []);
   const { toast } = useToast();
+  // A guarded rail click goes through router.push, so the rail can't see a
+  // <Link> pending state; show the same "Opening…" while the zone loads.
+  const [zoneNavigationPending, startZoneNavigation] = useTransition();
+  const [pendingZoneHref, setPendingZoneHref] = useState<string | null>(null);
   const pipelineNotices = usePipelineReviewNotices(experience.signedIn && experience.contributor.canReview, persistenceScope);
   const browserStoragePersistence = useBrowserStoragePersistence();
   const [generationRevisionScopeIds, setGenerationRevisionScopeIds] = useState<string[]>([]);
@@ -567,7 +571,12 @@ function DeskContent({
         zones={zones.length ? zones : ENVIRONMENT_ZONES.filter((zone) => zone.id === 'desk' || zone.id === 'library' || zone.id === 'profile')}
         activeZone="desk"
         onActiveZoneNavigate={() => requestArtifactExit(requestDeskReturn)}
-        onNavigateAway={(href) => requestArtifactExit(() => { rememberDeskBeforeLeaving(); projection.router.push(href); })}
+        onNavigateAway={(href) => requestArtifactExit(() => {
+          rememberDeskBeforeLeaving();
+          setPendingZoneHref(href);
+          startZoneNavigation(() => projection.router.push(href));
+        })}
+        pendingZoneHref={zoneNavigationPending ? pendingZoneHref : null}
         detail={detail}
         detailContent={<>{actionError ? <p role="alert" className="text-sm text-destructive">{actionError}</p> : null}{inspectorItem?.references.driveFileId ? <SelectedDriveFileActions key={inspectorItem.id} fileId={inspectorItem.references.driveFileId} accountId={inspectorItem.references.driveAccountId} name={inspectorItem.name} localSetId={inspectorItem.references.localSetId} disabled={!experience.signedIn || !experience.capabilities.canUseProjectFiles} onChanged={projection.refresh} onOpenCopy={(id) => projection.router.push(id ? createDeskReturnHref(`set:${id}`) : "/account")} /> : null}</>}
         actionContext={focusedItem ? workDetailRecord(focusedItem) : null}
