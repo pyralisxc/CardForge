@@ -1,7 +1,7 @@
 import 'server-only';
 import { buildPluginArchive } from '../../../../scripts/plugin-package-core.mjs';
 
-export type PluginProduct = 'studio' | 'owner';
+export type PluginProduct = 'studio' | 'owner' | 'contributor';
 export type PluginEnvironment = 'production' | 'preview';
 
 export async function buildCurrentPlugin(product: PluginProduct, environment: PluginEnvironment) {
