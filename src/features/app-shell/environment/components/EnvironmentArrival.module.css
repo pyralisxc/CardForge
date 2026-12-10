@@ -1,0 +1,102 @@
+/* One arrival frame for the route fallback and the Desk cover, shaped like
+   the environment shell so swapping between them is invisible. */
+.skeleton {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-areas:
+    "rail band"
+    "rail canvas";
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  background: var(--cf-canvas);
+}
+
+.rail {
+  grid-area: rail;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.9rem;
+  padding-top: 1.05rem;
+  border-right: 1px solid var(--cf-border-subtle);
+  background: var(--cf-surface-inset);
+}
+
+.brand {
+  width: 1.9rem;
+  height: 1.9rem;
+  margin-bottom: 1.2rem;
+  border-radius: 0.4rem;
+  background: color-mix(in srgb, var(--cf-accent-strong) 35%, transparent);
+}
+
+.railItem {
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 0.5rem;
+  background: var(--cf-border-subtle);
+  opacity: 0.6;
+}
+
+.band {
+  grid-area: band;
+  min-height: 3.5rem;
+  border-bottom: 1px solid var(--cf-border-subtle);
+}
+
+.canvas {
+  grid-area: canvas;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+}
+
+/* Fast arrivals never flash words; slow ones explain themselves. */
+.message {
+  max-width: 24rem;
+  color: var(--cf-text-muted);
+  text-align: center;
+  opacity: 0;
+  animation: arrival-message-in var(--cf-motion-fade) ease-out 400ms forwards;
+}
+
+.message strong {
+  display: block;
+  color: var(--cf-text-strong);
+  font-family: var(--cf-font-display);
+  font-size: 1rem;
+}
+
+.message p {
+  margin: 0.4rem 0 0;
+  font-size: 0.8rem;
+  line-height: 1.55;
+}
+
+@keyframes arrival-message-in {
+  to { opacity: 1; }
+}
+
+@media (max-width: 767px) {
+  .skeleton {
+    grid-template-areas:
+      "band"
+      "canvas"
+      "rail";
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) 4rem;
+  }
+
+  .rail {
+    flex-direction: row;
+    justify-content: space-around;
+    padding: 0;
+    border-top: 1px solid var(--cf-border-subtle);
+    border-right: 0;
+  }
+
+  .brand {
+    display: none;
+  }
+}

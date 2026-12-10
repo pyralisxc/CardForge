@@ -43,6 +43,7 @@ export { EnvironmentShell } from '../environment/components/EnvironmentShell';
 export { useQuickActionsContribution } from '../environment/components/quickActionsContext';
 export { hasBlockingKeyboardLayer, isEditableKeyboardTarget } from '../environment/keyboard';
 export { EnvironmentStatus } from '../environment/components/EnvironmentStatus';
+export { EnvironmentArrivalSkeleton } from '../environment/components/EnvironmentArrivalSkeleton';
 export { EnvironmentToolLayer } from '../environment/components/EnvironmentToolLayer';
 export type {
   ActionAutomation,

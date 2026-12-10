@@ -65,6 +65,7 @@ import { DeskOverviewSurface } from './DeskOverviewSurface';
 import { FocusedWorkSurface } from './FocusedWorkSurface';
 import { DeskPipelineTool } from './DeskPipelineTool';
 import { DeskDialogs } from './DeskDialogs';
+import { DeskArrivalOverlay } from './DeskArrivalOverlay';
 import { useDeskController } from '../hooks/useDeskController';
 import styles from './Desk.module.css';
 
@@ -632,6 +633,7 @@ function DeskContent({
           /> : null}
           <EnvironmentStatus label={storageStatusLabel} compactLabel={storageHasIssue ? 'Check storage' : storageNeedsAttention ? 'Checking storage' : 'Storage'} icon={HardDrive} tone={storageNeedsAttention ? 'warning' : 'success'} onClick={() => setStorageOpen(true)} title="Open Locations & connections" />
           <EnvironmentStatus label={projection.isLoading ? 'Refreshing workspace' : `${visibleWork.length} visible work`} compactLabel={projection.isLoading ? 'Refreshing' : `${visibleWork.length} visible`} tone={projection.isLoading ? 'warning' : 'neutral'} />
+          {deskHydration.phase === 'loading' && deskHydration.total > 0 ? <EnvironmentStatus label={`Loading ${deskHydration.done} of ${deskHydration.total} Sets`} compactLabel={`${deskHydration.done}/${deskHydration.total} Sets`} tone="warning" title={deskHydration.name ? `Now loading ${deskHydration.name}` : 'Loading Sets from your connected sources'} /> : null}
           <OutputActivityStatus />
           {browserStoragePersistence.status === 'best-effort' ? (
             <EnvironmentStatus label="Protect local work" icon={ShieldCheck} tone="warning" onClick={() => { void protectLocalWork(); }} title="Ask this browser for stronger local storage protection" />
@@ -657,7 +659,7 @@ function DeskContent({
         onCloseDetail={() => setInspectorWorkId(null)}
       >
         <div className={styles.spatialPlane} inert={deskArrival.phase === 'composing'} data-desk-plane data-studio-context={studioTool?.tool === 'design' ? 'true' : undefined} data-focused={Boolean(presentedFocusedItem)} data-artifact-focused={Boolean(interactionSession.focusPath.artifactId)}>
-          {deskHydration.phase === 'loading' && deskHydration.total > 0 ? <p role="status" aria-live="polite">Loading {deskHydration.done} of {deskHydration.total} Sets from your connected sources{deskHydration.name ? `, now ${deskHydration.name}` : ''}…</p> : null}
+          {deskHydration.phase === 'loading' && deskHydration.total > 0 ? <p role="status" aria-live="polite" className="sr-only">Loading {deskHydration.done} of {deskHydration.total} Sets from your connected sources{deskHydration.name ? `, now ${deskHydration.name}` : ''}…</p> : null}
           <DeskOverviewSurface
             workItemsCount={Math.max(workItems.length, presentedWork.length)}
             preparationStatus={preparationStatus}
@@ -971,16 +973,7 @@ function DeskContent({
       />
       {pendingDeleteWork ? <SetTrashDialog item={pendingDeleteWork} canUseDrive={isSignedIn && experience.capabilities.canUseProjectFiles} canUseFolder={experience.capabilities.canUseProjectFiles} onClose={() => setPendingDeleteWork(null)} onCompleted={(target) => { if (target === 'device') resetToDesk(); projection.refresh(); }} /> : null}
       </ArtifactScene>
-      {!deskArrival.ready ? <div className={styles.environmentArrival} data-desk-arrival={deskArrival.phase} role="status" aria-live="polite" aria-label="Preparing CardForge Desk">
-        <div className={styles.environmentArrivalContent}>
-          <Boxes aria-hidden="true" />
-          <span className={styles.environmentArrivalBrand}>CardForge</span>
-          <strong>{deskArrival.phase === 'acquiring' ? 'Opening your Desk' : 'Arranging your Desk'}</strong>
-          <p>{deskArrival.phase === 'acquiring'
-            ? 'Gathering your work and workspace settings.'
-            : 'Placing Sets, framing the workspace, and preparing interaction.'}</p>
-        </div>
-      </div> : null}
+      <DeskArrivalOverlay phase={deskArrival.phase} />
     </div>
   );
 }
