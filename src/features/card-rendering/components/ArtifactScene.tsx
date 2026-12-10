@@ -134,7 +134,7 @@ function SceneArtifactFrame({ item, origin, immediate, motionProfile, zoomingOut
       rotate: item.rotation, opacity: inlineSettled ? 0 : item.opacity,
       transition: inlineSettled || immediate ? { duration: 0 } : { type: 'spring', ...(zoomingOut ? motionProfile.zoomOutSpring : motionProfile.zoomInSpring), opacity: { duration: motionProfile.fadeMs / 1000 } },
     });
-  }, [controls, immediate, inlineSettled, item, motionProfile, origin, travelPending, zoomingOut]);
+  }, [controls, immediate, inlineSettled, item, motionProfile, onSettled, origin, travelPending, zoomingOut]);
   const present = useIsPresent();
   const activeSetId = usePresenceData();
   const culled = !present && activeSetId === item.setId;
