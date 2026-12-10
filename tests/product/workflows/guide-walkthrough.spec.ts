@@ -1,16 +1,18 @@
-import { devices, expect, test, type Locator, type Page } from '@playwright/test';
+import { devices, expect, test, type Page } from '@playwright/test';
 import { buildCardForgeProjectSnapshot, encodeCardForgeProjectPackage } from '@/features/project/lib/projectPackageCodec';
 import { createProjectScaleFixture } from '../../fixtures/projectScale';
 import { seedGuestScaleWorkspace } from './helpers/projectScaleBrowser';
 import { watchJourney } from './helpers/journeyGuards';
 
 // A new guest follows the Quick Guide from an empty Desk to an exported Set using only the spotlight:
-// at every moment exactly the next control to press is lit, and pressing it moves the Guide on.
-// No step may leave the person with nothing lit. The starter catalog is stubbed with a 52 card Set.
+// at every moment exactly the next control to press is lit, and pressing it moves the Guide on by itself.
+// No step may leave the person with nothing lit, and nothing but the lit control is ever pressed. On a phone
+// every press is a tap. Halfway through the person leaves (reload, and later the Desk plus a reload) and the
+// Guide must pick up at the same step. The starter catalog is stubbed with a 52 card Set.
 const { defaultBrowserType: _ignored, ...iPhone13 } = devices['iPhone 13'];
 const viewports = [
-  { name: 'desktop', use: { viewport: { width: 1180, height: 757 } } },
-  { name: 'iPhone 13', use: iPhone13 },
+  { name: 'desktop', touch: false, use: { viewport: { width: 1180, height: 757 } } },
+  { name: 'iPhone 13', touch: true, use: iPhone13 },
 ] as const;
 
 const STARTER_URL = '/e2e-starter/standard-52.cardforge';
@@ -27,20 +29,14 @@ const starterPackage = async () => {
 };
 
 const lit = (page: Page) => page.locator('[data-guide-highlighted]');
-/** Press the lit control the way a keyboard user would; pointer clicks on the Set board are unreliable in this harness. */
-const pressLit = async (page: Page, target: string | RegExp) => {
-  await expect(lit(page)).toHaveAttribute('data-guide-anchor', target);
-  await lit(page).focus();
-  await page.keyboard.press('Enter');
-};
-const panelButton = (panel: Locator, name: string) => panel.getByRole('button', { name, exact: true }).dispatchEvent('click');
+const chip = (page: Page) => page.locator('[data-environment-status-items]').getByRole('button', { name: /Guide · \d of 4/ });
 
-for (const { name, use } of viewports) {
+for (const { name, touch, use } of viewports) {
   test.describe(`Quick Guide walk-through on ${name}`, () => {
     test.use(use);
 
-    test('@golden a guest finishes the Quick Guide by following the spotlight alone', async ({ page }) => {
-      test.setTimeout(180_000);
+    test('@golden a guest finishes the Quick Guide by following the spotlight alone, and picks up where they left off', async ({ page }) => {
+      test.setTimeout(240_000);
       const journey = watchJourney(page);
       const body = await starterPackage();
       await page.route('**/api/catalog', (route) => route.fulfill({ json: { sets: { items: [{
@@ -50,49 +46,95 @@ for (const { name, use } of viewports) {
       await page.route(`**${STARTER_URL}`, (route) => route.fulfill({ body, contentType: 'application/octet-stream' }));
       await seedGuestScaleWorkspace(page, 100, { emptyDesk: true });
       await page.goto('/account', { waitUntil: 'domcontentloaded' });
-
-      await page.getByRole('complementary', { name: 'Welcome to your Desk', exact: true }).getByRole('button', { name: 'Start the Guide', exact: true }).click();
       const panel = page.getByRole('complementary', { name: 'CardForge Guide', exact: true });
+
+      /** Press the lit control: a tap on a phone, a click on desktop. */
+      const pressLit = async (target: string | RegExp) => {
+        await expect(lit(page)).toHaveAttribute('data-guide-anchor', target);
+        await expect(panel.getByRole('button', { name: /^(Next|Got it)$/ })).toHaveCount(0);
+        // A Set opening or closing animates for a moment; like a person, wait for it to land before the next press.
+        await expect(page.locator('html[data-cf-spatial]')).toHaveCount(0);
+        if (touch) {
+          // A finger lands where the control is drawn: it must be on screen, not merely somewhere in the page.
+          const box = await lit(page).boundingBox();
+          const view = page.viewportSize()!;
+          expect(box && box.width > 0 && box.x + box.width / 2 > 0 && box.x + box.width / 2 < view.width && box.y + box.height / 2 > 0 && box.y + box.height / 2 < view.height,
+            `${target} is on screen (${JSON.stringify(box)})`).toBeTruthy();
+          await page.touchscreen.tap(box!.x + box!.width / 2, box!.y + box!.height / 2);
+          return;
+        }
+        // Desktop presses with the mouse too, except a card on the Set board, where pointer clicks are unreliable in this harness.
+        if (target !== 'card.pick') { await lit(page).click(); return; }
+        await lit(page).focus();
+        await page.keyboard.press('Enter');
+      };
+      /** Follow the spotlight until it reaches one of the given controls. A stand-in (the Set's Open button) says why it is lit. */
+      const followTo = async (targets: RegExp) => {
+        for (let hops = 0; hops < 4; hops += 1) {
+          await expect(lit(page)).toBeVisible();
+          const anchor = await lit(page).getAttribute('data-guide-anchor') ?? '';
+          if (targets.test(anchor)) return;
+          if (anchor === 'set.open') await expect(panel).toContainText(/Open your Set first|Press Open on your Set/);
+          await pressLit(anchor);
+          await expect(lit(page)).not.toHaveAttribute('data-guide-anchor', anchor, { timeout: 5_000 });
+        }
+        throw new Error(`The spotlight never reached ${targets}`);
+      };
+
+      await page.getByRole('complementary', { name: 'Welcome to your Desk', exact: true }).getByRole('button', { name: 'Start the Guide', exact: true })[touch ? 'tap' : 'click']();
 
       // 1. Create your 52 card Set: New Set, then the 52 card starter.
       await expect(panel).toContainText('Create your 52 card Set');
-      await pressLit(page, 'set.new');
-      await pressLit(page, 'set.starter');
-      await expect(lit(page)).toContainText('52');
+      await pressLit('set.new');
+      await pressLit('set.starter');
 
-      // 2. Explore your Set: the new Set opens by itself, which finishes Explore; two look-only beats follow.
-      await expect(panel).toContainText('Your 52 cards');
-      await expect(lit(page)).toHaveAttribute('data-guide-anchor', 'set.cards');
-      await panelButton(panel, 'Next');
-      await expect(lit(page)).toHaveAttribute('data-guide-anchor', 'set.bar');
-      await panelButton(panel, 'Got it');
-
-      // 3. Change a card: a card of this Set is lit, then Edit, then the fields, then Save & Done.
+      // 2. Explore your Set: the new Set opens by itself, which finishes Explore. The spotlight moves straight on.
+      await expect(panel).toContainText('Done: Explore your Set');
       await expect(panel).toContainText('Change a card');
-      await pressLit(page, 'card.pick');
-      await pressLit(page, 'card.edit');
+      await expect(lit(page)).toHaveAttribute('data-guide-anchor', 'card.pick');
+      await expect(chip(page)).toHaveText(/Guide · 2 of 4/);
+
+      // Leave mid-guide and come back: the Guide reopens on the same step and lights the way back in.
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await expect(page.locator('[data-desk-arrival-phase="ready"]')).toBeVisible();
+      await expect(panel).toContainText('Change a card');
+      await followTo(/^card\.pick$/);
+
+      // 3. Change a card: a card of this Set, then Edit, then type (the title is ready), then Save & Done.
+      await expect(panel).toContainText('Each card is one row of the deck.');
+      // On a phone 52 cards are small: a tap on crowded cards first zooms in, and the same card stays lit for the next tap.
+      for (let taps = 0; taps < 3 && await lit(page).getAttribute('data-guide-anchor') === 'card.pick'; taps += 1) {
+        await pressLit('card.pick');
+        await expect(lit(page)).not.toHaveAttribute('data-guide-anchor', 'card.pick', { timeout: 2_000 }).catch(() => {});
+      }
+      await expect(panel).toContainText('Your tools live in this bar. Press Edit.');
+      await pressLit('card.edit');
       await expect(lit(page)).toHaveAttribute('data-guide-anchor', 'edit.fields');
       const editor = page.locator('[data-artifact-edit-workspace]');
-      // Edit opens on the card's title with the cursor in it: the person just types.
       await expect(editor.getByRole('textbox', { name: /Card title|Card name/i }).first()).toBeFocused();
       await page.keyboard.press('ControlOrMeta+A');
       await page.keyboard.type('My first card');
-      await pressLit(page, 'edit.save');
+      await pressLit('edit.save');
       await expect(panel).toContainText('Done: Change a card');
+      await expect(chip(page)).toHaveText(/Guide · 3 of 4/);
 
-      // 4. Export your Set: back to the Set if a card is still in focus, then Output (inside More Set actions on a phone), then download.
+      // Leave for the Desk and reload: Export is next, and the Set's Open button is lit to get back.
+      await page.getByRole('button', { name: /^(Return to Desk|Back to Desk)$/ }).first()[touch ? 'tap' : 'click']();
+      await expect(page).not.toHaveURL(/[?&]focus=/);
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await expect(page.locator('[data-desk-arrival-phase="ready"]')).toBeVisible();
       await expect(panel).toContainText('Export your Set');
-      await expect(lit(page)).toHaveAttribute('data-guide-anchor', /set\.back|set\.more|output\.open/);
-      if (await lit(page).getAttribute('data-guide-anchor') === 'set.back') await pressLit(page, 'set.back');
-      if (await lit(page).getAttribute('data-guide-anchor') === 'set.more') await pressLit(page, 'set.more');
-      await pressLit(page, 'output.open');
-      await expect(page.locator('[data-environment-status-items]').getByRole('button', { name: /Guide · 3 of 4/ })).toBeVisible();
-      // The file type stays lit beside the button. The default PDF opens the browser's print dialog, which counts as exporting.
+      await expect(lit(page)).toHaveAttribute('data-guide-anchor', 'set.open');
+      await expect(panel).toContainText('Open your Set first.');
+
+      // 4. Export your Set: into the Set, Output (inside More Set actions on a phone), then the download.
+      await followTo(/^output\.export$/);
       await expect(page.locator('[data-guide-outline-extra]').first()).toBeVisible();
+      // The default PDF opens the browser's print dialog, which counts as exporting.
       await page.evaluate(() => { window.print = () => undefined; });
-      await expect(lit(page)).toHaveAttribute('data-guide-anchor', 'output.export');
-      await lit(page).getByRole('button', { name: /Print or save PDF|Download/ }).click();
-      await expect(page.locator('[data-environment-status-items]').getByRole('button', { name: /Guide · 4 of 4/ })).toBeVisible();
+      const make = lit(page).getByRole('button', { name: /Print or save PDF|Download/ });
+      await (touch ? make.tap() : make.click());
+      await expect(chip(page)).toHaveText(/Guide · 4 of 4/);
       await expect(panel).toContainText('You finished Quick Guide');
       await expect(panel.getByRole('group', { name: 'Other guides' }).getByRole('button', { name: 'Go further with your Set', exact: true })).toBeVisible();
       journey.assertClean();

@@ -23,6 +23,8 @@ import {
   isActionApplicable,
   EnvironmentStatus,
   EnvironmentToolLayer,
+  focusCreatorArtifact,
+  selectCreatorArtifacts,
 } from '@/features/app-shell/client/environment';
 import type { DesignToolIntent, WorkbenchBusinessIdentity } from '@/features/creator-workbench/client';
 import { markSignUpIntent } from '@/features/analytics/client/tracking';
@@ -493,6 +495,11 @@ function DeskContent({
     if (cardEdit.session && cardEdit.dirty) { toast({ title: 'Card draft still open', description: `Return to ${cardEdit.session.cardName} to save or discard your draft before editing another card.` }); return; }
     if (!focusedLocalSetId || !cardEdit.begin(focusedLocalSetId, artifactId, focusedItem ?? undefined)) { toast({ title: 'Card unavailable', description: 'Refresh this Set before editing. No work was changed.', variant: 'destructive' }); return; }
   };
+  // One selected card's Edit: bring that card forward (like double-clicking it) and open it in the card editor.
+  const editSelectedCard = (artifactId: string) => {
+    focusArtifactContext(focusCreatorArtifact(selectCreatorArtifacts(interactionSession, [artifactId]), artifactId));
+    startArtifactEdit(artifactId);
+  };
   const finishArtifactEdit = () => {
     cardEdit.clear();
   };
@@ -820,6 +827,7 @@ function DeskContent({
               onDesignArtifact={(card, face) => { finishArtifactEdit(); designCard(card, face); }}
               onDuplicateSelected={duplicateSelectedCards}
               onReviseSelected={openSelectedRevision}
+              onEditCard={editSelectedCard}
               onDeleteSelected={() => setPendingDeleteCards(selectedCards)}
               onSetCardsTag={setCardsTag}
               onTagDraftChange={setTagDraft}

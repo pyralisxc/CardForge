@@ -123,7 +123,7 @@ export function DeskContextRail(props: DeskContextRailProps) {
   if (props.depth === 'desk') return null;
 
   return (
-    <div className={styles.contextRail} data-depth={props.depth} data-desk-context-rail data-guide-anchor="set.bar">
+    <div className={styles.contextRail} data-depth={props.depth} data-desk-context-rail>
       <nav className={styles.contextPath} aria-label="Creative context">
         {focused && !toolFocused ? <Button type="button" size="sm" variant="outline" className={styles.contextReturn} title={backLabel} data-guide-anchor={artifactFocused ? 'set.back' : undefined} onClick={artifactFocused ? props.onBack : props.onReturnToDesk}>
           <ArrowLeft aria-hidden="true" /><span>{backLabel}</span>

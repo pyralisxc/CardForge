@@ -7,7 +7,7 @@ import { createPortal } from 'react-dom';
 
 import { Button } from '@/components/ui/button';
 import { GuideOutline, readGuideAnchorLabel, useGuideAnchor, useGuideText, type Frame } from './GuideCoachMark';
-import { targetCue, targetFallbackLabel } from '../model/guideTargets';
+import { targetCue, targetFallbackLabel, targetLead } from '../model/guideTargets';
 import { GUIDES, getGuide, getGuideStep, getGuideSteps, hasGuide, type GuideStep } from '../model/guideDefinition';
 import { backLabel, doneCount, nextStepId } from '../model/guideProgress';
 import type { GuideController } from '../hooks/useGuide';
@@ -67,7 +67,9 @@ function CoachStep({ step, anchor, done, onGoDeeper, onSkip, onList, onResume }:
   const last = step.path?.[step.path.length - 1];
   // A narrow screen points at the menu that holds the control: say so in a few words.
   const first = anchor.matchedId && anchor.matchedId !== last
-    ? targetCue(anchor.matchedId) ?? (step.path?.includes(anchor.matchedId) ? null : `Open ${readGuideAnchorLabel(anchor.matchedId) ?? targetFallbackLabel(anchor.matchedId)} first.`)
+    ? step.path?.includes(anchor.matchedId)
+      ? targetCue(anchor.matchedId)
+      : targetLead(anchor.matchedId) ?? targetCue(anchor.matchedId) ?? `Open ${readGuideAnchorLabel(anchor.matchedId) ?? targetFallbackLabel(anchor.matchedId)} first.`
     : (anchor.matchedId ? targetCue(anchor.matchedId) : null);
   return <>
     <p className={styles.text}><strong>{step.title}</strong>{done ? <span className={styles.badge}> Done</span> : null}</p>
@@ -113,21 +115,6 @@ function StepList({ guide }: { guide: GuideController }) {
   </>;
 }
 
-/** A look-only beat: where to look and one line. Nothing here completes a step. */
-function LookBeat({ beats, index, onNext, onBack }: { beats: NonNullable<GuideStep['look']>; index: number; onNext: () => void; onBack: () => void }) {
-  const beat = beats[index];
-  const line = useGuideText(beat.line);
-  return <>
-    <p className={styles.text}><strong>{beat.title}</strong></p>
-    <p className={styles.text}>{line}</p>
-    <div className={styles.actions}>
-      <Button type="button" size="sm" onClick={onNext}>{index + 1 < beats.length ? 'Next' : 'Got it'}</Button>
-      {index > 0 ? <Button type="button" size="sm" variant="ghost" onClick={onBack}>Back</Button> : null}
-      <span className={styles.note}>{index + 1} of {beats.length}</span>
-    </div>
-  </>;
-}
-
 /** The lowest point the card may reach: the top of the status row (and a phone's bottom bar under it), else the screen. */
 const usableBottom = (): number => {
   const status = document.querySelector('[data-environment-status-items]')?.getBoundingClientRect();
@@ -140,12 +127,10 @@ function GuidePanel({ guide }: { guide: GuideController }) {
   const back = backLabel(guide.state, (id) => getGuide(id).short);
   const current = steps.find((step) => step.id === guide.stepId);
   const finished = guide.justDone ? getGuideStep(guide.justDone) : undefined;
-  const beats = guide.look ? getGuideStep(guide.look.stepId)?.look : undefined;
-  const beat = beats && guide.look ? beats[guide.look.index] : undefined;
-  const listing = guide.listOpen || (!beat && !current);
+  const listing = guide.listOpen || !current;
   // The spotlight follows the step on its own and never presses anything. Escape hides it.
-  const spotlighting = !listing && (beat !== undefined || current !== undefined);
-  const anchor = useGuideAnchor(beat ? [beat.target] : current?.path, spotlighting, beat ? undefined : current?.prefer, beat ? undefined : current?.also);
+  const spotlighting = !listing && current !== undefined;
+  const anchor = useGuideAnchor(current?.path, spotlighting, current?.prefer, current?.also);
   const currentDone = current ? guide.state.steps[current.id] === 'done' : false;
 
   const cardRef = useRef<HTMLElement>(null);
@@ -170,7 +155,7 @@ function GuidePanel({ guide }: { guide: GuideController }) {
     return () => { observer.disconnect(); window.removeEventListener('resize', measure); };
   }, []);
   const frame = spotlighting ? anchor.frame : null;
-  const settled = `${guide.stepId}:${guide.look?.index}:${listing}`;
+  const settled = `${guide.stepId}:${listing}`;
   useLayoutEffect(() => {
     const card = cardRef.current;
     if (!frame || !card) { setPlacement(null); return; }
@@ -190,8 +175,6 @@ function GuidePanel({ guide }: { guide: GuideController }) {
     {finished && !listing ? <p className={styles.text} role="status"><Check aria-hidden="true" className={styles.doneIcon} /> <strong>Done: {finished.title}.</strong> <span className={styles.detail}>{finished.done}</span></p> : null}
     {listing
       ? <StepList guide={guide} />
-      : beats && guide.look
-      ? <LookBeat beats={beats} index={guide.look.index} onNext={() => guide.lookNext(beats.length)} onBack={guide.lookBack} />
       : current
         ? <CoachStep step={current} anchor={anchor} done={currentDone}
           onGoDeeper={current.deeper && hasGuide(current.deeper.guide) ? () => guide.goDeeper(current.deeper!.guide, current.id) : undefined}

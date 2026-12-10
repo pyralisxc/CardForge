@@ -313,8 +313,8 @@ for (const surface of ['desk', 'library', 'library-edit'] as const) {
         // The first handoff must leave the loaded Set ready to edit, not just
         // add a new row that needs another trip through Library.
         await page.getByRole('button', { name: 'Scale Card 0001. Scale Fixture Template', exact: true }).click();
-        await page.getByRole('button', { name: 'Edit selected', exact: true }).click();
-        await expect(page.getByRole('textbox', { name: 'Artwork (Image URL or Upload)', exact: true })).toBeEditable();
+        await page.getByRole('button', { name: 'Edit', exact: true }).click();
+        await expect(page.locator('[data-artifact-edit-workspace]')).toBeVisible();
       }
     }
     await expect(page.getByRole('region', { name: 'Locations & connections', exact: true })).toHaveCount(0);
@@ -424,7 +424,10 @@ test('@golden two folders retain a reviewed Set across move and recovery', async
   expect(await files('B')).toEqual(keptB);
   await page.locator('[data-desk-context-rail]').getByRole('button', { name: 'Done', exact: true }).click();
   await page.getByTitle('Open Locations & connections').click();
-  await page.locator('#environment-object-browser-workspace').click();
+  const locationsTool = page.getByRole('region', { name: 'Locations & connections', exact: true });
+  // Locations reopens on the last location (Local folders); step back to the list to reach Browser storage.
+  await locationsTool.getByRole('button', { name: 'Close Local folders', exact: true }).click();
+  await locationsTool.getByRole('button', { name: /Browser storage/ }).click();
   const browserContents = page.getByRole('region', { name: 'Browser storage contents' });
   await browserContents.getByRole('button', { name: 'Move Folder continuity Set', exact: true }).first().click();
   const browserMove = page.getByRole('dialog', { name: 'Move Folder continuity Set' });

@@ -11,9 +11,9 @@ export const GUIDE_TARGETS = {
   /** The chooser's blank-Set choice. */
   'set.fresh': { label: 'Fresh Set' },
   /** The Set itself on the Desk. */
-  'set.open': { label: 'Open Set' },
+  'set.open': { label: 'Open', lead: 'Open your Set first.' },
   /** Opens a card's content for editing. */
-  'card.edit': { label: 'Edit' },
+  'card.edit': { label: 'Edit', cue: 'Your tools live in this bar. Press Edit.' },
   /** Opens the shared card layout. */
   'template.design': { label: 'Design', fallback: 'actions.more' },
   /** Opens card creation from rows of text. */
@@ -21,19 +21,15 @@ export const GUIDE_TARGETS = {
   /** Menu that holds the less common Set actions. Shown once the Set (not a card) is in focus. */
   'set.more': { label: 'More Set actions', fallback: 'set.back' },
   /** Leaves the selected card for the Set's own actions. */
-  'set.back': { label: 'Back to Set', cue: 'Go back to your Set first.' },
+  'set.back': { label: 'Back to Set', cue: 'Go back to your Set first.', fallback: 'set.open' },
   /** Menu that holds the less common card actions. */
   'actions.more': { label: 'More Artifact actions' },
   /** Downloads an editable copy of the Set. */
   'keep.copy': { label: 'Download Set', via: 'set.more' },
   /** Opens print and share files. */
   'output.open': { label: 'Output', fallback: 'set.more' },
-  /** The cards of the open Set. */
-  'set.cards': { label: 'Cards' },
-  /** The bar above the Set that holds Edit, Design, Generate and Output. */
-  'set.bar': { label: 'Set actions' },
   /** The first card shown in the open Set: where to start when no card is selected yet. */
-  'card.pick': { label: 'a card', cue: 'Select this card (or any card).' },
+  'card.pick': { label: 'a card', cue: 'Each card is one row of the deck. Select this one, or any card.', fallback: 'set.open' },
   /** The card that is selected on the Set. */
   'card.selected': { label: 'Selected card' },
   /** The card itself while it is being edited. */
@@ -46,20 +42,22 @@ export const GUIDE_TARGETS = {
   'output.type': { label: 'File type' },
   /** The button that makes the file, whichever file type is chosen. */
   'output.export': { label: 'Download', cue: 'Pick a file type, then download.' },
-} as const satisfies Record<string, { label: string; fallback?: string; via?: string; cue?: string }>;
+} as const satisfies Record<string, { label: string; fallback?: string; via?: string; cue?: string; lead?: string }>;
 
 export type GuideTargetId = keyof typeof GUIDE_TARGETS;
 export const GUIDE_TARGET_IDS = Object.keys(GUIDE_TARGETS) as GuideTargetId[];
 export const isGuideTargetId = (value: unknown): value is GuideTargetId =>
   typeof value === 'string' && Object.prototype.hasOwnProperty.call(GUIDE_TARGETS, value);
 
-type TargetEntry = { label: string; fallback?: GuideTargetId; via?: GuideTargetId; cue?: string };
+type TargetEntry = { label: string; fallback?: GuideTargetId; via?: GuideTargetId; cue?: string; lead?: string };
 const entry = (id: GuideTargetId): TargetEntry => GUIDE_TARGETS[id] as TargetEntry;
 
 /** The written fallback for a target's label, used when the real control is not on screen. */
 export const targetFallbackLabel = (id: GuideTargetId): string => entry(id).label;
 /** A few words shown beside the spotlight while this control (not the step's last one) is the one pointed at. */
 export const targetCue = (id: GuideTargetId): string | null => entry(id).cue ?? null;
+/** What to say while this control stands in for a step that happens somewhere else (the Set's Open button for a step inside it). */
+export const targetLead = (id: GuideTargetId): string | null => entry(id).lead ?? null;
 /** Where to point when the target itself is not on screen (a narrow layout, a closed menu). */
 export const targetFallback = (id: GuideTargetId): GuideTargetId | null => entry(id).fallback ?? entry(id).via ?? null;
 

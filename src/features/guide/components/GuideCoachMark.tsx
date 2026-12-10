@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 
-import { expandTargetLabels, showMeCandidates, targetTokensIn, type GuideTargetId } from '../model/guideTargets';
+import { expandTargetLabels, showMeCandidates, targetLead, targetTokensIn, type GuideTargetId } from '../model/guideTargets';
 import styles from './GuideSurface.module.css';
 
 /** The one anchor convention: a real control carries data-guide-anchor="<id>". */
@@ -51,17 +51,18 @@ const revealIfHidden = (element: HTMLElement) => {
 };
 
 /** The spotlight points at the control the person can press now: the furthest step of the path that is on screen. */
-const findPathAnchor = (path: readonly GuideTargetId[], prefer?: Partial<Record<GuideTargetId, RegExp>>): { element: HTMLElement; id: GuideTargetId } | null => {
+const findPathAnchor = (path: readonly GuideTargetId[], prefer?: Partial<Record<GuideTargetId, RegExp>>, standIns = true): { element: HTMLElement; id: GuideTargetId } | null => {
   for (const id of showMeCandidates(path)) {
+    if (!standIns && !path.includes(id) && targetLead(id)) continue;
     const element = findGuideAnchor(id, prefer?.[id]);
     if (element) return { element, id };
   }
   return null;
 };
 
-/** Whether any control of the step's path is on screen now, so choosing the step needs no trip elsewhere. */
+/** Whether any control of the step's path is on screen now, so choosing the step needs no trip elsewhere. A stand-in (the Set's Open button) does not count: choosing the step goes there. */
 export const isGuidePathOnScreen = (path: readonly GuideTargetId[] | undefined, prefer?: Partial<Record<GuideTargetId, RegExp>>): boolean =>
-  Boolean(path?.length && typeof document !== 'undefined' && findPathAnchor(path, prefer));
+  Boolean(path?.length && typeof document !== 'undefined' && findPathAnchor(path, prefer, false));
 
 /**
  * Spotlights the real control a Guide step names. It never captures input (the spotlight ignores pointer

@@ -543,7 +543,7 @@ test.describe('mobile Library location tools', () => {
 
     await artifactStage.locator('button[data-artifact-id="scale-card-1"]').click();
     const selectionActions = page.getByRole('toolbar', { name: 'Selection actions', exact: true });
-    await expect(selectionActions.getByRole('button', { name: 'Edit selected', exact: true })).toBeVisible();
+    await expect(selectionActions.getByRole('button', { name: 'Edit', exact: true })).toBeVisible();
     await expect(selectionActions.getByRole('button', { name: 'More selection actions', exact: true })).toBeVisible();
     expect(await selectionActions.evaluate((node) => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
     await selectionActions.getByRole('button', { name: 'More selection actions', exact: true }).click();

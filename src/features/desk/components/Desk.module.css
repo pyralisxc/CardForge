@@ -830,7 +830,9 @@
 }
 
 .workTile:hover .tileActions,
-.workTile:focus-within .tileActions {
+.workTile:focus-within .tileActions,
+.workTile[data-selected="true"] .tileActions,
+:global(:root:has([data-guide="panel"])) .workTile .tileActions {
   opacity: 1;
   pointer-events: auto;
 }
@@ -848,6 +850,12 @@
   font: inherit;
   font-size: 0.72rem;
   cursor: pointer;
+}
+
+.tileOpen {
+  padding-inline: 0.75rem;
+  font-size: 0.78rem;
+  font-weight: 600;
 }
 
 .iconButton:hover,
