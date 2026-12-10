@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { getCurrentCardforgeUserAccess } from '@/features/account/server';
-import { mayShowOwnerDownloads } from '@/features/plugin-distribution/server';
+import { mayShowOwnerDownloads, mayShowContributorDownloads, pluginDownloadAccess } from '@/features/plugin-distribution/server';
 import { CardForgeAppProviders } from '@/features/app-shell/server';
 import { ContributorPublicAuthSlot } from '@/features/contributor-access/server';
 import { getCachedBusinessIdentity } from '@/features/business-identity/server';
@@ -21,6 +21,7 @@ export default async function DownloadsPage() {
   const identity = await getCachedBusinessIdentity();
   // Owner markup must fail closed on identity failure while public Studio stays usable.
   const owner = await mayShowOwnerDownloads(getCurrentCardforgeUserAccess);
+  const contributor = await mayShowContributorDownloads(() => pluginDownloadAccess('contributor', 'production'));
   return <CardForgeAppProviders>
     <ConfiguredPublicSiteShell businessIdentity={identity} currentPath="/downloads"
       accountSlot={isClerkServerConfigPresent() ? <ContributorPublicAuthSlot /> : undefined}>
@@ -28,12 +29,13 @@ export default async function DownloadsPage() {
         <div className="mx-auto max-w-5xl space-y-6">
           <p className="font-semibold text-[var(--public-brass)]">CardForge Studio</p>
           <h1 className="font-[var(--public-font-display)] text-4xl font-semibold">Plugin downloads</h1>
-          <p className="max-w-3xl text-[var(--public-muted-text)]">Download Studio for a supported host, and Owner when signed in as CardForge Owner. Studio Production is public; Studio Preview retains its existing access policy. Downloading never installs a plugin or grants permissions.</p>
+          <p className="max-w-3xl text-[var(--public-muted-text)]">Download Studio for a supported host, Contributor when signed in as an active Contributor, and Owner when signed in as CardForge Owner. Studio Production is public; Studio Preview retains its existing access policy. Downloading never installs a plugin or grants permissions.</p>
           <nav aria-label="Download page navigation" className="flex gap-6">
             <Link href="/" className="font-semibold text-[var(--public-brass)]">Return home</Link>
             <Link href="/account" className="font-semibold text-[var(--public-brass)]">Open your Desk</Link>
           </nav>
           <PluginDownloadLinks scope="studio" />
+          {contributor ? <div className="border-t border-[var(--public-border)] pt-8"><PluginDownloadLinks scope="contributor" /></div> : null}
           {owner ? <div className="border-t border-[var(--public-border)] pt-8"><PluginDownloadLinks scope="owner" /></div> : null}
         </div>
       </section>
