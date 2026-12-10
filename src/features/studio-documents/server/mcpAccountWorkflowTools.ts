@@ -7,10 +7,9 @@ import { observeMcpToolExecution } from '@/features/mcp-usage/server';
 import {
   accountCapabilitiesOutputSchema,
   agentInstallStatusOutputSchema,
-  agentWorkingDocumentListOutputSchema,
 } from './mcpToolOutputSchemas';
 import { getStudioDocumentRetentionHours } from './studioDocumentAccess';
-import { getStudioDocument, listStudioDocuments } from './studioDocumentStore';
+import { getStudioDocument } from './studioDocumentStore';
 
 type RegistrationCallback = Parameters<typeof createMcpHandler>[0];
 type McpRegistrationServer = Parameters<RegistrationCallback>[0];
@@ -135,51 +134,10 @@ export const registerAccountWorkflowTools = ({
             },
             guidance: {
               serverIdentity,
-              normalCustomerTools: ['Template creation/revision', 'card and Set creation/revision', 'temporary working documents', 'connected-project checkout and commit'],
+              normalCustomerTools: ['Template creation/revision', 'card and Set creation/revision', 'temporary working documents', 'library search, open and save of connected projects'],
               gatedContributionTools: 'Forge Review, Pipeline, catalog Trash/recovery and campaign tools are not on this Studio endpoint; they live on the Contributor endpoint (/mcp/contributor) and stay scope-gated there.',
               renderGuidance: 'Preview tools never prove that a revision was installed in Studio. They render the exact server revision; use get_agent_install_status separately when local application state matters.',
             },
-          },
-        };
-      },
-    }),
-  );
-
-  server.registerTool(
-    'list_agent_working_documents',
-    {
-      title: 'List resumable CardForge agent working documents',
-      description: 'Find private CardForge agent working documents from earlier turns so the agent can resume an existing Template/Set revision instead of creating another draft. Includes exact revision and last acknowledged Studio installation state.',
-      outputSchema: agentWorkingDocumentListOutputSchema,
-      annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
-    },
-    async () => runObserved({
-      toolName: 'list_agent_working_documents',
-      input: {},
-      execute: async (access) => {
-        const documents = (await listStudioDocuments(
-          access.user.id,
-          await getStudioDocumentRetentionHours(access.entitlement),
-        )).filter((document) => document.creationSource === 'gpt');
-        return {
-          content: [{
-            type: 'text',
-            text: documents.length === 0
-              ? 'No resumable CardForge agent working documents are currently retained for this account.'
-              : `Found ${documents.length} resumable CardForge agent working document${documents.length === 1 ? '' : 's'}. Reuse the existing document id and current revision when continuing work.`,
-          }],
-          structuredContent: {
-            documents: documents.map((document) => ({
-              id: document.id,
-              title: document.title,
-              revision: document.revision,
-              updatedAt: document.updatedAt,
-              expiresAt: document.expiresAt,
-              lastInstalledRevision: document.lastInstalledRevision,
-              lastInstalledAt: document.lastInstalledAt,
-              lastInstallSummary: document.lastInstallSummary,
-              currentRevisionApplied: document.lastInstalledRevision === document.revision,
-            })),
           },
         };
       },

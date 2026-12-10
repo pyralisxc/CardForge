@@ -99,10 +99,9 @@ export type FeatureOwnerId =
   | 'template-editor';
 
 export type PublishedMcpToolName =
-  | 'search_personal_library'
-  | 'list_connected_projects'
-  | 'checkout_project'
-  | 'commit_project'
+  | 'find_in_library'
+  | 'open_work'
+  | 'save_work'
   | 'upsert_card_set'
   | 'upsert_card'
   | 'upsert_cards'

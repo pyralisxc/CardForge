@@ -237,7 +237,7 @@ describe('MCP connected-project revision bridge', () => {
       lineage: null,
       linkageFailure: { status, kind: status === 409 ? 'conflict' : 'unavailable', retryable: false },
     });
-    expect(result.linkageFailure?.nextAction).toContain('Do not repeat commit_project');
+    expect(result.linkageFailure?.nextAction).toContain('Do not repeat save_work');
     expect(projectMocks.updateGoogleDriveProjectFromServer).toHaveBeenCalledOnce();
     // Even an incorrectly replayed request must retain the old expected provider
     // revision, allowing the provider's concurrency owner to reject it.

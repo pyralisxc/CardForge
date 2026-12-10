@@ -23,28 +23,22 @@ import { StudioDocumentStoreError } from './StudioDocumentStoreError';
 import {
   documentIdInputSchema,
   pipelineInputSchema,
-  searchStudioLibraryInputSchema,
   createTemplateInputSchema,
   updateTemplateInputSchema,
 } from './mcpToolInputSchemas';
 import {
-  editableTemplateListOutputSchema,
   editableTemplateOutputSchema,
   editableTemplateSummaryOutputSchema,
   pipelineHandoffOutputSchema,
   studioCreationGuideOutputSchema,
-  studioLibrarySearchOutputSchema,
 } from './mcpToolOutputSchemas';
 import {
-  editableTemplateListStructuredContent,
   editableTemplateSummaryForMcp,
   omitEmbeddedMediaForMcp,
 } from './mcpTemplateToolResults';
-import { searchStudioCreationLibrary } from './studioCreationLibrary';
 import {
   createTemplateWorkingDocument,
   getTemplateWorkingDocument,
-  listTemplateWorkingDocuments,
   submitTemplateWorkingDocumentToPipeline,
   updateTemplateWorkingDocument,
 } from './templateWorkingDocuments';
@@ -206,32 +200,6 @@ export const registerEditableTemplateTools = ({
   );
 
   server.registerTool(
-    'search_studio_library',
-    {
-      title: 'Search the CardForge Studio library',
-      description: 'Search CardForge templates, styles, fonts, textures, dividers, icons, and images while planning a design. Prefer reusing suitable library assets before inventing new ones.',
-      inputSchema: searchStudioLibraryInputSchema,
-      outputSchema: studioLibrarySearchOutputSchema,
-      annotations: {
-        readOnlyHint: false,
-        destructiveHint: false,
-        openWorldHint: false,
-      },
-    },
-    async ({ query, kinds, limit }) => runObservedMcpTool({
-      toolName: 'search_studio_library',
-      input: { query, kinds, limit },
-      execute: async () => {
-        const items = await searchStudioCreationLibrary({ query, kinds, limit });
-        return {
-          content: [{ type: 'text', text: `Found ${items.length} CardForge creation librar${items.length === 1 ? 'y item' : 'y items'}.` }],
-          structuredContent: { items },
-        };
-      },
-    }),
-  );
-
-  server.registerTool(
     'create_editable_template',
     {
       title: 'Create a planned editable CardForge Template',
@@ -312,36 +280,6 @@ export const registerEditableTemplateTools = ({
         return {
           content: [{ type: 'text', text: `Revised "${document.title}" to Studio document revision ${document.revision} without reopening its accepted planning gate.` }],
           structuredContent: editableTemplateSummaryForMcp(document, studioDocumentUrl(document.id, document.revision)),
-        };
-      },
-    }),
-  );
-
-  server.registerTool(
-    'list_editable_templates',
-    {
-      title: 'List editable CardForge Templates',
-      description: 'List private Studio documents in the linked CardForge account so the user can choose one without guessing an id.',
-      outputSchema: editableTemplateListOutputSchema,
-      annotations: {
-        readOnlyHint: false,
-        destructiveHint: false,
-        openWorldHint: false,
-      },
-    },
-    async () => runObservedMcpTool({
-      toolName: 'list_editable_templates',
-      input: {},
-      execute: async (access) => {
-        const page = await listTemplateWorkingDocuments(access);
-        return {
-          content: [{
-            type: 'text',
-            text: page.hasMore
-              ? `Returned the first ${page.documents.length} private Studio documents. More documents exist beyond this result boundary.`
-              : `Found ${page.documents.length} private Studio document${page.documents.length === 1 ? '' : 's'}.`,
-          }],
-          structuredContent: editableTemplateListStructuredContent(page),
         };
       },
     }),

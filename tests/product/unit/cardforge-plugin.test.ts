@@ -89,7 +89,7 @@ describe('CardForge Studio plugin', () => {
 
     expect(manifest).toMatchObject({
       name: 'cardforge-studio',
-      version: '1.0.4',
+      version: '1.1.0',
       author: { name: 'Cameron Locke' },
       mcpServers: './.mcp.json',
       skills: './skills/',
@@ -142,7 +142,7 @@ describe('CardForge Studio plugin', () => {
       positive: Array<{ description: string; prompt: string; tools_triggered: string; expected_behavior: string; setup: string; status: string }>;
       negative: Array<{ description: string; prompt: string; expected_behavior: string; setup: string; status: string }>;
     };
-    expect(cases.version).toBe('1.0.4');
+    expect(cases.version).toBe('1.1.0');
     expect(cases.positive).toHaveLength(5);
     expect(cases.negative).toHaveLength(5);
     for (const item of [...cases.positive, ...cases.negative]) {
@@ -182,7 +182,7 @@ describe('CardForge Studio plugin', () => {
     expect(codex.extensions['com.openai'].review.test_cases).toEqual(portable.extensions['com.openai'].review.test_cases);
     expect(listing.logo).toBe('./assets/logo.png');
     expect(listing.composerIcon).toBe('./assets/icon.png');
-    const packet = await (await import('../../../scripts/plugin-review-packet-core.mjs')).buildStudioReviewerPacket('production','1.0.4');
+    const packet = await (await import('../../../scripts/plugin-review-packet-core.mjs')).buildStudioReviewerPacket('production','1.1.0');
     expect(packet).toContain('P5');
     expect(packet).toContain('N5');
     expect(packet).toContain('Not run');

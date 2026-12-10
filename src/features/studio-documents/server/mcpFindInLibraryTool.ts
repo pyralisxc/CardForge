@@ -265,7 +265,7 @@ export const registerFindInLibraryTool = ({
       description: 'One search for everything CardForge can see: saved projects and Sets in connected Google Drive, AI working copies, artwork and fonts you authorized, and the shared CardForge catalog. Returns metadata only, with per-source status so a source that is not connected or unreachable is never mistaken for an empty one. It cannot see Sets that exist only in the browser or a local folder. Pass a project id as inSet to list the Sets, cards and Templates inside it.',
       inputSchema: findInLibraryInputSchema,
       outputSchema: findInLibraryOutputSchema,
-      annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+      annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     },
     async (input) => {
       try {

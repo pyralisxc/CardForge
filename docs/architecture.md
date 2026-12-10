@@ -36,7 +36,7 @@ One owner per question: this section owns how work moves between storage lanes. 
 | Trash / Restore | The selected copy only; a folder copy is trashed in the file manager | `storage-management` (`setTrashLifecycle`) | Trash is not permanent deletion, and removing a copy is not deleting the Set |
 | Export / Output | Bounded materialization into downloaded bytes | `card-generator` | Output is not a storage lane and does not prove a provider write |
 | Submit to Pipeline | Shared records in Supabase plus the Pipeline-owned Studio catalog | `features/pipeline` | A changed or missing exact submission blocks rather than substituting latest |
-| Agent / MCP work | `checkout_project` creates a temporary Studio working document; `commit_project` writes back | `features/mcp`, Studio documents | A stale commit is refused; the working document expires on its own schedule |
+| Agent / MCP work | `find_in_library` finds work, `open_work` creates a temporary Studio working document, and `save_work` writes back | `features/mcp`, Studio documents | A stale commit is refused; the working document expires on its own schedule |
 | Temporary Studio document | Bounded CardForge-owned collaboration storage | `studio-documents` | It is not a project backup and never appears as a creator storage location |
 
 ## Constraints we design against

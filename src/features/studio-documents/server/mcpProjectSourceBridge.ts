@@ -275,7 +275,7 @@ export const commitAgentWorkingProjectToSource = async ({
       kind: failure.kind,
       status: failure.status,
       retryable: false,
-      nextAction: 'Do not repeat commit_project. Read the current connected source and working document, preserve any newer working edits, and check out the current source before a new reviewed commit.',
+      nextAction: 'Do not repeat save_work. Read the current connected source and working document, preserve any newer working edits, and check out the current source before a new reviewed commit.',
     };
   }
   return {

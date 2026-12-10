@@ -26,7 +26,7 @@ Finished-looking results come from CardForge's own structure, not from filler. P
 
 Use `get_cardforge_capabilities` when the account tier, project capability, or allowed workflow matters. Normal signed-in customers can use private Studio/card collaboration and connected-project tools. Publication and site operations are not part of this connector; never imply higher privileges.
 
-When continuing prior agent work without a known document id, use `list_agent_working_documents` before creating another draft.
+When continuing prior agent work without a known document id, use `find_in_library` (source `account`) before creating another draft.
 
 ## Artwork and assembly rule
 
@@ -36,19 +36,20 @@ Artwork source limits are real workflow constraints. One incoming artwork source
 
 Storage success is not visual proof. Private/reference diagnostics establish that data can be resolved; canonical CardForge rendering establishes whether it actually decodes and renders correctly.
 
-## Connected project workflow
+## Finding and opening existing work
 
-When the user asks the agent to work on a durable connected project:
+Call `find_in_library` instead of guessing what exists. It searches connected Google Drive projects and artwork, AI working copies and the shared CardForge catalog, and reports per source whether it was searched, not connected or unavailable. It cannot see Sets that exist only in the user's browser or a local folder; say so plainly instead of reporting "nothing found" when a source was not searched. Pass a project id as `inSet` to list the Sets, cards and Templates inside it.
 
-1. Call `list_connected_projects` instead of guessing what exists.
-2. Call `checkout_project` for the intended project and retain its exact provider and CardForge project revisions. This creates a temporary private working document while leaving the provider project unchanged.
-3. For reading only, stop after the checkout state is understood. For edits, continue against that exact working-document revision.
-4. Read the working state/contract once, retain its stable ids, and use the efficient revision workflow below.
-5. Use selective canonical rendering while iterating and `preview_card_set` once at final/important review. The full contact sheet is composed only from canonical CardForge-rendered cards; it is not a separate Template interpretation. Native images share one response budget. Check displayImages for byte-identical versus reduced displays; renderArtifact/renderArtifacts still describes the unchanged canonical artifacts, and the separate Studio URL targets the exact revision.
-6. If the user wants the durable provider project updated, call `commit_project` with the exact working-document, provider, and project revisions. CardForge refuses stale commits rather than overwriting newer provider work.
-7. Provider deletion remains a provider-owned human action unless a published tool explicitly supports that exact commitment boundary.
+When the user asks the agent to work on an existing project:
 
-Do not describe a checkout as a provider update, and do not describe a successful agent document write as visible in Studio until the exact revision has been applied there.
+1. Call `find_in_library`, then `open_work` with the exact id. A Drive project becomes a temporary private working copy with its exact provider and CardForge project revisions; the Drive project is unchanged. An existing AI working copy is returned as is.
+2. For reading only, stop after the open state is understood. For edits, continue against that exact working-document revision.
+3. Read the working state/contract once, retain its stable ids, and use the efficient revision workflow below.
+4. Use selective canonical rendering while iterating and `preview_card_set` once at final/important review. The full contact sheet is composed only from canonical CardForge-rendered cards; it is not a separate Template interpretation. Native images share one response budget. Check displayImages for byte-identical versus reduced displays; renderArtifact/renderArtifacts still describes the unchanged canonical artifacts, and the separate Studio URL targets the exact revision.
+5. If the user wants the durable project updated, call `save_work` with the working-document id and exact revision. CardForge refuses stale saves rather than overwriting newer provider work. A working copy with no connected source has nothing to write back; `save_work` says so.
+6. Provider deletion remains a provider-owned human action unless a published tool explicitly supports that exact commitment boundary.
+
+Do not describe `open_work` as a provider update, and do not describe a successful agent document write as visible in Studio until the exact revision has been applied there.
 
 ## Exact-contract and identity rule
 

@@ -69,10 +69,6 @@ export const studioCreationGuideOutputSchema = objectOutput(
   },
 );
 
-export const studioLibrarySearchOutputSchema = objectOutput(['items'], {
-  items: objectList,
-});
-
 export const editableTemplateSummaryOutputSchema = objectOutput(
   ['document', 'productionPlan', 'openInStudioUrl'],
   {
@@ -93,12 +89,6 @@ export const editableTemplateSummaryOutputSchema = objectOutput(
     openInStudioUrl: { type: 'string', format: 'uri' },
   },
 );
-
-export const editableTemplateListOutputSchema = objectOutput(['documents', 'hasMore'], {
-  documents: objectList,
-  hasMore: { type: 'boolean' },
-});
-
 
 export const editableTemplateOutputSchema = objectOutput(
   ['document', 'planningLocked', 'planningDecisionMode', 'editableImageFieldKeys', 'openInStudioUrl'],
@@ -128,10 +118,6 @@ export const accountCapabilitiesOutputSchema = objectOutput(
     guidance: objectValue,
   },
 );
-
-export const agentWorkingDocumentListOutputSchema = objectOutput(['documents'], {
-  documents: objectList,
-});
 
 export const agentInstallStatusOutputSchema = objectOutput(
   [

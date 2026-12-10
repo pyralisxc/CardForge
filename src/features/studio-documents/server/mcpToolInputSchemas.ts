@@ -14,7 +14,6 @@ import {
   PROJECT_PRODUCTION_SIZE_UNITS,
 } from '@/features/project/server';
 import type { GptTemplateDraftInput } from '@/features/studio-documents/templateDraftSchema';
-import { STUDIO_CREATION_LIBRARY_KINDS, type StudioCreationLibraryKind } from './studioCreationLibrary';
 
 const appearanceSchema = {
   type: 'object',
@@ -372,25 +371,5 @@ export const pipelineInputSchema = fromJsonSchema<{ documentId: string; template
       description: 'Optional explicit managed raster for a static image slot. No digest, URL or eligibility assertions. Server revalidates the exact publication.',
       properties: { registryAssetId: { type: 'string', minLength: 1, maxLength: 200 }, publishedSubmissionId: { type: 'string', format: 'uuid' }, elementId: { type: 'string', minLength: 1, maxLength: 200 } },
     },
-  },
-});
-
-export interface SearchStudioLibraryInput {
-  query?: string;
-  kinds?: StudioCreationLibraryKind[];
-  limit?: number;
-}
-
-export const searchStudioLibraryInputSchema = fromJsonSchema<SearchStudioLibraryInput>({
-  type: 'object',
-  additionalProperties: false,
-  properties: {
-    query: { type: 'string', maxLength: 160 },
-    kinds: {
-      type: 'array',
-      maxItems: STUDIO_CREATION_LIBRARY_KINDS.length,
-      items: { type: 'string', enum: [...STUDIO_CREATION_LIBRARY_KINDS] },
-    },
-    limit: { type: 'integer', minimum: 1, maximum: 50 },
   },
 });

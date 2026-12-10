@@ -37,7 +37,6 @@ import { getStudioDocumentAssetDownloads } from './studioDocumentAssetStore';
 import {
   createStudioDocument,
   getStudioDocument,
-  listStudioDocumentsPage,
   updateStudioDocument,
 } from './studioDocumentStore';
 import type { StudioAgentAccess } from './studioAgentAccess';
@@ -57,11 +56,6 @@ export const createTemplateWorkingDocument = async (
     document: createProjectDocumentFromTemplateDraft(input, `gpt-${randomUUID()}`),
     retentionHours,
   });
-};
-
-export const listTemplateWorkingDocuments = async (access: AccountToolAccess) => {
-  requireAccountToolCapability(access, 'studio.ai.create');
-  return listStudioDocumentsPage(access.user.id, await getStudioDocumentRetentionHours(access.entitlement));
 };
 
 export const getTemplateWorkingDocument = async (

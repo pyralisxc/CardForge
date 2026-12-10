@@ -227,7 +227,7 @@ export const getWorkActions = (
   const localSet = Boolean(item.references.localSetId);
   const locationActions = getAccountLibraryEnvironmentActions(item, { canUseProjectFiles, manageLocationResult: 'tool-opened' }).filter(action => ['library.view-source', 'library.manage-location', 'library.delete-copy'].includes(action.id));
   const openAutomation: ActionDescriptor['automation'] = item.references.driveFileId
-    ? { kind: 'published-mcp', tools: ['list_connected_projects', 'checkout_project'] }
+    ? { kind: 'published-mcp', tools: ['find_in_library', 'open_work'] }
     : { kind: 'human-only', owner: 'cardforge' };
   return [
     {

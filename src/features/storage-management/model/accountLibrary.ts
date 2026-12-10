@@ -530,19 +530,19 @@ export const getAccountLibraryMcpWorkflow = (item: AccountLibraryItem): AccountL
   if (item.references.driveFileId) {
     return {
       availability: 'revision-safe',
-      tools: ['list_connected_projects', 'checkout_project', 'commit_project'],
+      tools: ['find_in_library', 'open_work', 'save_work'],
     };
   }
 
   if (item.references.workingDraftId) {
     return {
       availability: 'working-document',
-      tools: ['list_agent_working_documents', 'get_agent_install_status'],
+      tools: ['find_in_library', 'open_work', 'get_agent_install_status'],
     };
   }
 
   if (item.references.personalAssetId) {
-    return { availability: 'read-only', tools: ['search_personal_library'] };
+    return { availability: 'read-only', tools: ['find_in_library', 'open_work'] };
   }
 
   return { availability: 'browser-only', tools: [] };

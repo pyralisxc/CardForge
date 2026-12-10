@@ -38,8 +38,6 @@ describe('CardForge MCP contract', () => {
     const coreActions = [
       'attach_template_artwork',
       'attach_template_artworks',
-      'checkout_project',
-      'commit_project',
       'create_editable_template',
       'delete_card_set',
       'delete_cards',
@@ -50,9 +48,6 @@ describe('CardForge MCP contract', () => {
       'get_editable_template',
       'get_studio_creation_guide',
       'get_working_document_operation_status',
-      'list_agent_working_documents',
-      'list_connected_projects',
-      'list_editable_templates',
       'move_cards',
       'open_work',
       'patch_cards',
@@ -61,8 +56,6 @@ describe('CardForge MCP contract', () => {
       'preview_cards',
       'preview_template_draft',
       'save_work',
-      'search_personal_library',
-      'search_studio_library',
       'update_editable_template',
       'upsert_card',
       'upsert_card_set',
@@ -77,7 +70,7 @@ describe('CardForge MCP contract', () => {
     for (const name of structuredActions) expect(tools.get(name)?.outputSchema, name).toBeDefined();
 
     const destructiveActions = new Set([
-      'attach_template_artwork', 'attach_template_artworks', 'commit_project',
+      'attach_template_artwork', 'attach_template_artworks',
       'delete_card_set', 'delete_cards', 'move_cards', 'patch_cards', 'save_work',
       'patch_working_document', 'update_editable_template', 'upsert_card',
       'upsert_card_set', 'upsert_cards',
