@@ -263,8 +263,21 @@ export function FocusedArtifactWorkspace({
     tapRef.current = null;
     resetSwipeFeedback();
   };
-  const handleFocusedArtifactKey = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
+  // The Set's board card that opened this view becomes inert under the context
+  // field, which drops focus to <body>. Hand focus to the focused card whenever
+  // it appears (open, browse, leaving Edit) so keys work without another click.
+  useEffect(() => {
     if (editing) return;
+    const frame = requestAnimationFrame(() => {
+      const active = document.activeElement;
+      if (active && active !== document.body && active.closest('[data-focused-artifact-workspace]')) return;
+      document.getElementById(`spatial-artifact-${artifactId}`)?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [artifactId, editing]);
+  const handleFocusedArtifactKey = (event: ReactKeyboardEvent<HTMLElement>) => {
+    if (editing) return;
+    if (event.target instanceof Element && event.target.closest('[aria-label="Focused Artifact tools"], [role="dialog"]')) return;
     if (event.metaKey || event.ctrlKey || event.altKey) return;
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
@@ -366,6 +379,7 @@ export function FocusedArtifactWorkspace({
       onPointerUpCapture={handlePointerUpCapture}
       onPointerCancelCapture={handlePointerCancelCapture}
       onClickCapture={viewport.gestures.onClickCapture}
+      onKeyDown={handleFocusedArtifactKey}
       onClick={(event) => {
         if (editing || event.defaultPrevented) return;
         if (event.target instanceof Element && event.target.closest('[data-focused-artifact-frame]')) return;
@@ -403,7 +417,6 @@ export function FocusedArtifactWorkspace({
             aria-label={`${title}. ${subtitle}`}
             aria-describedby={`focused-artifact-browse-${artifactId}`}
             onDoubleClick={requestGestureEdit}
-            onKeyDown={handleFocusedArtifactKey}
           >
             <ArtifactSlot card={card} face={face} width={viewport.visualWidth} depth="focus" flipLabel={title} watermark={!canExportClean} />
             <span className="sr-only">{title}</span>
