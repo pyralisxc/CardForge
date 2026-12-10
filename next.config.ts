@@ -28,6 +28,7 @@ const nextConfig: NextConfig = {
       'plugins/cardforge-owner/.mcp.json',
       'plugins/cardforge-owner/skills/*/SKILL.md',
       'public/brand/cardforge-studio/favicon.svg',
+      'public/brand/cardforge-studio/favicon.png',
     ],
     '/mcp': [
       'plugins/cardforge-studio/skills/*/SKILL.md',
