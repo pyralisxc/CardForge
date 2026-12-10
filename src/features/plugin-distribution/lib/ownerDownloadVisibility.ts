@@ -7,3 +7,12 @@ export async function mayShowOwnerDownloads(read: () => Promise<{user: unknown |
     return false;
   }
 }
+
+/** Display eligibility for Contributor downloads: only an HTTP 200 from the server's download gate (Owner or active Contributor) shows it. */
+export async function mayShowContributorDownloads(check: () => Promise<number>): Promise<boolean> {
+  try {
+    return (await check()) === 200;
+  } catch {
+    return false;
+  }
+}
