@@ -60,7 +60,7 @@ import {
 } from '../model/desk';
 import { DeskContextRail } from './DeskContextRail';
 import { DeskQuickActions } from './DeskQuickActions';
-import { GUIDE_OPEN_PARAM, guideChipLabel, useGuide, type GuideStepId } from '@/features/guide/client';
+import { GUIDE_OPEN_PARAM, GuideSurface, guideChipLabel, useGuide, type GuideStepId } from '@/features/guide/client';
 import { DeskOverviewSurface } from './DeskOverviewSurface';
 import { FocusedWorkSurface } from './FocusedWorkSurface';
 import { DeskPipelineTool } from './DeskPipelineTool';
@@ -662,6 +662,7 @@ function DeskContent({
           {deskHydration.phase === 'loading' && deskHydration.total > 0 ? <p role="status" aria-live="polite" className="sr-only">Loading {deskHydration.done} of {deskHydration.total} Sets from your connected sources{deskHydration.name ? `, now ${deskHydration.name}` : ''}…</p> : null}
           <DeskOverviewSurface
             workItemsCount={Math.max(workItems.length, presentedWork.length)}
+            guideInTool={Boolean(generationSet || studioTool)}
             preparationStatus={preparationStatus}
             onDismissPreparationStatus={dismissPreparationStatus}
             visibleWork={presentedWork}
@@ -862,6 +863,7 @@ function DeskContent({
           presentation={activeTool?.presentation}
           railOwned
         >
+          <GuideSurface guide={guide} />
           <DeskGenerationWorkspace
             onDirtyChange={setGenerationToolDirty}
             isLoadingTemplates={false}
@@ -900,6 +902,7 @@ function DeskContent({
           sceneVisible={studioTool.tool === 'design'}
           railOwned
         >
+          <GuideSurface guide={guide} />
           {preparedOutputSave ? <div role={preparedOutputSave === 'failed' ? 'alert' : 'status'}>
             {preparedOutputSave === 'failed' ? <><p>The prepared Set could not be saved on this device. Your work is still here.</p><button type="button" onClick={retryPreparedOutput}>Retry prepared Output</button></> : 'Saving the prepared Set on this device…'}
           </div> : null}

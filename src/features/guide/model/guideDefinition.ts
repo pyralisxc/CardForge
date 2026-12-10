@@ -22,13 +22,17 @@ export const GUIDE_STEPS = [
     action: 'Double-click your Set to open it.',
     done: 'You are inside your Set. Each card is one row of the deck.',
     path: ['set.open'],
+    look: [
+      { target: 'set.cards', title: 'Your 52 cards', line: 'Each card is one row of the deck.' },
+      { target: 'set.bar', title: 'Your tools', line: 'Edit, Design, Generate and Output live in this bar.' },
+    ],
   },
   {
     id: 'edit-card', title: 'Change a card',
     definition: 'Edit changes one card\'s words. The other cards stay the same.',
     action: 'Select a card, press {card.edit}, change its title and save.',
     done: 'Only that card changed.',
-    path: ['card.edit'], where: 'Select a card; {card.edit} appears in the bar above.',
+    path: ['card.edit', 'edit.fields', 'edit.save'], where: 'Select a card; {card.edit} appears in the bar above.',
     deeper: { guide: 'more' },
   },
   {
@@ -36,7 +40,7 @@ export const GUIDE_STEPS = [
     definition: 'Output makes files to print or send.',
     action: 'Press {output.open} and pick PDF, PNG or ZIP files.',
     done: 'You made and exported your first Set. It stays on your Desk.',
-    path: ['output.open'], where: 'Open a Set; {output.open} is in the bar above.',
+    path: ['output.open', 'output.export'], where: 'Open a Set; {output.open} is in the bar above.',
     deeper: { guide: 'more' },
   },
   {
@@ -96,6 +100,8 @@ export interface GuideStep {
   prefer?: Partial<Record<GuideTargetId, RegExp>>;
   /** The bigger walkthrough for this step. The link shows only once that guide exists. */
   deeper?: { guide: string };
+  /** Look-only beats shown after the step is done: spotlight a place, one line, Next. They complete nothing. */
+  look?: readonly { target: GuideTargetId; title: string; line: string }[];
   where?: string;
   href?: string;
   hrefLabel?: string;
@@ -116,6 +122,8 @@ export const GUIDE_IDS: readonly GuideId[] = GUIDES.map((guide) => guide.id);
 export const DEFAULT_GUIDE_ID: GuideId = 'first-set';
 export const getGuide = (id: GuideId) => GUIDES.find((guide) => guide.id === id) ?? GUIDES[0];
 export const hasGuide = (id: string): id is GuideId => (GUIDE_IDS as readonly string[]).includes(id);
+
+export const getGuideStep = (id: GuideStepId): GuideStep | undefined => (GUIDE_STEPS as readonly GuideStep[]).find((step) => step.id === id);
 
 /** The steps of a guide in order. */
 export const getGuideStepIds = (id: GuideId): readonly GuideStepId[] => getGuide(id).stepIds;

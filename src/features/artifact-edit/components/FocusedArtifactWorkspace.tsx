@@ -411,7 +411,7 @@ export function FocusedArtifactWorkspace({
       </div>
     </div>
 
-    {editing ? <aside className={styles.artifactFieldInspector} aria-label="Artifact field inspector">
+    {editing ? <aside className={styles.artifactFieldInspector} aria-label="Artifact field inspector" data-guide-anchor="edit.fields">
       <header className={styles.artifactInspectorHeader}>
         <div>
           <p>Card edit · {face === 'front' ? 'Front' : 'Back'}</p>
@@ -455,7 +455,7 @@ export function FocusedArtifactWorkspace({
         aria-label={`Show ${face === 'front' ? 'back' : 'front'} of ${title}`}
         title={`Show ${face === 'front' ? 'back' : 'front'}`}
       ><RefreshCcw className="h-4 w-4" aria-hidden="true" /><span>{face === 'front' ? 'Back' : 'Front'}</span></Button> : null}
-      {editing ? <Button className={styles.artifactPrimaryAction} type="button" size="sm" onClick={() => { if (dirty) save(); else onCancelEdit(); }}><Check className="mr-1.5 h-4 w-4" aria-hidden="true" />{dirty ? 'Save & Done' : 'Done'}</Button> : <Popover>
+      {editing ? <Button className={styles.artifactPrimaryAction} type="button" size="sm" data-guide-anchor={dirty ? 'edit.save' : undefined} onClick={() => { if (dirty) save(); else onCancelEdit(); }}><Check className="mr-1.5 h-4 w-4" aria-hidden="true" />{dirty ? 'Save & Done' : 'Done'}</Button> : <Popover>
         <PopoverTrigger asChild>
           <Button type="button" size="sm" variant="ghost" data-artifact-browse aria-label="Browse this Set" title="Browse this Set"><Navigation className="h-4 w-4" aria-hidden="true" /><span className={styles.artifactBrowseLabel}>Browse</span></Button>
         </PopoverTrigger>

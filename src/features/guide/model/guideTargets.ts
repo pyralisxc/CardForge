@@ -26,18 +26,30 @@ export const GUIDE_TARGETS = {
   'keep.copy': { label: 'Download Set', via: 'set.more' },
   /** Opens print and share files. */
   'output.open': { label: 'Output', fallback: 'set.more' },
-} as const satisfies Record<string, { label: string; fallback?: string; via?: string }>;
+  /** The cards of the open Set. */
+  'set.cards': { label: 'Cards' },
+  /** The bar above the Set that holds Edit, Design, Generate and Output. */
+  'set.bar': { label: 'Set actions' },
+  /** The field panel while a card is being edited. */
+  'edit.fields': { label: 'Fields', cue: 'Change a field, then save.' },
+  /** Saves the card edit; carried only once something has changed. */
+  'edit.save': { label: 'Save & Done' },
+  /** The button that makes the file, whichever file type is chosen. */
+  'output.export': { label: 'Download', cue: 'Pick a file type, then download.' },
+} as const satisfies Record<string, { label: string; fallback?: string; via?: string; cue?: string }>;
 
 export type GuideTargetId = keyof typeof GUIDE_TARGETS;
 export const GUIDE_TARGET_IDS = Object.keys(GUIDE_TARGETS) as GuideTargetId[];
 export const isGuideTargetId = (value: unknown): value is GuideTargetId =>
   typeof value === 'string' && Object.prototype.hasOwnProperty.call(GUIDE_TARGETS, value);
 
-type TargetEntry = { label: string; fallback?: GuideTargetId; via?: GuideTargetId };
+type TargetEntry = { label: string; fallback?: GuideTargetId; via?: GuideTargetId; cue?: string };
 const entry = (id: GuideTargetId): TargetEntry => GUIDE_TARGETS[id] as TargetEntry;
 
 /** The written fallback for a target's label, used when the real control is not on screen. */
 export const targetFallbackLabel = (id: GuideTargetId): string => entry(id).label;
+/** A few words shown beside the spotlight while this control (not the step's last one) is the one pointed at. */
+export const targetCue = (id: GuideTargetId): string | null => entry(id).cue ?? null;
 /** Where to point when the target itself is not on screen (a narrow layout, a closed menu). */
 export const targetFallback = (id: GuideTargetId): GuideTargetId | null => entry(id).fallback ?? entry(id).via ?? null;
 

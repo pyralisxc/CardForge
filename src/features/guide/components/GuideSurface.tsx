@@ -6,8 +6,8 @@ import { useLayoutEffect, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { GuideOutline, readGuideAnchorLabel, useGuideAnchor, useGuideText, type Frame } from './GuideCoachMark';
-import { targetFallbackLabel } from '../model/guideTargets';
-import { GUIDES, getGuide, getGuideSteps, hasGuide, type GuideStep } from '../model/guideDefinition';
+import { targetCue, targetFallbackLabel } from '../model/guideTargets';
+import { GUIDES, getGuide, getGuideStep, getGuideSteps, hasGuide, type GuideStep } from '../model/guideDefinition';
 import { backLabel, doneCount, nextStepId } from '../model/guideProgress';
 import type { GuideController } from '../hooks/useGuide';
 import styles from './GuideSurface.module.css';
@@ -51,7 +51,9 @@ function CoachStep({ step, anchor, onGoDeeper, onBack, onSkip }: {
   const where = useGuideText(step.where);
   const last = step.path?.[step.path.length - 1];
   // A narrow screen points at the menu that holds the control: say so in a few words.
-  const first = anchor.matchedId && anchor.matchedId !== last ? `Open ${readGuideAnchorLabel(anchor.matchedId) ?? targetFallbackLabel(anchor.matchedId)} first.` : null;
+  const first = anchor.matchedId && anchor.matchedId !== last
+    ? step.path?.includes(anchor.matchedId) ? targetCue(anchor.matchedId) : `Open ${readGuideAnchorLabel(anchor.matchedId) ?? targetFallbackLabel(anchor.matchedId)} first.`
+    : (anchor.matchedId ? targetCue(anchor.matchedId) : null);
   return <>
     <p className={styles.text}><strong>{step.title}</strong></p>
     <p className={styles.text}>{action}</p>
@@ -78,6 +80,21 @@ function CoachDone({ steps, onNext }: { steps: GuideStep[]; onNext: () => void }
   </>;
 }
 
+/** A look-only beat: where to look and one line. Nothing here completes a step. */
+function LookBeat({ beats, index, onNext, onBack }: { beats: NonNullable<GuideStep['look']>; index: number; onNext: () => void; onBack: () => void }) {
+  const beat = beats[index];
+  const line = useGuideText(beat.line);
+  return <>
+    <p className={styles.text}><strong>{beat.title}</strong></p>
+    <p className={styles.text}>{line}</p>
+    <div className={styles.actions}>
+      <Button type="button" size="sm" onClick={onNext}>{index + 1 < beats.length ? 'Next' : 'Got it'}</Button>
+      {index > 0 ? <Button type="button" size="sm" variant="ghost" onClick={onBack}>Back</Button> : null}
+      <span className={styles.note}>{index + 1} of {beats.length}</span>
+    </div>
+  </>;
+}
+
 function GuidePanel({ guide }: { guide: GuideController }) {
   const activeGuide = getGuide(guide.state.current);
   const steps = getGuideSteps(activeGuide.id);
@@ -86,8 +103,10 @@ function GuidePanel({ guide }: { guide: GuideController }) {
   const current = steps.find((step) => step.id === currentId);
   const finished = steps.filter((step) => guide.justDone.includes(step.id));
   // The spotlight follows the open step on its own and never presses anything. Escape hides it.
-  const spotlighting = !finished.length && current !== undefined;
-  const anchor = useGuideAnchor(current?.path, spotlighting, current?.prefer);
+  const beats = guide.look ? getGuideStep(guide.look.stepId)?.look : undefined;
+  const beat = beats && guide.look ? beats[guide.look.index] : undefined;
+  const spotlighting = beat !== undefined || (!finished.length && current !== undefined);
+  const anchor = useGuideAnchor(beat ? [beat.target] : current?.path, spotlighting, beat ? undefined : current?.prefer);
   const previousSkipped = current ? [...steps.slice(0, steps.findIndex((step) => step.id === current.id))].reverse().find((step) => guide.state.steps[step.id] === 'skipped') : undefined;
 
   const cardRef = useRef<HTMLElement>(null);
@@ -109,7 +128,9 @@ function GuidePanel({ guide }: { guide: GuideController }) {
       <Button type="button" size="icon" variant="ghost" aria-label="Minimize the Guide" onClick={guide.closePanel}><Minus aria-hidden="true" /></Button>
     </div>
     {back ? <button type="button" className={styles.link} onClick={guide.backFromDeeper}>{back}</button> : null}
-    {finished.length
+    {beats && guide.look
+      ? <LookBeat beats={beats} index={guide.look.index} onNext={() => guide.lookNext(beats.length)} onBack={guide.lookBack} />
+      : finished.length
       ? <CoachDone steps={finished} onNext={guide.next} />
       : current
         ? <CoachStep step={current} anchor={anchor}

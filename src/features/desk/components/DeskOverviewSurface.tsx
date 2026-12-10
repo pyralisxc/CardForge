@@ -113,6 +113,8 @@ export interface DeskOverviewSurfaceProps {
   onRetry: () => void;
   onNavigate: (href: string) => void;
   guide: GuideController;
+  /** A tool layer is open and shows the Guide itself, so the Desk does not draw a second one. */
+  guideInTool: boolean;
 }
 
 export function DeskOverviewSurface(props: DeskOverviewSurfaceProps) {
@@ -290,7 +292,7 @@ export function DeskOverviewSurface(props: DeskOverviewSurfaceProps) {
         {fullViewControls}
         <div className={`${styles.spatialControls} ${styles.compactSpatialControls}`} aria-label="Compact Desk view controls">{compactViewControls}</div>
       </div>
-      <GuideSurface guide={props.guide} />
+      {props.guideInTool ? null : <GuideSurface guide={props.guide} />}
       {sourceStatusDetails.length ? <details className={styles.sourceStatusNotice}>
         <summary>{sourceStatusSummary}</summary>
         <ul>{sourceStatusDetails.map((source) => <li key={source.id}><strong>{source.label}</strong><span>{source.failure?.message ?? sourcePhaseLabel[source.phase] ?? 'Status unavailable'}</span></li>)}</ul>
