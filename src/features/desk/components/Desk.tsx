@@ -69,6 +69,7 @@ import { DeskDialogs } from './DeskDialogs';
 import { DeskArrivalOverlay } from './DeskArrivalOverlay';
 import { useDeskController } from '../hooks/useDeskController';
 import styles from './Desk.module.css';
+import { runSpatialTransition } from '@/shared/spatialViewTransition';
 
 // Tool chunks usually arrive in well under half a second; showing text right
 // away makes opening Output flash a placeholder. Only show it if loading drags.
@@ -184,8 +185,13 @@ function DeskContent({
   // The Guide needs Desk state that the controller below produces, and the controller reports Guide events.
   const guideCompleteRef = useRef<(id: GuideStepId) => void>(() => undefined);
   const transitionToDesk = useCallback((commit: () => void) => {
-    if (artifactSceneRef.current) artifactSceneRef.current.returnToDesk(commit);
-    else commit();
+    const scene = artifactSceneRef.current;
+    // The open Set folds back into its own tile while the cards gather.
+    runSpatialTransition(
+      document.querySelector<HTMLElement>('[data-set-object][data-presentation="focused"]'),
+      'close',
+      () => { if (scene) scene.returnToDesk(commit); else commit(); },
+    );
   }, []);
   const { toast } = useToast();
   // A guarded rail click goes through router.push, so the rail can't see a

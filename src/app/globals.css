@@ -701,3 +701,88 @@ html[data-site-inline-editing="true"] [data-site-navigation-id]:focus-visible {
 @keyframes cf-zone-fade-in {
   from { opacity: 0; }
 }
+
+/* A Set expands out of its Desk tile and folds back into it (spatial flow).
+   The tile and the open Set share the cf-set-expand name, so the browser
+   grows one into the other; the rest of the Desk zooms past around the
+   tile, and the card scene stays live on top while the cards fan. */
+:root[data-cf-spatial] [data-artifact-scene] {
+  view-transition-name: cf-artifact-scene;
+}
+
+/* Each card frame clips itself to its viewport with a full-screen clip-path;
+   inside a captured transition layer those clips are composited per frame
+   and made the fan stutter (8 frames/s in a software-rendered check, ~40 with
+   this). For the length of the move, cards may pass over the chrome. */
+:root[data-cf-spatial] [data-artifact-scene] > * {
+  clip-path: none !important;
+}
+
+::view-transition-group(cf-set-expand) {
+  z-index: 10;
+  animation-duration: var(--cf-motion-zoom-in);
+  animation-timing-function: var(--cf-ease-zoom-in);
+}
+
+:root[data-cf-spatial="close"]::view-transition-group(cf-set-expand) {
+  animation-duration: var(--cf-motion-zoom-out);
+  animation-timing-function: var(--cf-ease-zoom-out);
+}
+
+::view-transition-image-pair(cf-set-expand) {
+  overflow: clip;
+  border-radius: 10px;
+}
+
+/* Opening: the tile picture gives way quickly to the live, growing Set. */
+:root[data-cf-spatial="open"]::view-transition-old(cf-set-expand) {
+  animation: cf-zone-fade-out calc(var(--cf-motion-zoom-in) * 0.4) ease-out both;
+}
+:root[data-cf-spatial="open"]::view-transition-new(cf-set-expand) {
+  animation: none;
+}
+/* Closing: the Set picture shrinks into the tile and hands over to it late. */
+:root[data-cf-spatial="close"]::view-transition-old(cf-set-expand) {
+  animation: cf-zone-fade-out calc(var(--cf-motion-zoom-out) * 0.35) ease-in calc(var(--cf-motion-zoom-out) * 0.55) both;
+}
+:root[data-cf-spatial="close"]::view-transition-new(cf-set-expand) {
+  animation: cf-zone-fade-in calc(var(--cf-motion-zoom-out) * 0.3) ease-out calc(var(--cf-motion-zoom-out) * 0.7) both;
+}
+
+:root[data-cf-spatial]::view-transition-old(root),
+:root[data-cf-spatial]::view-transition-new(root) {
+  transform-origin: var(--cf-expand-origin, 50% 50%);
+}
+/* Open: the Desk zooms past the tile and fades; Set chrome settles in after. */
+:root[data-cf-spatial="open"]::view-transition-old(root) {
+  animation: cf-desk-zoom-past var(--cf-motion-zoom-in) var(--cf-ease-zoom-in) both;
+}
+:root[data-cf-spatial="open"]::view-transition-new(root) {
+  animation: cf-zone-fade-in calc(var(--cf-motion-zoom-in) * 0.6) ease-out calc(var(--cf-motion-zoom-in) * 0.4) both;
+}
+/* Close: Set chrome leaves first; the Desk zooms back out around the tile. */
+:root[data-cf-spatial="close"]::view-transition-old(root) {
+  animation: cf-zone-fade-out calc(var(--cf-motion-zoom-out) * 0.5) ease-in both;
+}
+:root[data-cf-spatial="close"]::view-transition-new(root) {
+  animation: cf-desk-zoom-back var(--cf-motion-zoom-out) var(--cf-ease-zoom-out) both;
+}
+
+::view-transition-group(cf-artifact-scene) {
+  z-index: 20;
+  animation: none;
+}
+::view-transition-old(cf-artifact-scene) {
+  display: none;
+}
+::view-transition-new(cf-artifact-scene) {
+  animation: none;
+}
+
+@keyframes cf-desk-zoom-past {
+  to { opacity: 0; transform: scale(1.12); }
+}
+
+@keyframes cf-desk-zoom-back {
+  from { opacity: 0; transform: scale(1.12); }
+}
