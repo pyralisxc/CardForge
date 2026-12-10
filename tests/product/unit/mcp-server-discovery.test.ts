@@ -49,6 +49,7 @@ describe('Studio MCP HTTP discovery', () => {
         "delete_card_set",
         "delete_cards",
         "export_saved_source",
+        "find_in_library",
         "get_agent_install_status",
         "get_card_generation_contract",
         "get_cardforge_capabilities",

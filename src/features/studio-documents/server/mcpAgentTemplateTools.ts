@@ -4,6 +4,7 @@ import { registerPersonalLibraryTools } from '@/features/personal-library/server
 import { registerAccountWorkflowTools } from './mcpAccountWorkflowTools';
 import { registerAgentCardTools } from './mcpAgentCardTools';
 import { registerAgentTemplateTools as registerTemplateTools } from './mcpAgentTemplateToolsCore';
+import { registerFindInLibraryTool } from './mcpFindInLibraryTool';
 import { registerProjectSourceTools } from './mcpProjectSourceTools';
 import { registerWorkingDocumentTools } from './mcpWorkingDocumentTools';
 
@@ -16,5 +17,6 @@ export const registerAgentTemplateTools = (
   registerWorkingDocumentTools(options);
   registerProjectSourceTools(options);
   registerSavedSourceTools(options);
+  registerFindInLibraryTool({ ...options, getReadAccess: getMcpStudioReadAccess });
   registerPersonalLibraryTools({ ...options, getAccess: getMcpStudioReadAccess });
 };
