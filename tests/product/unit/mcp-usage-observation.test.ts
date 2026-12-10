@@ -55,7 +55,7 @@ describe('MCP usage observation', () => {
 
     await expect(observeMcpToolExecution({
       ownerUserId: 'user_123',
-      toolName: 'search_studio_library',
+      toolName: 'find_in_library',
       input: { query: 'arcane' },
       execute: async () => 'available',
       record: vi.fn().mockRejectedValue(new Error('telemetry unavailable')),

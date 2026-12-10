@@ -264,13 +264,13 @@ describe('account library model', () => {
     expect(getAccountLibraryAvailableActions(connectedProject!)).toEqual(['open', 'save-move', 'delete-copy', 'view-source']);
     expect(getAccountLibraryMcpWorkflow(connectedProject!)).toMatchObject({
       availability: 'revision-safe',
-      tools: ['list_connected_projects', 'checkout_project', 'commit_project'],
+      tools: ['find_in_library', 'open_work', 'save_work'],
     });
 
     expect(getAccountLibraryAvailableActions(draft!)).toEqual(['continue']);
     expect(getAccountLibraryMcpWorkflow(draft!)).toMatchObject({
       availability: 'working-document',
-      tools: ['list_agent_working_documents', 'get_agent_install_status'],
+      tools: ['find_in_library', 'open_work', 'get_agent_install_status'],
     });
   });
 
@@ -336,7 +336,7 @@ describe('account library model', () => {
     }))).toEqual([
       {
         id: 'library.open', hierarchy: 'primary', revisionPolicy: 'none',
-        automation: { kind: 'published-mcp', tools: ['list_connected_projects', 'checkout_project'] },
+        automation: { kind: 'published-mcp', tools: ['find_in_library', 'open_work'] },
       },
       {
         id: 'library.save-move', hierarchy: 'supporting', revisionPolicy: 'none',

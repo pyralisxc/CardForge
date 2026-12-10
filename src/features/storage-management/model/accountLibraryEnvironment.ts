@@ -32,7 +32,7 @@ const openAutomation = (item: AccountLibraryItem): ActionAutomation => {
     return human();
   }
   if (item.references.driveFileId) {
-    return { kind: 'published-mcp', tools: ['list_connected_projects', 'checkout_project'] };
+    return { kind: 'published-mcp', tools: ['find_in_library', 'open_work'] };
   }
   return human();
 };

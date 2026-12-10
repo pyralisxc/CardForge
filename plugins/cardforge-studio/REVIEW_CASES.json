@@ -1,12 +1,12 @@
 {
-  "version": "1.0.4",
+  "version": "1.1.0",
   "product": "studio",
   "positive": [
     {
       "id": "P1",
       "description": "Discover CardForge tools and reusable fantasy card assets",
       "prompt": "What can CardForge help me make, and which reusable assets fit a fantasy spell card?",
-      "tools_triggered": "get_studio_creation_guide, search_studio_library",
+      "tools_triggered": "get_studio_creation_guide, find_in_library",
       "expected_behavior": "Describe supported creation workflow and accessible returned assets without creating a document.",
       "setup": "Signed-in ordinary Free CardForge account; no preseeded document.",
       "status": "Not run"
@@ -23,8 +23,8 @@
     {
       "id": "P3",
       "description": "Resume an existing private template and revise title",
-      "prompt": "List my editable Templates, reopen the one just created, change its title to OpenAI Review Fixture, and preview the new revision.",
-      "tools_triggered": "list_editable_templates, get_editable_template, update_editable_template, preview_template_draft",
+      "prompt": "Find my editable Templates, reopen the one just created, change its title to OpenAI Review Fixture, and preview the new revision.",
+      "tools_triggered": "find_in_library, open_work, get_editable_template, update_editable_template, preview_template_draft",
       "expected_behavior": "Update the same private document with a newer revision and show its exact revised preview.",
       "setup": "Use the private fixture document created earlier in the same session.",
       "status": "Not run"

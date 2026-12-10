@@ -28,7 +28,7 @@ describe('Environment Foundation model', () => {
       hierarchy: 'primary',
       availability: { kind: 'disabled', reason: 'Reconnect this location before opening its copy.' },
       commitment: 'permission',
-      automation: { kind: 'published-mcp', tools: ['list_connected_projects', 'checkout_project'] },
+      automation: { kind: 'published-mcp', tools: ['find_in_library', 'open_work'] },
       result: 'navigation',
     };
 

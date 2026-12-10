@@ -6,7 +6,6 @@ import { registerAgentCardTools } from './mcpAgentCardTools';
 import { registerAgentTemplateTools as registerTemplateTools } from './mcpAgentTemplateToolsCore';
 import { registerFindInLibraryTool } from './mcpFindInLibraryTool';
 import { registerWorkTools } from './mcpWorkTools';
-import { registerProjectSourceTools } from './mcpProjectSourceTools';
 import { registerWorkingDocumentTools } from './mcpWorkingDocumentTools';
 
 export const registerAgentTemplateTools = (
@@ -16,7 +15,6 @@ export const registerAgentTemplateTools = (
   registerTemplateTools(options);
   registerAgentCardTools(options);
   registerWorkingDocumentTools(options);
-  registerProjectSourceTools(options);
   registerSavedSourceTools(options);
   registerWorkTools(options);
   registerFindInLibraryTool({ ...options, getReadAccess: getMcpStudioReadAccess });

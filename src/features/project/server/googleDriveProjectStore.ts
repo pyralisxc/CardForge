@@ -481,7 +481,7 @@ export const prepareGoogleDriveProjectUpload = async ({
 const unknownDriveCommit = () => new ProjectStorageProviderError(
   'Google Drive may have saved this revision, but CardForge did not receive a usable commit receipt.',
   503,
-  { kind: 'unavailable', retryable: false, nextAction: 'Do not repeat commit_project. Read the connected file’s current revision and compare it with this working document before another reviewed commit.' },
+  { kind: 'unavailable', retryable: false, nextAction: 'Do not repeat save_work. Read the connected file’s current revision and compare it with this working document before another reviewed commit.' },
 );
 
 const parseServerUploadCompletion = async (response: Response): Promise<GoogleDriveUploadCompletion> => {

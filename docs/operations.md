@@ -548,7 +548,7 @@ After deployment:
 10. Open that Drive project into Studio and verify the exact CardForge project revision is preserved.
 11. Modify the attached project, wait for **Drive save pending** to become **Saved to Drive** in the Desk context, and verify the Drive provider revision advances.
 12. Create a competing newer Drive/CardForge revision and verify CardForge refuses a stale save rather than intentionally overwriting it.
-13. From an authenticated CardForge MCP connection, run `list_connected_projects`, `checkout_project`, make a normal CardForge edit/preview, then `commit_project` using exact source and working-document revisions.
+13. From an authenticated CardForge MCP connection, run `find_in_library`, `open_work`, make a normal CardForge edit/preview, then `save_work` using exact source and working-document revisions.
 14. Disconnect Google Drive and confirm project files remain in Drive while CardForge revokes/deletes only its connection state. Separately remove one Drive project from CardForge and confirm the provider file moves to recoverable Google Drive Trash rather than being permanently deleted.
 15. Repeat the file/folder path with a file explicitly authorized by another collaborator and with a read-only role; CardForge must preserve the provider's actual capability instead of inferring write access from folder membership.
 16. Run the overlapping-write acceptance separately before claiming simultaneous external-write safety: session A reads/preflights, session B writes, then session A attempts its write. Keep source-deleting Drive Move disabled until that race has a proven safe outcome.
@@ -563,7 +563,7 @@ After deployment:
 25. Move an open project to Google Drive Trash and confirm the working session pauses; restore it and explicitly reconcile before another save. Repeat by trashing the selected project folder.
 26. Begin Google Drive authorization in CardForge account A, switch the browser session to CardForge account B before the callback, and confirm the OAuth completion is rejected rather than attaching A's transaction to B.
 27. Interrupt a browser resumable upload after Google acknowledges only part of the body. Confirm CardForge queries the upload session and resumes from Google's acknowledged byte range instead of blindly starting a second upload.
-28. Repeat the interrupted-upload path through authenticated MCP `commit_project` and confirm the same recovery behavior.
+28. Repeat the interrupted-upload path through authenticated MCP `save_work` and confirm the same recovery behavior.
 29. Add a Connected Asset from a Workspace Shared Drive, materialize it, and confirm `supportsAllDrives` behavior works. For a Picker item with a resource key, reload before materialization and confirm the persisted key is reused.
 30. Change a Connected Asset between CardForge's metadata read and byte materialization and confirm CardForge rejects the stale read rather than recording newer bytes under the older provider revision.
 31. Select a large batch of Connected Assets, including files already indexed, and confirm capacity counts only new rows and a provider validation failure does not leave a half-indexed batch.

@@ -48,7 +48,7 @@ const http = async (id: number, method: string, params: object) => {
 };
 it('initialized actual HTTP exposes strict two-tool schemas and executes account-scoped read/removal', async () => {
   expect((await http(1, 'initialize', { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'test', version: '1' } })).result.serverInfo.version).toBe('1.0.19');
-  const tools = (await http(2, 'tools/list', {})).result.tools; expect(tools).toHaveLength(38);
+  const tools = (await http(2, 'tools/list', {})).result.tools; expect(tools).toHaveLength(31);
   for (const name of ['get_personal_library_item', 'remove_personal_library_item']) { const tool = tools.find((t: { name: string }) => t.name === name); expect(tool.inputSchema.additionalProperties).toBe(false); expect(tool.outputSchema.additionalProperties).toBe(false); }
   expect((await http(3, 'tools/call', { name: 'get_personal_library_item', arguments: { itemId: id } })).result.structuredContent.item.itemId).toBe(id);
   f.result = { id }; f.telemetry.mockRejectedValueOnce(new Error('Usage unavailable'));
@@ -72,17 +72,17 @@ it('browser API preserves 204 only for exact commit, exact GET and uncertain/abs
 
 it('shared list and actual HTTP search preserve genuine empty and valid stored zero/Unicode metadata', async () => {
   f.result = []; f.count = 0; expect(await listPersonalLibraryItems('linked-account')).toMatchObject({ items: [], count: 0 });
-  expect((await http(1, 'tools/call', { name: 'search_personal_library', arguments: {} })).result.structuredContent).toMatchObject({ items: [], count: 0 });
+  expect((await http(1, 'tools/call', { name: 'find_in_library', arguments: { kind: 'asset', source: 'drive' } })).result.structuredContent).toMatchObject({ items: [], total: 0 });
   f.result = [{ ...metadata(), display_name: '😀'.repeat(320), byte_size: '0', provider_revision: '\t', provider_modified_at: 'infinity' }]; f.count = 1;
   expect((await listPersonalLibraryItems('linked-account')).items[0]).toMatchObject({ byteSize: 0, displayName: '😀'.repeat(320), providerModifiedAt: 'infinity' });
-  const result = (await http(2, 'tools/call', { name: 'search_personal_library', arguments: {} })).result;
-  expect(result.isError).not.toBe(true); expect(result.structuredContent.items[0].byteSize).toBe(0); expect(JSON.stringify(result)).not.toContain('private-key');
+  const result = (await http(2, 'tools/call', { name: 'find_in_library', arguments: { kind: 'asset', source: 'drive' } })).result;
+  expect(result.isError).not.toBe(true); expect(result.structuredContent.items[0].name).toBe('😀'.repeat(320)); expect(JSON.stringify(result)).not.toContain('private-key');
 });
 it('list/search fail unavailable rather than empty or filtering malformed/wrong-scope rows', async () => {
   for (const bad of [null, undefined, {}, [metadata(), { ...metadata(), id: other, owner_user_id: 'other' }], [{ ...metadata(), byte_size: 'bad' }], [{ ...metadata(), created_at: null }], [{ ...metadata(), display_name: 'a'.repeat(319) + ' \n' }]]) {
     f.result = bad; f.count = Array.isArray(bad) ? bad.length : 0;
     await expect(listPersonalLibraryItems('linked-account')).rejects.toMatchObject({ status: 503 });
-    expect((await http(3, 'tools/call', { name: 'search_personal_library', arguments: {} })).result.isError).toBe(true);
+    expect((await http(3, 'tools/call', { name: 'find_in_library', arguments: { kind: 'asset', source: 'drive' } })).result.structuredContent.sources[0]).toMatchObject({ source: 'drive', status: 'unavailable', count: 0 });
   }
   f.result = []; f.count = 0; f.error = true; await expect(listPersonalLibraryItems('linked-account')).rejects.toMatchObject({ status: 503 });
 });

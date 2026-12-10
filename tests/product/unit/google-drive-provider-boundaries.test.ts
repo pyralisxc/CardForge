@@ -212,7 +212,7 @@ describe('Google Drive provider boundaries', () => {
     fetch.mockResolvedValueOnce(new Response(null, { status: 404 }));
     vi.stubGlobal('fetch', fetch);
     const error = await updateGoogleDriveProjectFromServer({ ownerUserId: 'user-1', fileId: 'drive-file-12345', name: 'Set', blob: new Blob(['new']), projectRevision: 'b'.repeat(64), expectedProviderRevision: headToken('1'), expectedProjectRevision: 'a'.repeat(64) }).catch((error: unknown) => error);
-    expect(describeAgentBoundaryFailure(error)).toMatchObject({ status: 503, kind: 'unavailable', retryable: false, nextAction: expect.stringContaining('Do not repeat commit_project') });
+    expect(describeAgentBoundaryFailure(error)).toMatchObject({ status: 503, kind: 'unavailable', retryable: false, nextAction: expect.stringContaining('Do not repeat save_work') });
     expect(fetch).toHaveBeenCalledTimes(5);
     expect(fetch.mock.calls[4]?.[1]).toMatchObject({ method: 'PUT', headers: expect.objectContaining({ 'Content-Range': 'bytes */3' }) });
   });
