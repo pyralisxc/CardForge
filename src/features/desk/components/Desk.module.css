@@ -973,6 +973,27 @@
   padding: 0;
 }
 
+.setToolbarDock {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  min-width: 0;
+  /* The Set's quick controls stay on screen and settle back while a card is zoomed, instead of vanishing on the first frame. */
+  transition: opacity var(--cf-motion-zoom-out) var(--cf-ease-zoom-out);
+}
+
+.setToolbarDock[data-artifact-focused="true"] {
+  position: absolute;
+  z-index: 0;
+  top: 0.35rem;
+  right: 0.5rem;
+  left: 0.5rem;
+  opacity: 0.34;
+  pointer-events: none;
+  transition-duration: var(--cf-motion-zoom-in);
+  transition-timing-function: var(--cf-ease-zoom-in);
+}
+
 .focusWorkspace {
   position: relative;
   z-index: 5;

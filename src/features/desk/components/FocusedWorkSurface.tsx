@@ -127,7 +127,7 @@ export function FocusedWorkSurface(props: FocusedWorkSurfaceProps) {
     <section ref={recoveryFocusRef} tabIndex={-1} className={styles.focusWorkspace} data-desk-set-board data-artifact-focused={artifactFocused} data-has-selection={props.selectedCards.length > 0} aria-label={props.item.name}>
       {props.localSetId ? <>
         {!artifactFocused ? <CardRemovalUndo key={props.localSetId} setId={props.localSetId} setName={props.item.name} returnFocusRef={recoveryFocusRef} /> : null}
-        {!artifactFocused ? <>
+        <div className={styles.setToolbarDock} data-artifact-focused={artifactFocused} inert={artifactFocused ? true : undefined} aria-hidden={artifactFocused || undefined}>
           <div className={styles.contentToolbar}>
             {currentSet ? <SetDirection key={currentSet.id} set={currentSet} useLifecycle={useEnvironmentToolLifecycle} /> : null}
             {currentSet ? <SetUpdates key={`updates-${currentSet.id}`} setId={currentSet.id} /> : null}
@@ -180,7 +180,7 @@ export function FocusedWorkSurface(props: FocusedWorkSurfaceProps) {
           </div>
 
           {props.latestGeneratedIds.length ? <div className={styles.resultFilter} role="status"><Sparkles size={15} aria-hidden="true" /><span>Showing {props.visibleCards.length} newly generated card{props.visibleCards.length === 1 ? '' : 's'}</span><Button type="button" size="sm" variant="ghost" onClick={props.onClearGenerated}>Clear all</Button></div> : null}
-        </> : null}
+        </div>
         {!props.sortedCards.length && templateEntries.length > 0 ? <div className={styles.resultFilter} role="status"><span>{props.focusedCards.length ? 'No cards match this view. Your Templates remain available.' : 'Your designs are ready for the first card.'}</span>{!props.focusedCards.length ? <Button type="button" size="sm" variant="outline" onClick={props.onOpenGenerate}>Generate cards</Button> : null}</div> : null}
         {props.sortedCards.length || templateEntries.length || props.editingCard ? <FocusedSetArtifactSurface
           canExportClean={props.canExportClean} canUseProjectFiles={props.canUseProjectFiles}
