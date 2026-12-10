@@ -45,9 +45,10 @@ interface EnvironmentShellProps {
   onCloseDetail: () => void;
   onActiveZoneNavigate?: () => void;
   onNavigateAway?: (href: string) => void;
+  pendingZoneHref?: string | null;
 }
 
-export function EnvironmentShell({ ariaLabel, brand, viewer, zones, activeZone, viewportPolicy, detail, actionContext = null, detailVisual, detailContent, actions, focusReturnId, primaryDisabledReason, primaryAction: requestedPrimaryAction, showPrimaryAction = true, search, accountControl, accountControlLabel, contextBand, presentation, statusContent, quickActionsContent, footerContent, surfaceRef, primaryScroll = 'page', children, onCommand, onAction, onCloseDetail, onActiveZoneNavigate, onNavigateAway }: EnvironmentShellProps) {
+export function EnvironmentShell({ ariaLabel, brand, viewer, zones, activeZone, viewportPolicy, detail, actionContext = null, detailVisual, detailContent, actions, focusReturnId, primaryDisabledReason, primaryAction: requestedPrimaryAction, showPrimaryAction = true, search, accountControl, accountControlLabel, contextBand, presentation, statusContent, quickActionsContent, footerContent, surfaceRef, primaryScroll = 'page', children, onCommand, onAction, onCloseDetail, onActiveZoneNavigate, onNavigateAway, pendingZoneHref }: EnvironmentShellProps) {
   const [mobileDetail, setMobileDetail] = useState(false);
   const [contribution, setContribution] = useState<{ ref: MutableRefObject<QuickActionsContribution> } | null>(null);
   const registerQuickActions = useCallback((ref: MutableRefObject<QuickActionsContribution>) => {
@@ -104,7 +105,7 @@ export function EnvironmentShell({ ariaLabel, brand, viewer, zones, activeZone, 
         data-presentation-mode={presentation.mode}
         data-has-persistent-status
       >
-        <EnvironmentNavigation zones={zones} activeZone={activeZone} brand={brand} onActiveZoneNavigate={onActiveZoneNavigate} onNavigateAway={onNavigateAway} mobilePersistent />
+        <EnvironmentNavigation zones={zones} activeZone={activeZone} brand={brand} onActiveZoneNavigate={onActiveZoneNavigate} onNavigateAway={onNavigateAway} pendingZoneHref={pendingZoneHref} mobilePersistent />
         <div className={styles.commandStack}>
           <EnvironmentCommandBand zone={activeDefinition} brand={brand} primaryAction={primaryAction} primaryDisabledReason={primaryDisabledReason} search={search} accountControl={accountControl} accountControlLabel={accountControlLabel} context={contextBand} onAction={onAction} />
         </div>

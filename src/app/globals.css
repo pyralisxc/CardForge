@@ -663,3 +663,41 @@ html[data-site-inline-editing="true"] [data-site-navigation-id]:focus-visible {
 @keyframes cf-delayed-status-in {
   to { opacity: 1; }
 }
+
+/* Zone switches (Desk, Library, Profile) slide across: the content
+   crossfades on the across token while the zone rail stays anchored. */
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-old(.cf-zone-across) {
+  animation: cf-zone-fade-out var(--cf-motion-across) ease-in both;
+}
+
+::view-transition-new(.cf-zone-across) {
+  animation: cf-zone-fade-in var(--cf-motion-across) ease-out both;
+}
+
+::view-transition-group(cf-zone-rail),
+::view-transition-group(cf-zone-mobile-nav) {
+  z-index: 100;
+  animation: none;
+}
+
+::view-transition-old(cf-zone-rail),
+::view-transition-old(cf-zone-mobile-nav) {
+  display: none;
+}
+
+::view-transition-new(cf-zone-rail),
+::view-transition-new(cf-zone-mobile-nav) {
+  animation: none;
+}
+
+@keyframes cf-zone-fade-out {
+  to { opacity: 0; }
+}
+
+@keyframes cf-zone-fade-in {
+  from { opacity: 0; }
+}
