@@ -296,13 +296,19 @@ export const openScaleSet = async (page: Page, cardCount: ProjectScale, options:
   }
   await expect(page.locator('[data-focus-transition="set-to-artifacts"]')).toBeVisible();
   await expect(page.locator('[data-desk-artifact-stage]')).toBeVisible();
+  await waitForSpatialMove(page);
   return Date.now() - startedAt;
 };
+
+/** A Set expands out of (and folds back into) its tile as a view transition;
+ * the page takes input again once that move ends. */
+export const waitForSpatialMove = (page: Page) => expect(page.locator('html[data-cf-spatial]')).toHaveCount(0);
 
 export const closeScaleSet = async (page: Page) => {
   const startedAt = Date.now();
   await page.getByRole('button', { name: 'Back to Desk' }).click();
   await expect(page.locator('[data-desk="overview"]')).toBeVisible();
+  await waitForSpatialMove(page);
   return Date.now() - startedAt;
 };
 

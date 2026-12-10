@@ -13,6 +13,7 @@ import type { AccountLibraryItem } from '@/features/storage-management/client';
 import type { DeskPosition } from '../hooks/useDeskSpatialLayout';
 import { DESK_METADATA_SEPARATOR, getDeskWorkKeyboardIntent, getDeskWorkPresentationMeta, getWorkActions } from '../model/desk';
 import styles from './Desk.module.css';
+import { runSpatialTransition } from '@/shared/spatialViewTransition';
 
 interface DeskWorkObjectProps {
   item: AccountLibraryItem;
@@ -55,6 +56,7 @@ export function DeskWorkObject(props: DeskWorkObjectProps) {
   const captureStackOrigins = useCaptureArtifactStackOrigins();
   const face = faces[props.artifactIds[0]] ?? 'front';
   const lastPointerTypeRef = useRef('mouse');
+  const tileRef = useRef<HTMLElement>(null);
   const suppressTouchSelectionClickRef = useRef(false);
   const openSet = () => {
     const setId = props.item.references.localSetId;
@@ -62,7 +64,8 @@ export function DeskWorkObject(props: DeskWorkObjectProps) {
     // The stack fans straight out to its fitted board: the cards' own travel
     // is the zoom (in for a small Set, out for a large one), with no camera
     // flight first.
-    captureStackOrigins(setId, () => props.onFocus(props.item));
+    // The tile itself grows into the Set (see runSpatialTransition).
+    runSpatialTransition(tileRef.current, 'open', () => captureStackOrigins(setId, () => props.onFocus(props.item)));
   };
   const presentationMeta = getDeskWorkPresentationMeta(props.item);
   const positionStyle = props.position
@@ -104,6 +107,7 @@ export function DeskWorkObject(props: DeskWorkObjectProps) {
   </>;
 
   return <ContextMenu onOpenChange={selectMenuTarget}><article
+    ref={tileRef}
     className={styles.workTile}
     style={positionStyle}
     data-positioned={Boolean(props.position) && !props.focused}

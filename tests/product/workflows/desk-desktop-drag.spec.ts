@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 import {
   installBrowserPerformanceObservers,
   seedGuestScaleWorkspace,
+  waitForSpatialMove,
 } from './helpers/projectScaleBrowser';
 
 const READY_TIMEOUT = 120_000;
@@ -71,6 +72,7 @@ test.describe('Desk desktop spatial interaction', () => {
     await page.getByRole('button', { name: 'Back to Desk', exact: true }).click();
     const arrival = page.getByRole('button', { name: /^(Select|Selected) Disposable retry/ });
     await expect(arrival).toBeInViewport({ ratio: 0.9 });
+    await waitForSpatialMove(page);
     await page.evaluate(() => (window as typeof window & { restorePositionPut?: () => void }).restorePositionPut?.());
     const box = await arrival.boundingBox();
     expect(box).not.toBeNull();
