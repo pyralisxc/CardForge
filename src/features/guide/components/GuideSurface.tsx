@@ -25,10 +25,13 @@ function GuideWelcome({ guide }: { guide: GuideController }) {
 }
 
 /**
- * Where the popover sits while a control is spotlighted: beside the control (below, above, right, then
- * left, the first that fits the screen without covering it). Null means dock it at the Desk corner.
+ * Where the popover sits while a control is spotlighted: beside the first (main) frame, trying below,
+ * above, right, then left, then the free top or bottom edge. The first place that fits the screen and
+ * covers none of the lit frames wins. Null means dock it at the Desk corner.
  */
-export const placePopover = (frame: Frame, size: { width: number; height: number }, view: { width: number; height: number }): { top: number; left: number } | null => {
+export const placePopover = (frames: readonly Frame[], size: { width: number; height: number }, view: { width: number; height: number }): { top: number; left: number } | null => {
+  const [frame] = frames;
+  if (!frame) return null;
   const margin = 12;
   const gap = 18;
   const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(value, max));
@@ -39,8 +42,16 @@ export const placePopover = (frame: Frame, size: { width: number; height: number
     { top: frame.top - gap - size.height, left: centeredLeft },
     { top: centeredTop, left: frame.left + frame.width + gap },
     { top: centeredTop, left: frame.left - gap - size.width },
+    // Nothing fits beside it (a phone, a tall control, another lit place in the way): the screen edge farthest from the control, then the corners.
+    { top: frame.top + frame.height / 2 < view.height / 2 ? view.height - size.height - margin : margin, left: centeredLeft },
+    { top: view.height - size.height - margin, left: margin },
+    { top: view.height - size.height - margin, left: view.width - size.width - margin },
+    { top: margin, left: view.width - size.width - margin },
+    { top: margin, left: margin },
   ];
-  return candidates.find((box) => box.top >= margin && box.left >= margin && box.top + size.height <= view.height - margin && box.left + size.width <= view.width - margin) ?? null;
+  const clear = (box: { top: number; left: number }) => frames.every((lit) =>
+    box.left + size.width + 8 <= lit.left || box.left >= lit.left + lit.width + 8 || box.top + size.height + 8 <= lit.top || box.top >= lit.top + lit.height + 8);
+  return candidates.find((box) => box.top >= margin && box.left >= margin && box.top + size.height <= view.height - margin && box.left + size.width <= view.width - margin && clear(box)) ?? null;
 };
 
 function CoachStep({ step, anchor, onGoDeeper, onBack, onSkip }: {
@@ -106,7 +117,7 @@ function GuidePanel({ guide }: { guide: GuideController }) {
   const beats = guide.look ? getGuideStep(guide.look.stepId)?.look : undefined;
   const beat = beats && guide.look ? beats[guide.look.index] : undefined;
   const spotlighting = beat !== undefined || (!finished.length && current !== undefined);
-  const anchor = useGuideAnchor(beat ? [beat.target] : current?.path, spotlighting, beat ? undefined : current?.prefer);
+  const anchor = useGuideAnchor(beat ? [beat.target] : current?.path, spotlighting, beat ? undefined : current?.prefer, beat ? undefined : current?.also);
   const previousSkipped = current ? [...steps.slice(0, steps.findIndex((step) => step.id === current.id))].reverse().find((step) => guide.state.steps[step.id] === 'skipped') : undefined;
 
   const cardRef = useRef<HTMLElement>(null);
@@ -116,13 +127,13 @@ function GuidePanel({ guide }: { guide: GuideController }) {
   useLayoutEffect(() => {
     const card = cardRef.current;
     if (!frame || !card) { setPlacement(null); return; }
-    const next = placePopover(frame, { width: card.offsetWidth, height: card.offsetHeight }, { width: window.innerWidth, height: window.innerHeight });
+    const next = placePopover([frame, ...anchor.extra], { width: card.offsetWidth, height: card.offsetHeight }, { width: window.innerWidth, height: window.innerHeight });
     setPlacement((previous) => previous && next && previous.top === next.top && previous.left === next.left ? previous : next);
-  }, [frame, settled]);
+  }, [frame, anchor.extra, settled]);
 
   return <aside ref={cardRef} className={styles.card} aria-label="CardForge Guide" data-guide="panel" data-anchored={placement ? 'true' : undefined}
     style={placement ? { position: 'fixed', top: placement.top, left: placement.left, bottom: 'auto' } : undefined}>
-    {frame ? <GuideOutline frame={frame} /> : null}
+    {frame ? <GuideOutline frame={frame} extra={anchor.extra} /> : null}
     <div className={styles.header}>
       <strong className={styles.title}>Guide · {doneCount(guide.state)} of {steps.length}</strong>
       <Button type="button" size="icon" variant="ghost" aria-label="Minimize the Guide" onClick={guide.closePanel}><Minus aria-hidden="true" /></Button>

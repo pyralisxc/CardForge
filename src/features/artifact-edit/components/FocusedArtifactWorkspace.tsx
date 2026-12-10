@@ -397,6 +397,7 @@ export function FocusedArtifactWorkspace({
             type="button"
             className={styles.focusedArtifactButton}
             data-artifact-id={artifactId}
+            data-guide-anchor="edit.card"
             data-artifact-type="card"
             data-focused="true"
             aria-label={`${title}. ${subtitle}`}

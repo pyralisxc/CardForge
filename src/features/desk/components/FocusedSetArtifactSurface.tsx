@@ -1037,6 +1037,7 @@ export function FocusedSetArtifactSurface({
                   className={styles.cardButton}
                   data-artifact-id={artifactId}
                   data-artifact-type={entry.identity.artifactType}
+                  data-guide-anchor={selected ? 'card.selected' : undefined}
                   data-viewport-visible={visibleArtifactIds.has(artifactId) ? 'true' : 'false'}
                   data-focused={session.focusPath.artifactId === artifactId}
                   aria-label={`${entry.title}. ${entry.subtitle}`}

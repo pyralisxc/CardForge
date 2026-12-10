@@ -32,7 +32,8 @@ export const GUIDE_STEPS = [
     definition: 'Edit changes one card\'s words. The other cards stay the same.',
     action: 'Select a card, press {card.edit}, change its title and save.',
     done: 'Only that card changed.',
-    path: ['card.edit', 'edit.fields', 'edit.save'], where: 'Select a card; {card.edit} appears in the bar above.',
+    path: ['card.edit', 'edit.fields', 'edit.save'],
+    also: ['card.selected', 'edit.card'], where: 'Select a card; {card.edit} appears in the bar above.',
     deeper: { guide: 'more' },
   },
   {
@@ -100,6 +101,8 @@ export interface GuideStep {
   prefer?: Partial<Record<GuideTargetId, RegExp>>;
   /** The bigger walkthrough for this step. The link shows only once that guide exists. */
   deeper?: { guide: string };
+  /** Other places lit together with the control (the card being changed). Each shows only while on screen. */
+  also?: readonly GuideTargetId[];
   /** Look-only beats shown after the step is done: spotlight a place, one line, Next. They complete nothing. */
   look?: readonly { target: GuideTargetId; title: string; line: string }[];
   where?: string;

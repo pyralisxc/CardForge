@@ -23,6 +23,14 @@ export const findGuideAnchor = (id: string, prefer?: RegExp): HTMLElement | null
   return first;
 };
 
+/** Scrolls an element into the middle of the screen when any part of it is out of view. Calm for reduced motion. */
+const revealIfHidden = (element: HTMLElement) => {
+  const box = element.getBoundingClientRect();
+  if (box.top >= 0 && box.bottom <= window.innerHeight && box.left >= 0 && box.right <= window.innerWidth) return;
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  element.scrollIntoView({ block: 'center', inline: 'nearest', behavior: calm ? 'auto' : 'smooth' });
+};
+
 /** The spotlight points at the control the person can press now: the furthest step of the path that is on screen. */
 const findPathAnchor = (path: readonly GuideTargetId[], prefer?: Partial<Record<GuideTargetId, RegExp>>): { element: HTMLElement; id: GuideTargetId } | null => {
   for (const id of showMeCandidates(path)) {
@@ -37,8 +45,9 @@ const findPathAnchor = (path: readonly GuideTargetId[], prefer?: Partial<Record<
  * events), follows scroll, resize and layout changes, and reports whether the anchor is on screen so
  * the panel can say where to go instead when it is not. Escape hides the spotlight for this step.
  */
-export function useGuideAnchor(path: readonly GuideTargetId[] | undefined, enabled: boolean, prefer?: Partial<Record<GuideTargetId, RegExp>>): { visible: boolean; frame: Frame | null; matchedId: GuideTargetId | null; hide: () => void } {
+export function useGuideAnchor(path: readonly GuideTargetId[] | undefined, enabled: boolean, prefer?: Partial<Record<GuideTargetId, RegExp>>, also?: readonly GuideTargetId[]): { visible: boolean; frame: Frame | null; extra: Frame[]; matchedId: GuideTargetId | null; hide: () => void } {
   const [frame, setFrame] = useState<Frame | null>(null);
+  const [extra, setExtra] = useState<Frame[]>([]);
   const [matchedId, setMatchedId] = useState<GuideTargetId | null>(null);
   const [hiddenFor, setHiddenFor] = useState<string | null>(null);
   const anchorId = path?.length ? path.join('>') : undefined;
@@ -47,7 +56,7 @@ export function useGuideAnchor(path: readonly GuideTargetId[] | undefined, enabl
 
 
   useEffect(() => {
-    if (!active || !anchorId) { setFrame(null); setMatchedId(null); return; }
+    if (!active || !anchorId) { setFrame(null); setExtra([]); setMatchedId(null); return; }
     let raf = 0;
     let marked: HTMLElement | null = null;
     const measure = () => {
@@ -59,7 +68,12 @@ export function useGuideAnchor(path: readonly GuideTargetId[] | undefined, enabl
         marked?.removeAttribute(HIGHLIGHTED_ATTRIBUTE);
         element?.setAttribute(HIGHLIGHTED_ATTRIBUTE, 'true');
         marked = element;
+        // The control may be off screen (the person scrolled, or it sits further down a phone's page): bring it back.
+        if (element) revealIfHidden(element);
       }
+      const others = (also ?? []).flatMap((id) => { const other = findGuideAnchor(id); return other && other !== element ? [other.getBoundingClientRect()] : []; })
+        .map((box): Frame => ({ top: box.top, left: box.left, width: box.width, height: box.height }));
+      setExtra((current) => current.length === others.length && current.every((box, index) => box.top === others[index].top && box.left === others[index].left && box.width === others[index].width && box.height === others[index].height) ? current : others);
       if (!element) { setFrame((current) => current ? null : current); return; }
       const box = element.getBoundingClientRect();
       setFrame((current) => current && current.top === box.top && current.left === box.left && current.width === box.width && current.height === box.height
@@ -90,22 +104,32 @@ export function useGuideAnchor(path: readonly GuideTargetId[] | undefined, enabl
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, anchorId]);
 
-  return { visible: Boolean(frame), frame, matchedId, hide: () => anchorId && setHiddenFor(anchorId) };
+  return { visible: Boolean(frame), frame, extra, matchedId, hide: () => anchorId && setHiddenFor(anchorId) };
 }
 
 /**
- * The spotlight: the page dims everywhere except a cut-out around the real control (a huge shadow around
- * the outline). It ignores pointer events, so the control and the rest of the page stay usable.
+ * The spotlight: the page dims everywhere except cut-outs around the real control (and, for a step that
+ * names one, the card being changed). The dimming is one mask, so several cut-outs never double it.
+ * It ignores pointer events, so the controls and the rest of the page stay usable.
  * Decorative: the popover text names the control for everyone.
  */
-export function GuideOutline({ frame }: { frame: Frame }) {
+export function GuideOutline({ frame, extra = [] }: { frame: Frame; extra?: Frame[] }) {
   const pad = 6;
-  return <div
-    className={styles.outline}
-    aria-hidden="true"
-    data-guide-outline
-    style={{ top: frame.top - pad, left: frame.left - pad, width: frame.width + pad * 2, height: frame.height + pad * 2 }}
-  />;
+  const padded = (box: Frame): Frame => ({ top: box.top - pad, left: box.left - pad, width: box.width + pad * 2, height: box.height + pad * 2 });
+  const holes = [frame, ...extra].map(padded);
+  return <>
+    <svg className={styles.dim} aria-hidden="true" data-guide-dim>
+      <defs>
+        <mask id="guide-dim-mask">
+          <rect width="100%" height="100%" fill="white" />
+          {holes.map((hole, index) => <rect key={index} x={hole.left} y={hole.top} width={hole.width} height={hole.height} rx="8" fill="black" />)}
+        </mask>
+      </defs>
+      <rect width="100%" height="100%" fill="rgb(0 0 0 / 0.55)" mask="url(#guide-dim-mask)" />
+    </svg>
+    {holes.map((hole, index) => <div key={index} className={styles.outline} aria-hidden="true" {...(index === 0 ? { 'data-guide-outline': '' } : { 'data-guide-outline-extra': '' })}
+      style={{ top: hole.top, left: hole.left, width: hole.width, height: hole.height }} />)}
+  </>;
 }
 
 /** The name a person sees on the real control (its accessible name, else its text), or null when it is not on screen. */
