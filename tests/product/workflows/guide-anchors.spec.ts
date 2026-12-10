@@ -5,6 +5,13 @@ import { watchJourney } from './helpers/journeyGuards';
 // A Guide step with an anchor spotlights the real control on its own (data-guide-anchor), never blocks it, says
 // where to go while the control is not on screen, and can be dismissed with Escape.
 const chip = (page: Page) => page.locator('[data-environment-status-items]').getByRole('button', { name: /Guide · \d of \d/ });
+// Opening the Set while following the Guide finishes Explore and walks its two look-only beats.
+// Dispatched directly: the mouse click that opened the Set leaves the next pointer click on the panel unreliable in this helper.
+const passLookBeats = async (panel: ReturnType<Page['locator']>) => {
+  await expect(panel).toContainText('Your 52 cards');
+  await panel.getByRole('button', { name: 'Next', exact: true }).dispatchEvent('click');
+  await panel.getByRole('button', { name: 'Got it', exact: true }).dispatchEvent('click');
+};
 
 test.describe('Guide anchors on desktop', () => {
   test.use({ viewport: { width: 1180, height: 757 } });
@@ -16,9 +23,9 @@ test.describe('Guide anchors on desktop', () => {
     await page.goto('/account', { waitUntil: 'domcontentloaded' });
     await chip(page).click();
     const panel = page.getByRole('complementary', { name: 'CardForge Guide', exact: true });
-    await panel.getByRole('button', { name: 'Skip', exact: true }).click(); // start-deck: not part of this check
+    await expect(panel).toContainText('Explore your Set'); // a Set on the Desk already finished step 1
     await openScaleSet(page, 100);
-    await expect(panel).toBeVisible();
+    await passLookBeats(panel);
 
     // The spotlight appears by itself. No card is selected yet, so Edit is not on screen and the popover says where to find it.
     await expect(page.locator('[data-guide-outline]')).toHaveCount(0);
@@ -58,8 +65,8 @@ test.describe('Guide anchors on desktop', () => {
     await page.goto('/account', { waitUntil: 'domcontentloaded' });
     await chip(page).click();
     const panel = page.getByRole('complementary', { name: 'CardForge Guide', exact: true });
-    await panel.getByRole('button', { name: 'Skip', exact: true }).click(); // start-deck
     await openScaleSet(page, 100);
+    await passLookBeats(panel);
     await page.locator('button[data-artifact-id="scale-card-1"]').focus();
     await page.keyboard.press('Enter');
     await page.locator('[data-desk-context-rail]').getByRole('button', { name: 'Edit', exact: true }).click();
@@ -88,9 +95,8 @@ test.describe('Guide anchors on desktop', () => {
     await page.getByRole('button', { name: 'Fresh Set', exact: true }).click();
     await page.getByRole('textbox', { name: 'Set name', exact: true }).fill('Look around');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
-    // Opening a Set finishes Explore (the panel stays across the Set opening); Next walks the look-only beats.
+    // Opening a Set finishes Explore (the panel stays across the Set opening): one Done line, straight into the look-only beats.
     await expect(panel).toContainText('Done: Explore your Set');
-    await panel.getByRole('button', { name: 'Next', exact: true }).click();
     await expect(panel).toContainText('Your 52 cards');
     await panel.getByRole('button', { name: 'Next', exact: true }).click();
     await expect(panel).toContainText('Your tools');
@@ -106,10 +112,9 @@ test.describe('Guide anchors on desktop', () => {
     await page.goto('/account', { waitUntil: 'domcontentloaded' });
     await chip(page).click();
     const panel = page.getByRole('complementary', { name: 'CardForge Guide', exact: true });
-    await panel.getByRole('button', { name: 'Skip', exact: true }).click(); // create the 52 card Set
     await openScaleSet(page, 100); // completes Explore
-    await expect(chip(page)).toHaveText(/Guide · 1 of 4/);
-    // Dispatched directly: the mouse click that opened the Set leaves the next pointer click on the panel unreliable in this helper.
+    await expect(chip(page)).toHaveText(/Guide · 2 of 4/);
+    await passLookBeats(panel);
     await panel.getByRole('button', { name: 'Skip', exact: true }).dispatchEvent('click'); // change a card
     await page.locator('[data-desk-context-rail]').getByRole('button', { name: 'Output', exact: true }).click();
     await expect(panel).toContainText('Pick a file type, then download.');

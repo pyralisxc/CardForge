@@ -8,7 +8,7 @@ import type { GuideTargetId } from './guideTargets';
  */
 export const GUIDE_STEPS = [
   {
-    id: 'start-deck', title: 'Create your 52 card Set',
+    id: 'start-deck', place: 'desk', title: 'Create your 52 card Set',
     action: 'Press {set.new}, then pick the 52 card starter deck.',
     done: 'Your Set is on the Desk.',
     path: ['set.new', 'set.starter'],
@@ -16,8 +16,8 @@ export const GUIDE_STEPS = [
     deeper: { guide: 'more' },
   },
   {
-    id: 'open-set', title: 'Explore your Set',
-    action: 'Double-click your Set to open it.',
+    id: 'open-set', place: 'desk', title: 'Explore your Set',
+    action: 'Double-click or double-tap your Set to open it.',
     done: 'You are inside your Set. Each card is one row of the deck.',
     path: ['set.open'],
     look: [
@@ -26,7 +26,7 @@ export const GUIDE_STEPS = [
     ],
   },
   {
-    id: 'edit-card', title: 'Change a card',
+    id: 'edit-card', place: 'set', title: 'Change a card',
     action: 'Select a card, press {card.edit}, change its title and save.',
     done: 'Only that card changed.',
     path: ['card.edit', 'edit.fields', 'edit.save'],
@@ -34,26 +34,26 @@ export const GUIDE_STEPS = [
     deeper: { guide: 'more' },
   },
   {
-    id: 'output', title: 'Export your Set',
+    id: 'output', place: 'set', title: 'Export your Set',
     action: 'Press {output.open} and pick PDF, PNG or ZIP files.',
     done: 'You made and exported your first Set. It stays on your Desk.',
     path: ['output.open', 'output.export'], where: 'Open a Set; {output.open} is in the bar above.',
     deeper: { guide: 'more' },
   },
   {
-    id: 'template-look', title: 'Change every card\'s look',
+    id: 'template-look', place: 'set', title: 'Change every card\'s look',
     action: 'Press {template.design}, change a border color and save.',
     done: 'Every card changed together and kept its title.',
     path: ['template.design'], where: 'Open a Set; {template.design} is in the bar above.',
   },
   {
-    id: 'generate-list', title: 'Make cards from a list',
+    id: 'generate-list', place: 'set', title: 'Make cards from a list',
     action: 'Press {generate.add}, paste a few rows, check the preview and add them.',
     done: 'New cards were added. Your first cards are unchanged.',
     path: ['generate.add'], where: 'Open a Set; {generate.add} is in the bar above.',
   },
   {
-    id: 'keep-copy', title: 'Keep an editable copy',
+    id: 'keep-copy', place: 'set', title: 'Keep an editable copy',
     action: 'Open {set.more}, then choose {keep.copy}.',
     done: 'Saved. Open it anywhere to keep working.',
     path: ['set.more', 'keep.copy'],
@@ -98,6 +98,8 @@ export interface GuideStep {
   /** Look-only beats shown after the step is done: spotlight a place, one line, Next. They complete nothing. */
   look?: readonly { target: GuideTargetId; title: string; line: string }[];
   where?: string;
+  /** Where the step's controls live, so choosing the step can take the person there: the Desk, or inside their Set. */
+  place?: 'desk' | 'set';
   href?: string;
   hrefLabel?: string;
 }

@@ -63,10 +63,37 @@
 }
 
 .steps li {
+  color: var(--cf-text-muted);
+}
+
+/* Each step is one button: choosing it takes you to that step, finished or not. */
+.row {
   display: flex;
+  width: 100%;
+  min-height: 2.5rem;
   align-items: center;
   gap: 0.45rem;
-  color: var(--cf-text-muted);
+  padding: 0.2rem 0.35rem;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.row:hover {
+  background: var(--cf-surface-muted, color-mix(in srgb, currentColor 8%, transparent));
+}
+
+.row:focus-visible {
+  outline: 2px solid var(--cf-accent-strong, currentColor);
+  outline-offset: -2px;
+}
+
+.badge {
+  color: var(--cf-accent-strong, currentColor);
+  font-weight: 600;
 }
 
 .steps li[data-current='true'] {
@@ -107,7 +134,7 @@
   text-decoration: underline;
 }
 
-/* Phones: show only the current and skipped steps so the Desk's own actions stay in view. */
+/* Phones: tighter padding so the Desk's own actions stay in view. */
 @media (max-width: 640px) {
   .card {
     padding: 0.5rem 0.7rem;
@@ -122,7 +149,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.375rem;
-  margin-bottom: 0.5rem;
+  margin-top: 0.6rem;
 }
 
 .picker button {
@@ -145,8 +172,13 @@
   outline-offset: 2px;
 }
 
+/* The panel lives at the page root: under dialogs, menus and toasts, over the surface it describes. */
+.floating {
+  position: fixed;
+  z-index: 48;
+}
+
 .card[data-anchored='true'] {
-  z-index: 64;
   width: min(20rem, calc(100vw - 1.5rem));
   max-height: calc(100vh - 1.5rem);
 }
@@ -155,7 +187,7 @@
 .dim {
   position: fixed;
   inset: 0;
-  z-index: 59;
+  z-index: 46;
   width: 100vw;
   height: 100vh;
   pointer-events: none;
@@ -163,7 +195,7 @@
 
 .outline {
   position: fixed;
-  z-index: 60;
+  z-index: 47;
   pointer-events: none;
   border: 2px solid var(--cf-accent-strong, currentColor);
   border-radius: 0.5rem;
@@ -183,16 +215,10 @@
   50% { border-color: color-mix(in srgb, var(--cf-accent-strong, currentColor) 45%, transparent); }
 }
 
-.more {
-  margin-top: 0.4rem;
-  color: var(--cf-text-muted);
-}
-
-.more summary {
-  min-height: 2rem;
-  cursor: pointer;
-}
-
-.more p {
-  margin: 0.3rem 0 0;
+.doneIcon {
+  display: inline;
+  width: 0.85rem;
+  height: 0.85rem;
+  vertical-align: -0.1rem;
+  color: var(--cf-accent-strong, currentColor);
 }

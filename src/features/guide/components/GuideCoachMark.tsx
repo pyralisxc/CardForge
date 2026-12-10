@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 import { expandTargetLabels, showMeCandidates, targetTokensIn, type GuideTargetId } from '../model/guideTargets';
 import styles from './GuideSurface.module.css';
@@ -11,11 +12,24 @@ const HIGHLIGHTED_ATTRIBUTE = 'data-guide-highlighted';
 
 export interface Frame { top: number; left: number; width: number; height: number }
 
+/**
+ * A control counts as on screen only when a person could press it: it has a size and nothing else
+ * (a tool layer, a dialog) covers its middle. The Guide's own card and spotlight never count as cover.
+ * A control scrolled out of view still counts, so the spotlight can bring it back.
+ */
+const isUncovered = (element: HTMLElement, box: DOMRect): boolean => {
+  const x = box.left + box.width / 2;
+  const y = box.top + box.height / 2;
+  if (x < 0 || y < 0 || x > window.innerWidth || y > window.innerHeight) return true;
+  const hit = document.elementFromPoint(x, y);
+  return !hit || element.contains(hit) || hit.contains(element) || Boolean(hit.closest('[data-guide]'));
+};
+
 export const findGuideAnchor = (id: string, prefer?: RegExp): HTMLElement | null => {
   let first: HTMLElement | null = null;
   for (const element of document.querySelectorAll<HTMLElement>(`[${GUIDE_ANCHOR_ATTRIBUTE}="${CSS.escape(id)}"]`)) {
     const box = element.getBoundingClientRect();
-    if (box.width <= 0 || box.height <= 0) continue;
+    if (box.width <= 0 || box.height <= 0 || !isUncovered(element, box)) continue;
     // Several controls can carry one meaning (every starter tile); the preferred label wins, else the first.
     if (!prefer || prefer.test(element.textContent ?? '')) return element;
     first ??= element;
@@ -39,6 +53,10 @@ const findPathAnchor = (path: readonly GuideTargetId[], prefer?: Partial<Record<
   }
   return null;
 };
+
+/** Whether any control of the step's path is on screen now, so choosing the step needs no trip elsewhere. */
+export const isGuidePathOnScreen = (path: readonly GuideTargetId[] | undefined, prefer?: Partial<Record<GuideTargetId, RegExp>>): boolean =>
+  Boolean(path?.length && typeof document !== 'undefined' && findPathAnchor(path, prefer));
 
 /**
  * Spotlights the real control a Guide step names. It never captures input (the spotlight ignores pointer
@@ -117,7 +135,8 @@ export function GuideOutline({ frame, extra = [] }: { frame: Frame; extra?: Fram
   const pad = 6;
   const padded = (box: Frame): Frame => ({ top: box.top - pad, left: box.left - pad, width: box.width + pad * 2, height: box.height + pad * 2 });
   const holes = [frame, ...extra].map(padded);
-  return <>
+  // Drawn at the page root, so it sits under the Guide card and over everything else wherever the card is mounted.
+  return createPortal(<>
     <svg className={styles.dim} aria-hidden="true" data-guide-dim>
       <defs>
         <mask id="guide-dim-mask">
@@ -129,7 +148,7 @@ export function GuideOutline({ frame, extra = [] }: { frame: Frame; extra?: Fram
     </svg>
     {holes.map((hole, index) => <div key={index} className={styles.outline} aria-hidden="true" {...(index === 0 ? { 'data-guide-outline': '' } : { 'data-guide-outline-extra': '' })}
       style={{ top: hole.top, left: hole.left, width: hole.width, height: hole.height }} />)}
-  </>;
+  </>, document.body);
 }
 
 /** The name a person sees on the real control (its accessible name, else its text), or null when it is not on screen. */
