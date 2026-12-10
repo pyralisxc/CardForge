@@ -19,7 +19,7 @@ it('stays on screen and beside a tall control, or docks (null) when nothing fits
   expect(placePopover([{ top: 0, left: 0, width: 1000, height: 700 }], size, view)).toBeNull();
 });
 
-it('never covers another lit place, and on a phone uses the screen edge farthest from the control', () => {
+it('avoids every lit place when it can, else keeps the control to press uncovered, and on a phone uses the screen edge farthest from the control', () => {
   const phone = { width: 390, height: 760 };
   const card = { width: 366, height: 190 };
   const control = { top: 60, left: 20, width: 350, height: 300 };
@@ -27,5 +27,8 @@ it('never covers another lit place, and on a phone uses the screen edge farthest
   expect(placed && placed.top).toBeGreaterThanOrEqual(control.top + control.height);
   const lower = { top: 400, left: 20, width: 350, height: 300 };
   const around = placePopover([control, lower], card, phone);
-  expect(around).toBeNull();
+  expect(around && around.top).toBeGreaterThanOrEqual(control.top + control.height);
+  const sheet = { top: 340, left: 0, width: 390, height: 420 };
+  const lit = placePopover([sheet, { top: 60, left: 100, width: 190, height: 280 }], { width: 366, height: 150 }, phone);
+  expect(lit && lit.top + 150).toBeLessThanOrEqual(sheet.top);
 });

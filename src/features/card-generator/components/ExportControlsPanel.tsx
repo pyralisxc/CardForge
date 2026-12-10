@@ -340,7 +340,7 @@ export function ExportControlsPanel({
           </div>
         ) : (
           <>
-            <div className="space-y-1">
+            <div className="space-y-1" data-guide-anchor="output.type">
               <Label htmlFor="output-file-type">File type</Label>
               <Select
                 value={fileType}

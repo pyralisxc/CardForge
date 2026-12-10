@@ -125,7 +125,7 @@ export function DeskContextRail(props: DeskContextRailProps) {
   return (
     <div className={styles.contextRail} data-depth={props.depth} data-desk-context-rail data-guide-anchor="set.bar">
       <nav className={styles.contextPath} aria-label="Creative context">
-        {focused && !toolFocused ? <Button type="button" size="sm" variant="outline" className={styles.contextReturn} title={backLabel} onClick={artifactFocused ? props.onBack : props.onReturnToDesk}>
+        {focused && !toolFocused ? <Button type="button" size="sm" variant="outline" className={styles.contextReturn} title={backLabel} data-guide-anchor={artifactFocused ? 'set.back' : undefined} onClick={artifactFocused ? props.onBack : props.onReturnToDesk}>
           <ArrowLeft aria-hidden="true" /><span>{backLabel}</span>
         </Button> : null}
         {artifactFocused ? <Button type="button" size="sm" variant="ghost" className={styles.contextReturn} onClick={props.onReturnToDesk} aria-label="Return to Desk" title="Return to Desk">
@@ -179,8 +179,8 @@ export function DeskContextRail(props: DeskContextRailProps) {
           <Button type="button" size="sm" variant="ghost" className={styles.desktopSaveAction} title="Save & move" onClick={props.onOpenLocation}><Save className="h-4 w-4" aria-hidden="true" /><span>Save &amp; move</span></Button>
           <DropdownMenu><DropdownMenuTrigger asChild><Button ref={setActionsRef} type="button" size="icon" variant="ghost" data-guide-anchor="set.more" aria-label="More Set actions" title="More Set actions"><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger><DropdownMenuContent align="end">
             {workingLocationStatus?.onSave ? <DropdownMenuItem className={`${compactMenuItemClassName} min-[900px]:hidden`} disabled={!workingLocationStatus.canSave} onSelect={selectMenuAction(workingLocationStatus.onSave)}><Save aria-hidden="true" />Save to Google Drive</DropdownMenuItem> : null}
-            {props.localSet ? <DropdownMenuItem className={`${compactMenuItemClassName} min-[900px]:hidden`} onSelect={selectMenuAction(props.onOpenGenerate)}><WandSparkles aria-hidden="true" />Generate</DropdownMenuItem> : null}
-            {props.localSet ? <DropdownMenuItem className={`${compactMenuItemClassName} min-[900px]:hidden`} onSelect={selectMenuAction(props.onOpenOutput)}><Printer aria-hidden="true" />Output</DropdownMenuItem> : null}
+            {props.localSet ? <DropdownMenuItem className={`${compactMenuItemClassName} min-[900px]:hidden`} data-guide-anchor="generate.add" onSelect={selectMenuAction(props.onOpenGenerate)}><WandSparkles aria-hidden="true" />Generate</DropdownMenuItem> : null}
+            {props.localSet ? <DropdownMenuItem className={`${compactMenuItemClassName} min-[900px]:hidden`} data-guide-anchor="output.open" onSelect={selectMenuAction(props.onOpenOutput)}><Printer aria-hidden="true" />Output</DropdownMenuItem> : null}
             <DropdownMenuItem className={`${compactMenuItemClassName} min-[900px]:hidden`} onSelect={selectMenuAction(props.onOpenLocation)}><Save aria-hidden="true" />Save &amp; move</DropdownMenuItem>
             {props.localSet ? <DropdownMenuItem className={compactMenuItemClassName} data-guide-anchor="keep.copy" onSelect={selectMenuAction(props.onDownloadSet)}><Download aria-hidden="true" />Download Set</DropdownMenuItem> : null}
             {props.localSet ? <DropdownMenuItem className={compactMenuItemClassName} onSelect={selectMenuAction(props.onToggleRenaming)}><Pencil aria-hidden="true" />Rename</DropdownMenuItem> : null}

@@ -27,9 +27,9 @@ test.describe('Guide anchors on desktop', () => {
     await openScaleSet(page, 100);
     await passLookBeats(panel);
 
-    // The spotlight appears by itself. No card is selected yet, so Edit is not on screen and the popover says where to find it.
-    await expect(page.locator('[data-guide-outline]')).toHaveCount(0);
-    await expect(panel).toContainText('Select a card; Edit appears in the bar above');
+    // The spotlight appears by itself. No card is selected yet, so the first card of this Set is lit to start from.
+    await expect(page.locator('[data-guide-highlighted]')).toHaveAttribute('data-guide-anchor', 'card.pick');
+    await expect(panel).toContainText('Select this card (or any card).');
 
     // Select a card (keyboard: the mouse click that opened the Set leaves the next pointer click unreliable in this helper):
     // the dimmed cut-out surrounds the real Edit button and the popover sits beside it, not over it.
@@ -75,7 +75,7 @@ test.describe('Guide anchors on desktop', () => {
       const [outline, box] = await Promise.all([page.locator('[data-guide-outline]').boundingBox(), target.boundingBox()]);
       return Boolean(outline && box && outline.x <= box.x && outline.y <= box.y && outline.x + outline.width >= box.x + box.width && outline.y + outline.height >= box.y + box.height);
     };
-    await expect(panel).toContainText('Change a field, then save.');
+    await expect(panel).toContainText('Tap the part of the card to change, or All fields. Then save.');
     await expect.poll(() => inside(page.getByRole('complementary', { name: 'Artifact field inspector' }))).toBe(true);
     await editor.getByRole('button', { name: 'All fields', exact: true }).click();
     await editor.getByRole('textbox', { name: /Card title|Card name/i }).first().fill('My first card');

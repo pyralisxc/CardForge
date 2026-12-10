@@ -40,7 +40,8 @@ describe('guide targets', () => {
 
   it('Show me points at the furthest control of the path that is on screen, then at what holds it', () => {
     expect(showMeCandidates(['set.new', 'set.starter'])).toEqual(['set.starter', 'set.new']);
-    expect(showMeCandidates(['set.more', 'keep.copy'])).toEqual(['keep.copy', 'set.more']);
+    expect(showMeCandidates(['set.more', 'keep.copy'])).toEqual(['keep.copy', 'set.more', 'set.back']);
+    expect(showMeCandidates(['output.open'])).toEqual(['output.open', 'set.more', 'set.back']);
     expect(showMeCandidates(['template.design'])).toEqual(['template.design', 'actions.more']);
   });
 
