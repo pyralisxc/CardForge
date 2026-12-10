@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { GUIDES, GUIDE_STEPS, getGuide, getGuideStepIds, getGuideSteps } from '@/features/guide/model/guideDefinition';
 import {
-  INITIAL_GUIDE_STATE, backFromDeeper, backLabel, completeStep, goDeeper, dismissWelcome, doneCount, guideChipLabel, nextStepId, parseGuideState, reopenStep, selectGuide, skipStep, startGuide, unfinishedStepIds,
+  INITIAL_GUIDE_STATE, backFromDeeper, backLabel, completeStep, goDeeper, dismissWelcome, doneCount, guideChipLabel, guideFinished, nextStepId, parseGuideState, reconcileGuideState, reopenStep, restartGuide, selectGuide, skipStep, startGuide, unfinishedStepIds,
 } from '@/features/guide/model/guideProgress';
 
 it('walks the steps in order and counts only completed steps', () => {
@@ -33,7 +33,7 @@ it('reads stored progress defensively', () => {
   expect(parseGuideState(null)).toEqual(INITIAL_GUIDE_STATE);
   expect(parseGuideState('nope')).toEqual(INITIAL_GUIDE_STATE);
   expect(parseGuideState({ welcome: 'started', steps: { 'open-set': 'done', bogus: 'done', heart: 'maybe' } }))
-    .toEqual({ welcome: 'started', current: 'first-set', steps: { 'open-set': 'done' }, defined: [], returnTo: null });
+    .toEqual({ welcome: 'started', current: 'first-set', steps: { 'open-set': 'done' }, returnTo: null });
 });
 
 it('splits steps across guides without sharing or losing any', () => {
@@ -51,16 +51,6 @@ it('keeps one progress record while each guide counts only its own steps', () =>
   expect(nextStepId(state)).toBe('heart');
   expect(parseGuideState({ ...state, current: 'nonsense' }).current).toBe('first-set');
   expect(parseGuideState(JSON.parse(JSON.stringify(state))).current).toBe('developer');
-});
-
-it('explains a step once: completing or skipping marks its definition as shown and replay keeps it hidden', () => {
-  let state = completeStep(INITIAL_GUIDE_STATE, 'edit-card');
-  expect(state.defined).toEqual(['edit-card']);
-  state = reopenStep(state, 'edit-card');
-  expect(state.steps['edit-card']).toBeUndefined();
-  expect(state.defined).toEqual(['edit-card']);
-  expect(skipStep(state, 'output').defined).toEqual(['edit-card', 'output']);
-  expect(parseGuideState({ defined: ['output', 'bogus'] }).defined).toEqual(['output']);
 });
 
 it('the Quick Guide is four steps: create the 52 card Set, explore, change a card, export', () => {
@@ -85,4 +75,58 @@ it('Go deeper remembers the step and Back to Quick Guide returns to it, with no 
 it('keeps Heart out of the Quick Guide and in the developer guide', () => {
   expect(getGuideStepIds('first-set')).not.toContain('heart');
   expect(getGuideStepIds('developer')[0]).toBe('heart');
+});
+
+it('survives a reload: saved progress parses back to the same place', () => {
+  const saved = JSON.parse(JSON.stringify(completeStep(completeStep(startGuide(INITIAL_GUIDE_STATE), 'start-deck'), 'open-set')));
+  const state = parseGuideState(saved);
+  expect(state.welcome).toBe('started');
+  expect(nextStepId(state)).toBe('edit-card');
+  expect(doneCount(state)).toBe(2);
+});
+
+it('Restart clears only the current guide and keeps the person opted in', () => {
+  let state = completeStep(completeStep(completeStep(startGuide(INITIAL_GUIDE_STATE), 'start-deck'), 'open-set'), 'roadmap-vote');
+  state = restartGuide(state);
+  expect(nextStepId(state)).toBe('start-deck');
+  expect(doneCount(state)).toBe(0);
+  expect(state.welcome).toBe('started');
+  expect(state.steps['roadmap-vote']).toBe('done');
+  expect(restartGuide(goDeeper(state, 'more', 'edit-card')).returnTo).toBeNull();
+});
+
+it('Restart from a dismissed invitation opts the person in and a finished guide can restart', () => {
+  let state = dismissWelcome(INITIAL_GUIDE_STATE);
+  expect(restartGuide(state).welcome).toBe('started');
+  for (const id of getGuideStepIds('first-set')) state = completeStep(state, id);
+  expect(guideFinished(state)).toBe(true);
+  expect(guideFinished(restartGuide(state))).toBe(false);
+});
+
+it('a Set already on the Desk finishes step 1 without a click, and waits while the Desk loads', () => {
+  const fresh = startGuide(INITIAL_GUIDE_STATE);
+  expect(reconcileGuideState(fresh, { hasSet: null })).toBe(fresh);
+  const state = reconcileGuideState(skipStep(fresh, 'start-deck'), { hasSet: true });
+  expect(state.steps['start-deck']).toBe('done');
+  expect(nextStepId(state)).toBe('open-set');
+  expect(reconcileGuideState(state, { hasSet: true })).toBe(state);
+});
+
+it('progress for a Set that no longer exists starts over instead of pointing at nothing', () => {
+  let state = startGuide(INITIAL_GUIDE_STATE);
+  for (const id of ['start-deck', 'open-set', 'edit-card'] as const) state = completeStep(state, id);
+  state = completeStep(state, 'roadmap-vote');
+  const healed = reconcileGuideState(state, { hasSet: false });
+  expect(nextStepId(healed)).toBe('start-deck');
+  expect(healed.welcome).toBe('started');
+  expect(healed.steps['roadmap-vote']).toBe('done');
+  expect(reconcileGuideState(healed, { hasSet: false })).toBe(healed);
+});
+
+it('a skipped first step is respected on an empty Desk and a finished Guide is never reset', () => {
+  const skipped = skipStep(startGuide(INITIAL_GUIDE_STATE), 'start-deck');
+  expect(reconcileGuideState(skipped, { hasSet: false })).toBe(skipped);
+  let done = startGuide(INITIAL_GUIDE_STATE);
+  for (const id of getGuideStepIds('first-set')) done = completeStep(done, id);
+  expect(reconcileGuideState(done, { hasSet: false })).toBe(done);
 });

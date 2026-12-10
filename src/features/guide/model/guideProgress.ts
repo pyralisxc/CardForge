@@ -11,18 +11,16 @@ export interface GuideState {
   steps: Partial<Record<GuideStepId, GuideStepStatus>>;
   /** Where Back to Quick Guide returns after Go deeper. One field in this record, not a second progress system. */
   returnTo: { guide: GuideId; step: GuideStepId } | null;
-  /** Steps whose one-line definition has been shown, so it is explained once and never repeated on replay. */
-  defined: GuideStepId[];
 }
 
-export const INITIAL_GUIDE_STATE: GuideState = { welcome: 'pending', current: DEFAULT_GUIDE_ID, steps: {}, defined: [], returnTo: null };
+export const INITIAL_GUIDE_STATE: GuideState = { welcome: 'pending', current: DEFAULT_GUIDE_ID, steps: {}, returnTo: null };
 
 const isStatus = (value: unknown): value is GuideStepStatus => value === 'done' || value === 'skipped';
 
 /** Learning state only. Anything unreadable falls back to a fresh Guide, never to authored work. */
 export const parseGuideState = (raw: unknown): GuideState => {
   if (typeof raw !== 'object' || raw === null) return INITIAL_GUIDE_STATE;
-  const { welcome, current, steps, defined, returnTo } = raw as { welcome?: unknown; current?: unknown; steps?: unknown; defined?: unknown; returnTo?: unknown };
+  const { welcome, current, steps, returnTo } = raw as { welcome?: unknown; current?: unknown; steps?: unknown; returnTo?: unknown };
   const back = typeof returnTo === 'object' && returnTo !== null ? returnTo as { guide?: unknown; step?: unknown } : null;
   const parsedSteps: GuideState['steps'] = {};
   if (typeof steps === 'object' && steps !== null) {
@@ -35,16 +33,14 @@ export const parseGuideState = (raw: unknown): GuideState => {
     welcome: welcome === 'started' || welcome === 'dismissed' ? welcome : 'pending',
     current: (GUIDE_IDS as readonly unknown[]).includes(current) ? current as GuideId : DEFAULT_GUIDE_ID,
     steps: parsedSteps,
-    defined: Array.isArray(defined) ? GUIDE_STEP_IDS.filter((id) => defined.includes(id)) : [],
     returnTo: back && typeof back.guide === 'string' && hasGuide(back.guide) && (GUIDE_STEP_IDS as readonly unknown[]).includes(back.step) ? { guide: back.guide, step: back.step as GuideStepId } : null,
   };
 };
 
 export const startGuide = (state: GuideState): GuideState => ({ ...state, welcome: 'started' });
 export const dismissWelcome = (state: GuideState): GuideState => ({ ...state, welcome: state.welcome === 'started' ? 'started' : 'dismissed' });
-const withDefined = (state: GuideState, id: GuideStepId): GuideStepId[] => state.defined.includes(id) ? state.defined : [...state.defined, id];
-export const completeStep = (state: GuideState, id: GuideStepId): GuideState => state.steps[id] === 'done' ? state : { ...state, steps: { ...state.steps, [id]: 'done' }, defined: withDefined(state, id) };
-export const skipStep = (state: GuideState, id: GuideStepId): GuideState => state.steps[id] ? state : { ...state, steps: { ...state.steps, [id]: 'skipped' }, defined: withDefined(state, id) };
+export const completeStep = (state: GuideState, id: GuideStepId): GuideState => state.steps[id] === 'done' ? state : { ...state, steps: { ...state.steps, [id]: 'done' } };
+export const skipStep = (state: GuideState, id: GuideStepId): GuideState => state.steps[id] ? state : { ...state, steps: { ...state.steps, [id]: 'skipped' } };
 export const reopenStep = (state: GuideState, id: GuideStepId): GuideState => {
   if (!state.steps[id]) return state;
   const { [id]: _removed, ...steps } = state.steps;
@@ -69,4 +65,31 @@ export const backLabel = (state: GuideState, guideTitle: (id: GuideId) => string
   const ids = stepIdsOf(state, state.returnTo.guide);
   const position = ids.indexOf(state.returnTo.step) + 1;
   return `Back to ${guideTitle(state.returnTo.guide)}${position ? `, step ${position} of ${ids.length}` : ''}`;
+};
+
+/** Restart: forget this guide's outcomes and start it again from its first step. Other guides keep their progress. */
+export const restartGuide = (state: GuideState, guide: GuideId = state.current): GuideState => {
+  const own = new Set<GuideStepId>(getGuideStepIds(guide));
+  const steps = Object.fromEntries(Object.entries(state.steps).filter(([id]) => !own.has(id as GuideStepId))) as GuideState['steps'];
+  return { ...state, welcome: 'started', current: guide, steps, returnTo: null };
+};
+
+/** Every step of the guide has an outcome (done or skipped). */
+export const guideFinished = (state: GuideState, guide: GuideId = state.current): boolean => nextStepId(state, guide) === null;
+
+/**
+ * Check saved progress against what is really on the Desk, so the Guide never contradicts the screen.
+ * A Set already on the Desk finishes "Create your 52 card Set" for the person. Progress that says they
+ * changed or exported a Set while no Set exists is stale (deleted, cleared, another device) and starts over.
+ * Returns the same object when nothing needs to change. `hasSet` is null while the Desk is still loading.
+ */
+export const reconcileGuideState = (state: GuideState, facts: { hasSet: boolean | null }): GuideState => {
+  if (facts.hasSet === null) return state;
+  const quick = getGuideStepIds('first-set');
+  if (facts.hasSet) return state.steps['start-deck'] === 'done' ? state : completeStep(state, 'start-deck');
+  // Fully finished earlier: leave the record alone, even if the Sets were cleared since.
+  if (quick.every((id) => state.steps[id] === 'done') || !quick.some((id) => state.steps[id] === 'done')) return state;
+  const steps = { ...state.steps };
+  for (const id of quick) if (steps[id] === 'done') delete steps[id];
+  return { ...state, steps, returnTo: state.returnTo && quick.includes(state.returnTo.step) ? null : state.returnTo };
 };

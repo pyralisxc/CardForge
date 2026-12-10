@@ -15,10 +15,10 @@ test.describe('Guide steps 2-3 on desktop', () => {
     const journey = watchJourney(page);
     await seedGuestScaleWorkspace(page, 100, { cardLimit: 2, exportSample: true });
     await page.goto('/account', { waitUntil: 'domcontentloaded' });
-    await expect(chip(page)).toHaveText(/Guide · 0 of 4/);
+    await expect(chip(page)).toHaveText(/Guide · 1 of 4/);
 
     await openScaleSet(page, 100);
-    await expect(chip(page)).toHaveText(/Guide · 1 of 4/);
+    await expect(chip(page)).toHaveText(/Guide · 2 of 4/);
 
     // Starting an edit is not enough; the step completes when the native save does.
     await page.locator('button[data-artifact-id="scale-card-1"]').focus();
@@ -27,26 +27,26 @@ test.describe('Guide steps 2-3 on desktop', () => {
     const editor = page.locator('[data-artifact-edit-workspace]');
     await editor.getByRole('button', { name: 'All fields', exact: true }).click();
     await editor.getByRole('textbox', { name: /Card title|Card name/i }).first().fill('My first card');
-    await expect(chip(page)).toHaveText(/Guide · 1 of 4/);
-    await editor.getByRole('button', { name: 'Save & Done', exact: true }).click();
     await expect(chip(page)).toHaveText(/Guide · 2 of 4/);
+    await editor.getByRole('button', { name: 'Save & Done', exact: true }).click();
+    await expect(chip(page)).toHaveText(/Guide · 3 of 4/);
 
     // The panel lists exactly the completed steps and survives reload.
     await page.reload({ waitUntil: 'domcontentloaded' });
-    await expect(chip(page)).toHaveText(/Guide · 2 of 4/);
+    await expect(chip(page)).toHaveText(/Guide · 3 of 4/);
     await chip(page).click();
     const panel = page.getByRole('complementary', { name: 'CardForge Guide', exact: true });
     await panel.locator('details', { hasText: 'All steps' }).evaluate((element) => { (element as HTMLDetailsElement).open = true; });
     await expect(panel.getByRole('listitem').filter({ hasText: 'Explore your Set (done)' })).toHaveCount(1);
     await expect(panel.getByRole('listitem').filter({ hasText: 'Change a card (done)' })).toHaveCount(1);
-    await expect(panel.getByRole('listitem').filter({ hasText: 'Create your 52 card Set (done)' })).toHaveCount(0);
+    await expect(panel.getByRole('listitem').filter({ hasText: 'Create your 52 card Set (done)' })).toHaveCount(1);
     // Output reports through the same event; the Guide ticks and persists it, and ignores unknown ids and other guides' steps.
     await page.evaluate(() => {
       for (const detail of ['output', 'not-a-step']) window.dispatchEvent(new CustomEvent('cardforge:guide-step', { detail }));
     });
-    await expect(chip(page)).toHaveText(/Guide · 3 of 4/);
+    await expect(chip(page)).toHaveText(/Guide · 4 of 4/);
     await page.reload({ waitUntil: 'domcontentloaded' });
-    await expect(chip(page)).toHaveText(/Guide · 3 of 4/);
+    await expect(chip(page)).toHaveText(/Guide · 4 of 4/);
     journey.assertClean();
   });
 });

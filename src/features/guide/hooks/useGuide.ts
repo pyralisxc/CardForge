@@ -6,12 +6,12 @@ import { readProjectPreferenceSafely, updateProjectPreference } from '@/features
 import { subscribeToGuideSteps } from '../lib/guideEvents';
 import { getGuideStep, getGuideStepIds, hasGuide, type GuideId, type GuideStepId } from '../model/guideDefinition';
 import {
-  INITIAL_GUIDE_STATE, backFromDeeper, completeStep, goDeeper, dismissWelcome, parseGuideState, reopenStep, selectGuide, skipStep, startGuide,
+  INITIAL_GUIDE_STATE, backFromDeeper, completeStep, goDeeper, dismissWelcome, guideFinished, nextStepId, parseGuideState, reconcileGuideState, reopenStep, restartGuide, selectGuide, skipStep, startGuide,
   type GuideState,
 } from '../model/guideProgress';
 
 /** What the Guide was showing, kept for this browser tab so a remounted Desk picks up where it was. */
-const retainedView = new Map<string, { panelOpen: boolean; justDone: GuideStepId[]; look: { stepId: GuideStepId; index: number } | null }>();
+const retainedView = new Map<string, { panelOpen: boolean; justDone: GuideStepId[]; look: { stepId: GuideStepId; index: number } | null; resumeDeclined: boolean }>();
 
 const guideStorageKey = (scope: string) => `cardforge-guide:v1:${scope}`;
 
@@ -20,6 +20,11 @@ export interface GuideController {
   /** The invitation is showing: opted in nowhere yet, empty Desk, readable progress. */
   welcomeVisible: boolean;
   panelOpen: boolean;
+  /** A half-finished Guide on a fresh page load: offer Resume or Restart once, then leave it to the rail chip. */
+  resumeVisible: boolean;
+  declineResume: () => void;
+  /** Start the current guide over from its first step and open it. */
+  restart: () => void;
   /** Steps the person just finished and has not moved on from: the coach card shows their Done lines and Next. */
   justDone: GuideStepId[];
   /** Next: leave the Done line for the following step. */
@@ -49,7 +54,7 @@ export interface GuideController {
  * Guide progress is learning state in this browser, keyed by account scope so two people
  * sharing a computer never share progress. An unreadable record never opens the invitation.
  */
-export function useGuide({ scope, canInvite }: { scope: string; canInvite: boolean }): GuideController {
+export function useGuide({ scope, canInvite, hasSet = null }: { scope: string; canInvite: boolean; hasSet?: boolean | null }): GuideController {
   const key = guideStorageKey(scope);
   // The Desk remounts when a Set opens from some routes; what the person is looking at must survive that.
   const kept = retainedView.get(key);
@@ -57,10 +62,11 @@ export function useGuide({ scope, canInvite }: { scope: string; canInvite: boole
   const [readable, setReadable] = useState(false);
   const [panelOpen, setPanelOpen] = useState(kept?.panelOpen ?? false);
   const [justDone, setJustDone] = useState<GuideStepId[]>(kept?.justDone ?? []);
+  const [resumeDeclined, setResumeDeclined] = useState(kept?.resumeDeclined ?? false);
   const [look, setLook] = useState<{ stepId: GuideStepId; index: number } | null>(kept?.look ?? null);
   const latest = useRef(state);
   latest.current = state;
-  useEffect(() => { retainedView.set(key, { panelOpen, justDone, look }); }, [key, panelOpen, justDone, look]);
+  useEffect(() => { retainedView.set(key, { panelOpen, justDone, look, resumeDeclined }); }, [key, panelOpen, justDone, look, resumeDeclined]);
   const firstKey = useRef<string | null>(null);
 
   useEffect(() => {
@@ -90,10 +96,18 @@ export function useGuide({ scope, canInvite }: { scope: string; canInvite: boole
 
   useEffect(() => subscribeToGuideSteps(complete), [complete]);
 
+  // Saved progress must agree with the Desk: a Set that exists finishes step 1, progress for a Set that is gone starts over.
+  useEffect(() => {
+    if (readable && reconcileGuideState(state, { hasSet }) !== state) apply((current) => reconcileGuideState(current, { hasSet }));
+  }, [apply, hasSet, readable, state]);
+
   return useMemo(() => ({
     state,
     welcomeVisible: readable && canInvite && state.welcome === 'pending',
     panelOpen,
+    resumeVisible: readable && state.welcome === 'started' && !panelOpen && !resumeDeclined && !guideFinished(state) && nextStepId(state) !== null,
+    declineResume: () => setResumeDeclined(true),
+    restart: () => { setJustDone([]); setLook(null); setPanelOpen(true); apply((current) => restartGuide(current)); },
     justDone,
     look,
     next: () => {
@@ -105,7 +119,7 @@ export function useGuide({ scope, canInvite }: { scope: string; canInvite: boole
     lookBack: () => setLook((current) => current && current.index > 0 ? { ...current, index: current.index - 1 } : current),
     start: () => { apply(startGuide); setPanelOpen(true); },
     declineWelcome: () => apply(dismissWelcome),
-    openPanel: () => setPanelOpen(true),
+    openPanel: () => { setResumeDeclined(true); setPanelOpen(true); },
     closePanel: () => setPanelOpen(false),
     complete,
     goDeeper: (guide, from) => { if (hasGuide(guide)) { setJustDone([]); apply((current) => goDeeper(current, guide, from)); } },
@@ -113,5 +127,5 @@ export function useGuide({ scope, canInvite }: { scope: string; canInvite: boole
     select: (id) => { setJustDone([]); setLook(null); apply((current) => selectGuide(current, id)); },
     skip: (id) => apply((current) => skipStep(current, id)),
     reopen: (id) => apply((current) => reopenStep(current, id)),
-  }), [apply, canInvite, complete, justDone, panelOpen, readable, state, look]);
+  }), [apply, canInvite, complete, justDone, panelOpen, readable, resumeDeclined, state, look]);
 }
