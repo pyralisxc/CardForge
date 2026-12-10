@@ -1,7 +1,7 @@
 import { getCardTitle } from '@/domain/cards';
 import { describeAgentBoundaryFailure, type BoundaryFailureKind } from '@/shared/boundaryFailure';
 import type { ProjectDocumentV1 } from '@/features/project/server';
-import type { PersonalLibraryItem, PersonalLibraryRole } from '@/features/personal-library/model';
+import type { PersonalLibraryItem, PersonalLibraryRole } from '@/features/personal-library/server';
 import type { StudioDocumentSummary } from '../model';
 import type {
   StudioCreationLibraryItem,

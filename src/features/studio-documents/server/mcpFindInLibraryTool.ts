@@ -5,8 +5,8 @@ import { observeMcpToolExecution } from '@/features/mcp-usage/server';
 import {
   PERSONAL_LIBRARY_ROLES,
   type PersonalLibraryRole,
-} from '@/features/personal-library/model';
-import { listPersonalLibraryItems } from '@/features/personal-library/server/personalLibraryStore';
+} from '@/features/personal-library/server';
+import { listPersonalLibraryItems } from '@/features/personal-library/server';
 import { getGoogleDriveProject, listGoogleDriveProjects } from '@/features/project/server';
 import type { StudioAgentAccess } from './studioAgentAccess';
 import {
