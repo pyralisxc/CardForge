@@ -53,8 +53,12 @@ async function validatePackage(bytes: Uint8Array, product: ReleaseCandidate['pro
   const expectedEndpoint = endpointForRetainedRelease(product, environment);
   if (endpoint !== expectedEndpoint) throw new Error('Release endpoint violates environment policy');
   const prefix = environment === 'preview' ? `cardforge-${product}-preview/` : '';
+  const [studioMajor, studioMinor] = version.split(/[.+-]/u).slice(0, 2).map(Number);
+  // Studio 1.2.0 added the general project-help skill; earlier retained releases keep two skills.
+  const studioHelpSkill = product === 'studio' && (studioMajor > 1 || (studioMajor === 1 && studioMinor >= 2));
   const skill = product === 'studio'
-    ? ['skills/create-editable-template/SKILL.md','skills/create-cards-and-sets/SKILL.md']
+    ? ['skills/create-editable-template/SKILL.md','skills/create-cards-and-sets/SKILL.md',
+      ...(studioHelpSkill ? ['skills/help-finish-cardforge-project/SKILL.md'] : [])]
     : ['skills/operate-cardforge-site/SKILL.md'];
   // New branded package versions add two exact PNG entries. Earlier retained
   // releases keep their historical allowlist and byte identity unchanged.
