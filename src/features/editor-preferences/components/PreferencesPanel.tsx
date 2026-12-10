@@ -3,6 +3,14 @@
 import type { ReactNode } from 'react';
 import { useEditorPreferences } from '../hooks/useEditorPreferences';
 import { STUDIO_AUTOSAVE_DELAYS_SECONDS, type StudioAutosaveDelaySeconds } from '@/features/experience-settings/client';
+import { isMotionPreference, type MotionPreference } from '@/shared/motion';
+
+const MOTION_OPTIONS: { value: MotionPreference; label: string; detail: string }[] = [
+  { value: 'system', label: 'Match this device', detail: 'Cinematic, or Reduced when this device asks for less motion.' },
+  { value: 'cinematic', label: 'Cinematic', detail: 'Unhurried zooms into and out of your work.' },
+  { value: 'snappy', label: 'Snappy', detail: 'The same zooms, quicker.' },
+  { value: 'reduced', label: 'Reduced', detail: 'Short fades instead of zooms and camera travel.' },
+];
 
 import type { ProjectPersistenceScope } from '@/features/project/client/persistence-workspace';
 
@@ -24,8 +32,15 @@ export function PreferencesPanel({
     <section id="preferences" aria-labelledby="preferences-heading" className="mt-4 space-y-4 border border-[var(--cf-border)] bg-[var(--cf-surface)] p-4">
       <div>
         <h2 id="preferences-heading" className="font-serif text-xl text-[var(--cf-text-strong)]">Preferences</h2>
-        <p className="mt-2 text-sm text-[var(--cf-text-muted)]">Saving and update checks for this account in this browser. Your work is kept in this browser; save a Set to a chosen location to keep another copy. Export settings stay with each Set.</p>
+        <p className="mt-2 text-sm text-[var(--cf-text-muted)]">Motion, saving and update checks for this account in this browser. Your work is kept in this browser; save a Set to a chosen location to keep another copy. Export settings stay with each Set.</p>
       </div>
+      <fieldset disabled={!preferences.preferencesReady} className="grid max-w-sm gap-2 text-sm text-[var(--cf-text-muted)]">
+        <label htmlFor="preferences-motion" className="font-semibold text-[var(--cf-text-strong)]">Motion</label>
+        <select id="preferences-motion" aria-describedby="preferences-motion-detail" className="border border-[var(--cf-border)] bg-[var(--cf-canvas)] p-3 text-[var(--cf-text-strong)]" value={preferences.motionPreference ?? 'system'} onChange={(event) => { if (isMotionPreference(event.target.value)) preferences.setMotionPreference(event.target.value); }}>
+          {MOTION_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+        </select>
+        <span id="preferences-motion-detail">{MOTION_OPTIONS.find((option) => option.value === (preferences.motionPreference ?? 'system'))?.detail}</span>
+      </fieldset>
       <details>
       <summary className="cursor-pointer text-sm font-semibold text-[var(--cf-text-strong)]">Google Drive autosave settings</summary>
       <div className="mt-3 space-y-4">

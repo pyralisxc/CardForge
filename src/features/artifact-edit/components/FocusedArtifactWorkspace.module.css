@@ -400,16 +400,23 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .workTile,
-  .workTileMain,
-  .workVisual,
-  .cardButton,
-  .focusWorkspace,
-  .focusedArtifactFrame {
-    transition: none;
-  }
-
-  .contentStage {
-    scroll-behavior: auto;
-  }
+  :global(:root:not([data-cf-motion="cinematic"], [data-cf-motion="snappy"])) .workTile,
+  :global(:root:not([data-cf-motion="cinematic"], [data-cf-motion="snappy"])) .workTileMain,
+  :global(:root:not([data-cf-motion="cinematic"], [data-cf-motion="snappy"])) .workVisual,
+  :global(:root:not([data-cf-motion="cinematic"], [data-cf-motion="snappy"])) .cardButton,
+  :global(:root:not([data-cf-motion="cinematic"], [data-cf-motion="snappy"])) .focusWorkspace,
+  :global(:root:not([data-cf-motion="cinematic"], [data-cf-motion="snappy"])) .focusedArtifactFrame { transition: none; }
 }
+
+:global(:root[data-cf-motion="reduced"]) .workTile,
+:global(:root[data-cf-motion="reduced"]) .workTileMain,
+:global(:root[data-cf-motion="reduced"]) .workVisual,
+:global(:root[data-cf-motion="reduced"]) .cardButton,
+:global(:root[data-cf-motion="reduced"]) .focusWorkspace,
+:global(:root[data-cf-motion="reduced"]) .focusedArtifactFrame { transition: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  :global(:root:not([data-cf-motion="cinematic"], [data-cf-motion="snappy"])) .contentStage { scroll-behavior: auto; }
+}
+
+:global(:root[data-cf-motion="reduced"]) .contentStage { scroll-behavior: auto; }

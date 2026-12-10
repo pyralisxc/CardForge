@@ -2,13 +2,15 @@
 
 import { createContext, forwardRef, useImperativeHandle, memo, useCallback, useContext, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-import { AnimatePresence, motion, useAnimationControls, useIsPresent, usePresenceData, useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion, useAnimationControls, useIsPresent, usePresenceData } from 'motion/react';
 import { RefreshCcw } from 'lucide-react';
 import { getCardFaceCanvas, getCardFaceTemplate, getCardPreviewLayout, hasCardBacking, type DisplayCard } from '@/domain/rendering';
 import type { CardFace } from '@/domain/cards';
 import { CardPreview } from './CardPreview';
 import { CardWatermarkOverlay } from './CardWatermarkOverlay';
 import { getTemplateAccent } from '../model/templateAccent';
+import { useMotionProfile } from '@/shared/useMotionProfile';
+import type { MotionProfile } from '@/shared/motion';
 
 type Depth = 'stack' | 'board' | 'focus' | 'edit';
 const priority: Record<Depth, number> = { stack: 0, board: 1, focus: 2, edit: 3 };
@@ -68,10 +70,12 @@ const SceneCardContent = memo(function SceneCardContent({ card, face, watermark,
   return <><CardPreview card={card} face={face} targetWidthPx={RENDER_WIDTH} interactionOverlay={interactionOverlay} />{watermark ? <CardWatermarkOverlay /> : null}</>;
 });
 
-function SceneArtifactFrame({ item, origin, immediate, inlineSettled, travelPending, onFlip, onSettled }: {
+function SceneArtifactFrame({ item, origin, immediate, motionProfile, zoomingOut, inlineSettled, travelPending, onFlip, onSettled }: {
   item: Projection;
   origin: Projection;
   immediate: boolean;
+  motionProfile: MotionProfile;
+  zoomingOut: boolean;
   inlineSettled: boolean;
   onFlip: (id: string, face: CardFace) => void;
   onSettled: (id: string, depth: Depth) => void;
@@ -94,9 +98,9 @@ function SceneArtifactFrame({ item, origin, immediate, inlineSettled, travelPend
     void controls.start({
       x: item.x, y: item.y, scale: item.width / RENDER_WIDTH,
       rotate: item.rotation, opacity: inlineSettled ? 0 : item.opacity,
-      transition: inlineSettled || immediate ? { duration: 0 } : { type: 'spring', stiffness: 260, damping: 32, mass: 0.9, opacity: { duration: 0.18 } },
+      transition: inlineSettled || immediate ? { duration: 0 } : { type: 'spring', ...(zoomingOut ? motionProfile.zoomOutSpring : motionProfile.zoomInSpring), opacity: { duration: motionProfile.fadeMs / 1000 } },
     });
-  }, [controls, immediate, inlineSettled, item, origin, travelPending]);
+  }, [controls, immediate, inlineSettled, item, motionProfile, origin, travelPending, zoomingOut]);
   const present = useIsPresent();
   const activeSetId = usePresenceData();
   const culled = !present && activeSetId === item.setId;
@@ -119,7 +123,7 @@ function SceneArtifactFrame({ item, origin, immediate, inlineSettled, travelPend
       data-scene-moving={travelling}
       initial={{ x: origin.x, y: origin.y, scale: origin.width / RENDER_WIDTH, rotate: origin.rotation, opacity: 0 }}
       animate={controls}
-      exit={culled || immediate ? { opacity: 0, transition: { duration: 0 } } : { x: origin.x, y: origin.y, scale: origin.width / RENDER_WIDTH, rotate: origin.rotation, opacity: 0, transition: { opacity: { delay: 0.3, duration: 0.15 } } }}
+      exit={culled || immediate ? { opacity: 0, transition: { duration: 0 } } : { x: origin.x, y: origin.y, scale: origin.width / RENDER_WIDTH, rotate: origin.rotation, opacity: 0, transition: { type: 'spring', ...motionProfile.zoomOutSpring, opacity: { delay: motionProfile.zoomOutMs * 0.9 / 1000, duration: motionProfile.fadeMs / 1000 } } }}
       onAnimationComplete={() => {
         setSettledDepth(item.depth);
         onSettled(item.card.uniqueId, item.depth);
@@ -170,7 +174,8 @@ export const ArtifactScene = forwardRef<ArtifactSceneHandle, { children: ReactNo
   const [settledDepths, setSettledDepths] = useState<Record<string, Depth>>({});
   const settledDepthsRef = useRef(settledDepths);
   settledDepthsRef.current = settledDepths;
-  const reducedMotion = useReducedMotion();
+  const motionProfile = useMotionProfile();
+  const reducedMotion = motionProfile.reduced;
   const directUntil = useRef(0);
   const dragging = useRef(false);
   const previousDepth = useRef(new Map<string, Depth>());
@@ -438,6 +443,8 @@ export const ArtifactScene = forwardRef<ArtifactSceneHandle, { children: ReactNo
             item={item}
             origin={origin}
             immediate={Boolean(reducedMotion) || (immediate && previousDepth.current.get(item.card.uniqueId) === item.depth)}
+            motionProfile={motionProfile}
+            zoomingOut={priority[item.depth] < priority[previousDepth.current.get(item.card.uniqueId) ?? item.depth]}
             inlineSettled={inlineSettled}
             onFlip={setFace}
             onSettled={markSettled}

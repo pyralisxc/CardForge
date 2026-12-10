@@ -1460,16 +1460,26 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .lab,
-  .lab *,
-  .lab *::before,
-  .lab *::after {
+  :global(:root:not([data-cf-motion="cinematic"], [data-cf-motion="snappy"])) .lab,
+  :global(:root:not([data-cf-motion="cinematic"], [data-cf-motion="snappy"])) .lab *,
+  :global(:root:not([data-cf-motion="cinematic"], [data-cf-motion="snappy"])) .lab *::before,
+  :global(:root:not([data-cf-motion="cinematic"], [data-cf-motion="snappy"])) .lab *::after {
     scroll-behavior: auto !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
 }
+
+:global(:root[data-cf-motion="reduced"]) .lab,
+:global(:root[data-cf-motion="reduced"]) .lab *,
+:global(:root[data-cf-motion="reduced"]) .lab *::before,
+:global(:root[data-cf-motion="reduced"]) .lab *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 
 /* Compact search temporarily uses the command band, without adding a row. */
 @media (max-width: 639px) {

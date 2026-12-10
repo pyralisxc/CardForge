@@ -859,10 +859,10 @@ describe('persisted Generator selection migration', () => {
     await writeProjectPreference('editor-preferences:v1:account:editor-a', { richTextHighlightColor: '#123456' });
     await expect(readEditorPreferenceStorage()).resolves.toEqual({
       richTextHighlightColor: '#123456', googleDriveAutosaveEnabled: false, googleDriveAutosaveDelaySeconds: null,
-      updateNotificationsEnabled: true, automaticUpdateChecks: true, updateCheckIntervalSeconds: 900,
+      updateNotificationsEnabled: true, automaticUpdateChecks: true, updateCheckIntervalSeconds: 900, motionPreference: 'system',
     });
     await writeEditorPreferenceStorage({ richTextHighlightColor: '#123456', googleDriveAutosaveEnabled: true, googleDriveAutosaveDelaySeconds: 30,
-      updateNotificationsEnabled: false, automaticUpdateChecks: false, updateCheckIntervalSeconds: 300 });
+      updateNotificationsEnabled: false, automaticUpdateChecks: false, updateCheckIntervalSeconds: 300, motionPreference: 'snappy' });
 
     setProjectPersistenceScope('account:editor-b');
     await clearEditorPreferenceStorage();
@@ -871,7 +871,7 @@ describe('persisted Generator selection migration', () => {
     setProjectPersistenceScope('account:editor-a');
     await expect(readEditorPreferenceStorage()).resolves.toEqual({
       richTextHighlightColor: '#123456', googleDriveAutosaveEnabled: true, googleDriveAutosaveDelaySeconds: 30,
-      updateNotificationsEnabled: false, automaticUpdateChecks: false, updateCheckIntervalSeconds: 300,
+      updateNotificationsEnabled: false, automaticUpdateChecks: false, updateCheckIntervalSeconds: 300, motionPreference: 'snappy',
     });
   });
 
