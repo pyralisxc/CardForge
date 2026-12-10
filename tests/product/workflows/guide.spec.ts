@@ -41,20 +41,21 @@ for (const { name, use } of viewports) {
       await expect(panel).toBeVisible();
       await expect(panel).toContainText('Guide · 0 of 4');
       await panel.getByRole('button', { name: 'Skip', exact: true }).click();
-      await panel.locator('details', { hasText: 'All steps' }).evaluate((element) => { (element as HTMLDetailsElement).open = true; });
-      await expect(panel.getByRole('button', { name: 'Do it now', exact: true })).toBeVisible();
+      await expect(panel).toContainText('Explore your Set');
+      await panel.getByRole('button', { name: 'All steps', exact: true }).click();
+      await expect(panel.getByRole('button', { name: 'Create your 52 card Set (skipped)' })).toBeVisible();
       await panel.getByRole('button', { name: 'Minimize the Guide', exact: true }).click();
       await expect(panel).toHaveCount(0);
 
-      // Chip is in the bottom rail and reopens the panel; progress survives reload.
+      // Minimized stays minimized after a reload; the chip in the bottom rail reopens it.
       await expect(chip(page)).toBeVisible();
       await page.reload({ waitUntil: 'domcontentloaded' });
       await expect(page.getByText('Your desk is ready', { exact: true })).toBeVisible();
       await expect(welcome).toHaveCount(0);
+      await expect(panel).toHaveCount(0);
       await chip(page).click();
       await expect(panel).toBeVisible();
-      await panel.locator('details', { hasText: 'All steps' }).evaluate((element) => { (element as HTMLDetailsElement).open = true; });
-      await expect(panel.getByRole('button', { name: 'Do it now', exact: true })).toBeVisible();
+      await expect(panel).toContainText('Explore your Set');
       journey.assertClean();
     });
 
@@ -70,22 +71,60 @@ for (const { name, use } of viewports) {
       await expect(page.getByRole('complementary', { name: 'CardForge Guide', exact: true })).toBeVisible();
     });
 
-    test('@golden a half-finished Guide offers Resume after a reload, and Restart Guide begins again', async ({ page }) => {
+    test('@golden a returning person finds the Guide open on their step, and Restart Guide begins again', async ({ page }) => {
       await seedGuestScaleWorkspace(page, 100, { emptyDesk: true });
       await page.goto('/account', { waitUntil: 'domcontentloaded' });
       const welcome = page.getByRole('complementary', { name: 'Welcome to your Desk', exact: true });
       await welcome.getByRole('button', { name: 'Start the Guide', exact: true }).click();
       const panel = page.getByRole('complementary', { name: 'CardForge Guide', exact: true });
-      await expect(panel).toContainText('Guide · 0 of 4');
+      await panel.getByRole('button', { name: 'Skip', exact: true }).click();
+      await expect(panel).toContainText('Explore your Set');
+      // Coming back (reload, new tab, signing in again) resumes where they were, with nothing to press first.
       await page.reload({ waitUntil: 'domcontentloaded' });
-      const resume = page.getByRole('complementary', { name: 'Resume the Guide', exact: true });
-      await expect(resume).toContainText('Create your 52 card Set');
-      await resume.getByRole('button', { name: 'Resume Guide', exact: true }).click();
       await expect(panel).toBeVisible();
-      await expect(resume).toHaveCount(0);
-      // Restart Guide is always in the panel, not tucked away.
+      await expect(panel).toContainText('Explore your Set');
+      await expect(welcome).toHaveCount(0);
+      await panel.getByRole('button', { name: 'All steps', exact: true }).click();
       await panel.getByRole('button', { name: 'Restart Guide', exact: true }).click();
       await expect(panel).toContainText('Guide · 0 of 4');
+      await expect(panel).toContainText('Create your 52 card Set');
+      await expect(panel.getByRole('button', { name: 'Skip', exact: true })).toBeVisible();
+    });
+
+    test('@golden choosing any step, done or not, takes you there and lights its control', async ({ page }) => {
+      test.setTimeout(90_000);
+      const journey = watchJourney(page);
+      await seedGuestScaleWorkspace(page, 100, { cardLimit: 2 });
+      await page.goto('/account', { waitUntil: 'domcontentloaded' });
+      await expect(chip(page)).toHaveText(/Guide · 1 of 4/);
+      await chip(page).click();
+      const panel = page.getByRole('complementary', { name: 'CardForge Guide', exact: true });
+      // Opens on the first unfinished step and lights the Set to open.
+      await expect(panel).toContainText('Explore your Set');
+      await expect(page.locator('[data-guide-highlighted]')).toHaveAttribute('data-guide-anchor', 'set.open');
+      // The card never sits over the status row or a phone's bottom bar, so its buttons and the chips stay reachable.
+      await expect.poll(async () => {
+        const [card, status] = await Promise.all([panel.boundingBox(), page.locator('[data-environment-status-items]').boundingBox()]);
+        return Boolean(card && status && card.y + card.height <= status.y + 1);
+      }).toBe(true);
+
+      // A step that happens inside a Set opens the Set.
+      await panel.getByRole('button', { name: 'All steps', exact: true }).click();
+      await panel.getByRole('button', { name: 'Change a card', exact: true }).dispatchEvent('click');
+      await expect(page.locator('[data-desk-context-rail]')).toBeVisible();
+      await expect(panel).toContainText('Change a card');
+      await expect(chip(page)).toHaveText(/Guide · 2 of 4/);
+
+      // A finished step can be replayed: it goes back to the Desk and lights the control again.
+      await panel.getByRole('button', { name: 'All steps', exact: true }).dispatchEvent('click');
+      await panel.getByRole('button', { name: 'Create your 52 card Set (done)' }).dispatchEvent('click');
+      await expect(page.locator('[data-desk-context-rail]')).toHaveCount(0);
+      await expect(panel).toContainText('Done');
+      await expect(page.locator('[data-guide-highlighted]')).toHaveAttribute('data-guide-anchor', /set\.(new|starter)/);
+      // Continue leaves the replay for the first unfinished step.
+      await panel.getByRole('button', { name: 'Continue', exact: true }).click();
+      await expect(panel).toContainText('Change a card');
+      journey.assertClean();
     });
 
     test('@golden a Set already on the Desk finishes step 1 by itself', async ({ page }) => {

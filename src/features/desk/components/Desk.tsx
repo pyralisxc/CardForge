@@ -61,7 +61,7 @@ import {
 } from '../model/desk';
 import { DeskContextRail } from './DeskContextRail';
 import { DeskQuickActions } from './DeskQuickActions';
-import { GUIDE_OPEN_PARAM, GuideSurface, guideChipLabel, useGuide, type GuideStepId } from '@/features/guide/client';
+import { GUIDE_OPEN_PARAM, GuideSurface, guideChipLabel, useGuide, type GuideStep, type GuideStepId } from '@/features/guide/client';
 import { DeskOverviewSurface } from './DeskOverviewSurface';
 import { FocusedWorkSurface } from './FocusedWorkSurface';
 import { DeskPipelineTool } from './DeskPipelineTool';
@@ -415,7 +415,10 @@ function DeskContent({
   }, [focusedLocalSetId]);
   const deskLoaded = !projection.isLoading;
   const deskHasSet = Math.max(workItems.length, presentedWork.length) > 0;
-  const guide = useGuide({ scope: persistenceScope, canInvite: deskLoaded && !deskHasSet, hasSet: deskLoaded ? deskHasSet : null });
+  // Choosing a Guide step takes the person to where it happens; the Desk owns that navigation (set below).
+  const guideNavigateRef = useRef<(step: GuideStep) => void>(() => undefined);
+  const navigateForGuide = useCallback((step: GuideStep) => guideNavigateRef.current(step), []);
+  const guide = useGuide({ scope: persistenceScope, canInvite: deskLoaded && !deskHasSet, hasSet: deskLoaded ? deskHasSet : null, navigate: navigateForGuide });
   const completeGuideStep = guide.complete;
   guideCompleteRef.current = completeGuideStep;
   const openGuidePanel = guide.openPanel;
@@ -537,6 +540,21 @@ function DeskContent({
     if (activeTool?.toolId === 'pipeline') closePipelineSubmission();
     else if (activeTool?.toolId === 'generate') { setGenerationRevisionScopeIds([]); closeGenerate(); }
     else closeDesignContext();
+  };
+  guideNavigateRef.current = (step) => {
+    if (step.href) { projection.router.push(step.href); return; }
+    // A tool with unsaved changes asks first, as any close does; the person chooses the step again after.
+    if (activeTool?.dirty) { closeActiveTool(); return; }
+    if (storageOpen || remoteWorkspaceItem || activeTool) closeActiveTool();
+    if (step.place === 'desk') {
+      if (focusedLocalSetId || artifactEditing) requestArtifactExit(requestDeskReturn);
+      return;
+    }
+    if (step.place !== 'set') return;
+    if (artifactEditing) { requestArtifactExit(() => undefined); return; }
+    if (focusedLocalSetId) return;
+    const item = primarySelectedSet?.references.localSetId ? primarySelectedSet : visibleWork.find((candidate) => candidate.references.localSetId);
+    if (item) focusWork(item);
   };
   const storageNeedsAttention = projection.failures.length > 0
     || projection.sourceStatuses.some((source) => source.phase === 'loading' || source.phase === 'incomplete' || source.phase === 'unavailable' || source.phase === 'permission-required' || source.phase === 'expired');

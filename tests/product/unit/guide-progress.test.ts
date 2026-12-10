@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { GUIDES, GUIDE_STEPS, getGuide, getGuideStepIds, getGuideSteps } from '@/features/guide/model/guideDefinition';
 import {
-  INITIAL_GUIDE_STATE, backFromDeeper, backLabel, completeStep, goDeeper, dismissWelcome, doneCount, guideChipLabel, guideFinished, nextStepId, parseGuideState, reconcileGuideState, reopenStep, restartGuide, selectGuide, skipStep, startGuide, unfinishedStepIds,
+  INITIAL_GUIDE_STATE, backFromDeeper, backLabel, completeStep, goDeeper, dismissWelcome, doneCount, guideChipLabel, guideFinished, nextStepId, parseGuideState, reconcileGuideState, reopenStep, restartGuide, selectGuide, skipStep, startGuide, unfinishedStepIds, newerGuideState, mergeGuestGuideState, isBlankGuideState, setGuideOpen,
 } from '@/features/guide/model/guideProgress';
 
 it('walks the steps in order and counts only completed steps', () => {
@@ -33,7 +33,7 @@ it('reads stored progress defensively', () => {
   expect(parseGuideState(null)).toEqual(INITIAL_GUIDE_STATE);
   expect(parseGuideState('nope')).toEqual(INITIAL_GUIDE_STATE);
   expect(parseGuideState({ welcome: 'started', steps: { 'open-set': 'done', bogus: 'done', heart: 'maybe' } }))
-    .toEqual({ welcome: 'started', current: 'first-set', steps: { 'open-set': 'done' }, returnTo: null });
+    .toEqual({ welcome: 'started', current: 'first-set', steps: { 'open-set': 'done' }, returnTo: null, open: false, updatedAt: 0 });
 });
 
 it('splits steps across guides without sharing or losing any', () => {
@@ -112,15 +112,34 @@ it('a Set already on the Desk finishes step 1 without a click, and waits while t
   expect(reconcileGuideState(state, { hasSet: true })).toBe(state);
 });
 
-it('progress for a Set that no longer exists starts over instead of pointing at nothing', () => {
+it('an empty Desk never takes progress away, because the account record follows the person to new devices', () => {
   let state = startGuide(INITIAL_GUIDE_STATE);
   for (const id of ['start-deck', 'open-set', 'edit-card'] as const) state = completeStep(state, id);
-  state = completeStep(state, 'roadmap-vote');
-  const healed = reconcileGuideState(state, { hasSet: false });
-  expect(nextStepId(healed)).toBe('start-deck');
-  expect(healed.welcome).toBe('started');
-  expect(healed.steps['roadmap-vote']).toBe('done');
-  expect(reconcileGuideState(healed, { hasSet: false })).toBe(healed);
+  expect(reconcileGuideState(state, { hasSet: false })).toBe(state);
+  expect(reconcileGuideState(state, { hasSet: null })).toBe(state);
+});
+
+it('the newer copy wins and guest progress folds into the account on sign-in', () => {
+  const account = { ...completeStep(startGuide(INITIAL_GUIDE_STATE), 'start-deck'), open: false, updatedAt: 10 };
+  const device = { ...INITIAL_GUIDE_STATE, updatedAt: 5 };
+  expect(newerGuideState(device, account)).toBe(account);
+  expect(newerGuideState(account, device)).toBe(account);
+  const guest = { ...skipStep(completeStep(startGuide(INITIAL_GUIDE_STATE), 'open-set'), 'edit-card'), updatedAt: 3 };
+  const merged = mergeGuestGuideState(skipStep(account, 'open-set'), guest);
+  expect(merged.steps).toEqual({ 'start-deck': 'done', 'open-set': 'done', 'edit-card': 'skipped' });
+  expect(merged.welcome).toBe('started');
+  expect(merged.open).toBe(true);
+  expect(isBlankGuideState(INITIAL_GUIDE_STATE)).toBe(true);
+  expect(isBlankGuideState(guest)).toBe(false);
+});
+
+it('opening the panel joins the Guide and minimizing remembers it', () => {
+  const opened = setGuideOpen(INITIAL_GUIDE_STATE, true);
+  expect(opened).toMatchObject({ open: true, welcome: 'started' });
+  expect(setGuideOpen(opened, true)).toBe(opened);
+  expect(setGuideOpen(opened, false)).toMatchObject({ open: false, welcome: 'started' });
+  expect(setGuideOpen(INITIAL_GUIDE_STATE, false)).toBe(INITIAL_GUIDE_STATE);
+  expect(parseGuideState({ open: true, updatedAt: 42 })).toMatchObject({ open: true, updatedAt: 42 });
 });
 
 it('a skipped first step is respected on an empty Desk and a finished Guide is never reset', () => {
