@@ -27,7 +27,7 @@ interface TemplateEditorLibrarySidebarProps {
   controller: TemplateEditorController;
   defaultTemplates: TCGCardTemplate[];
   elements: TemplateEditorElements;
-  fileInputRef: RefObject<HTMLInputElement>;
+  fileInputRef: RefObject<HTMLInputElement | null>;
   isCheckoutStarting: boolean;
   onDeleteTemplate: (templateId: string) => void;
   onElementAdded: () => void;

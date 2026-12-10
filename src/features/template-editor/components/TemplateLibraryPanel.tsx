@@ -22,7 +22,7 @@ interface TemplateLibraryPanelProps {
   currentTemplateId: string | null;
   defaultTemplates: TCGCardTemplate[];
   backFaceTemplates: TCGCardTemplate[];
-  fileInputRef: RefObject<HTMLInputElement>;
+  fileInputRef: RefObject<HTMLInputElement | null>;
   isCheckoutStarting: boolean;
   projectFileGateMessage?: string | null;
   richTextHighlightColor: string;

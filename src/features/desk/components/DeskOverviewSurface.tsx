@@ -70,8 +70,8 @@ export interface DeskOverviewSurfaceProps {
   savedViews: DeskSavedView[];
   activeRestrictionsLabel: string;
   selectedWorkItems: AccountLibraryItem[];
-  workGridRef: RefObject<HTMLDivElement>;
-  workWorldRef: RefObject<HTMLDivElement>;
+  workGridRef: RefObject<HTMLDivElement | null>;
+  workWorldRef: RefObject<HTMLDivElement | null>;
   camera: DeskCamera;
   canUseProjectFiles: boolean;
   canSubmit: boolean;

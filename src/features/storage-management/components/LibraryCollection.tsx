@@ -59,7 +59,7 @@ export const describeLibraryBoundaryFailure = (failure: LibraryBoundaryFailure):
 };
 
 interface LibraryCollectionProps {
-  scrollRef?: RefObject<HTMLElement>;
+  scrollRef?: RefObject<HTMLElement | null>;
   serverFiltered?: boolean;
   interactionDisabled?: boolean;
   activeFailure: LibraryBoundaryFailure | null;
