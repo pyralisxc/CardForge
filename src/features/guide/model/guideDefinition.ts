@@ -17,13 +17,9 @@ export const GUIDE_STEPS = [
   },
   {
     id: 'open-set', place: 'desk', title: 'Explore your Set',
-    action: 'Double-click or double-tap your Set to open it.',
-    done: 'You are inside your Set. Each card is one row of the deck.',
+    action: 'Press Open on your Set.',
+    done: 'You are inside your Set.',
     path: ['set.open'],
-    look: [
-      { target: 'set.cards', title: 'Your 52 cards', line: 'Each card is one row of the deck.' },
-      { target: 'set.bar', title: 'Your tools', line: 'Edit, Design, Generate and Output live in this bar.' },
-    ],
   },
   {
     id: 'edit-card', place: 'set', title: 'Change a card',
@@ -95,8 +91,6 @@ export interface GuideStep {
   deeper?: { guide: string };
   /** Other places lit together with the control (the card being changed). Each shows only while on screen. */
   also?: readonly GuideTargetId[];
-  /** Look-only beats shown after the step is done: spotlight a place, one line, Next. They complete nothing. */
-  look?: readonly { target: GuideTargetId; title: string; line: string }[];
   where?: string;
   /** Where the step's controls live, so choosing the step can take the person there: the Desk, or inside their Set. */
   place?: 'desk' | 'set';

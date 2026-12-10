@@ -163,7 +163,6 @@ export function DeskWorkObject(props: DeskWorkObjectProps) {
         if (intent === 'open') { event.preventDefault(); openSet(); }
         else if (intent === 'select' || intent === 'select-additive') { event.preventDefault(); props.onSelect(props.item, { additive: props.arrangeMode || intent === 'select-additive' }); }
       }}
-      data-guide-anchor={props.item.references.localSetId ? 'set.open' : undefined}
       aria-label={`${props.selected ? 'Selected' : 'Select'} ${props.item.name}. Drag to move; press Enter to open.`}
     >
       <div className={styles.workVisual} data-desk-set-stack data-card-face={face}>{props.preview(face)}</div>
@@ -177,6 +176,8 @@ export function DeskWorkObject(props: DeskWorkObjectProps) {
     {props.focused ? props.focusedSurface : <>
       {props.canFlip ? <button type="button" className={styles.deskTileFlip} onClick={() => props.artifactIds.forEach((id) => setFace(id, face === 'front' ? 'back' : 'front'))} aria-label={`Show ${face === 'front' ? 'back' : 'front'} of ${props.item.name}`} title={`Show ${face === 'front' ? 'back' : 'front'}`}><RefreshCcw size={15} aria-hidden="true" /></button> : null}
       <div className={styles.tileActions}>
+        {/* A visible way in for touch and new people; double-click and Enter still open it too. The set- id lets a touch on the Desk reach it (spatial-viewport keeps those buttons tappable). */}
+        {props.item.references.localSetId ? <button id={`set-open-${props.item.id}`} type="button" className={`${styles.iconButton} ${styles.tileOpen} ${tileActionClassName}`} onClick={openSet} aria-label={`Open ${props.item.name}`} title="Open Set" data-guide-anchor="set.open"><span aria-hidden="true">Open</span></button> : null}
         <DropdownMenu onOpenChange={selectMenuTarget}>
           <DropdownMenuTrigger asChild><button id={`set-info-${props.item.id}`} type="button" className={`${styles.iconButton} ${tileActionClassName}`} aria-label={`Actions for ${props.item.name}`} title="Actions"><MoreHorizontal size={15} aria-hidden="true" /></button></DropdownMenuTrigger>
           <DropdownMenuContent align="end" aria-label={`Actions for ${props.item.name}`}>

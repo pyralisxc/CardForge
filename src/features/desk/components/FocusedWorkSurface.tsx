@@ -83,6 +83,8 @@ export interface FocusedWorkSurfaceProps {
   onDesignArtifact: (card: DisplayCard, face: CardFace) => void;
   onDuplicateSelected: () => void;
   onReviseSelected: () => void;
+  /** Opens one card in the card editor, like Edit in the bar above. */
+  onEditCard: (cardId: string) => void;
   onDeleteSelected: () => void;
   onSetCardsTag: (cardIds: string[], tagId: string, applied: boolean) => void;
   onTagDraftChange: (value: string) => void;
@@ -141,7 +143,10 @@ export function FocusedWorkSurface(props: FocusedWorkSurfaceProps) {
             style={{ flex: '1 1 auto' }}
           >
             <span role="status" className={styles.selectionCount}>{props.selectedCards.length === 1 ? `${getCardTitle(props.selectedCards[0]!, 0)} selected` : `${props.selectedCards.length} Artifacts selected`}{props.selectionScope.hidden ? ` · ${props.selectionScope.hidden} hidden by current filters; actions apply to the full selection` : ''}</span>
-            <Button type="button" size="sm" variant="outline" className="shrink-0" onClick={props.onReviseSelected}><Pencil className="mr-1.5 h-4 w-4" />Edit selected</Button>
+            {/* One card opens in the card editor; several open together for a shared revision. */}
+            {props.selectedCards.length === 1
+              ? <Button type="button" size="sm" variant="outline" className="shrink-0" data-guide-anchor="card.edit" onClick={() => props.onEditCard(props.selectedCards[0]!.uniqueId)}><Pencil className="mr-1.5 h-4 w-4" />Edit</Button>
+              : <Button type="button" size="sm" variant="outline" className="shrink-0" onClick={props.onReviseSelected}><Pencil className="mr-1.5 h-4 w-4" />Edit selected</Button>}
             <Button type="button" size="icon" variant="ghost" className="shrink-0" onClick={() => props.onSelectionChange([])} aria-label="Clear Artifact selection" title="Clear selection"><X className="h-4 w-4" /></Button>
             <div className={styles.selectionDesktopActions}>
               {props.selectionScope.hidden ? <Button type="button" size="sm" variant="ghost" className="shrink-0" onClick={() => props.onSelectionChange((current) => current.filter((id) => props.visibleCards.some((card) => card.uniqueId === id)))}>Clear hidden selection</Button> : null}

@@ -12,8 +12,8 @@ import {
   type GuideState,
 } from '../model/guideProgress';
 
-type GuideView = { justDone: GuideStepId | null; look: { stepId: GuideStepId; index: number } | null; focus: GuideStepId | null; list: boolean };
-const EMPTY_VIEW: GuideView = { justDone: null, look: null, focus: null, list: false };
+type GuideView = { justDone: GuideStepId | null; focus: GuideStepId | null; list: boolean };
+const EMPTY_VIEW: GuideView = { justDone: null, focus: null, list: false };
 /** What the Guide was showing, kept for this browser tab so a remounted Desk picks up where it was. */
 const retainedView = new Map<string, GuideView>();
 
@@ -39,10 +39,6 @@ export interface GuideController {
   restart: () => void;
   /** The step just finished: one Done line above whatever comes next. Nothing to press. */
   justDone: GuideStepId | null;
-  /** The look-only beat being shown after a finished step, or null. */
-  look: { stepId: GuideStepId; index: number } | null;
-  lookNext: (beats: number) => void;
-  lookBack: () => void;
   start: () => void;
   declineWelcome: () => void;
   openPanel: () => void;
@@ -124,12 +120,9 @@ export function useGuide({ scope, canInvite, hasSet = null, navigate }: {
   const complete = useCallback((id: GuideStepId) => {
     const before = latest.current;
     // The Done line is for a step in the guide the person is following, finished for the first time.
-    // Its look-only beats follow only when the person was on that step, not while they chose another one.
     if (before.welcome === 'started' && before.steps[id] !== 'done' && getGuideStepIds(before.current).some((stepId) => stepId === id)) {
-      setView((current) => {
-        const following = current.focus === null || current.focus === id;
-        return { ...current, justDone: id, focus: current.focus === id ? null : current.focus, look: following && getGuideStep(id)?.look?.length ? { stepId: id, index: 0 } : current.look };
-      });
+      // The spotlight moves straight on to the next step; nothing to press.
+      setView((current) => ({ ...current, justDone: id, focus: current.focus === id ? null : current.focus }));
     }
     apply((current) => completeStep(current, id));
   }, [apply, setView]);
@@ -147,7 +140,7 @@ export function useGuide({ scope, canInvite, hasSet = null, navigate }: {
 
   const goTo = useCallback((id: GuideStepId) => {
     const step = getGuideStep(id);
-    setView((current) => ({ ...current, focus: id, list: false, justDone: null, look: null }));
+    setView((current) => ({ ...current, focus: id, list: false, justDone: null }));
     apply((current) => setGuideOpen(current, true));
     // Already in view: spotlight it where it is. Otherwise the host takes the person there.
     if (step && (step.href ? window.location.pathname !== new URL(step.href, window.location.href).pathname : !isGuidePathOnScreen(step.path, step.prefer))) navigateRef.current?.(step);
@@ -160,14 +153,11 @@ export function useGuide({ scope, canInvite, hasSet = null, navigate }: {
     stepId,
     chosen: focus !== null,
     listOpen: view.list,
-    showList: () => setView((current) => ({ ...current, list: true, justDone: null, look: null })),
+    showList: () => setView((current) => ({ ...current, list: true, justDone: null })),
     goTo,
     resume: () => setView((current) => ({ ...current, focus: null, list: false })),
     restart: () => { setView(() => EMPTY_VIEW); apply((current) => restartGuide(current)); },
     justDone: view.justDone,
-    look: view.look,
-    lookNext: (beats) => setView((current) => ({ ...current, look: current.look && current.look.index + 1 < beats ? { ...current.look, index: current.look.index + 1 } : null })),
-    lookBack: () => setView((current) => ({ ...current, look: current.look && current.look.index > 0 ? { ...current.look, index: current.look.index - 1 } : current.look })),
     start: () => apply(startGuide),
     declineWelcome: () => apply(dismissWelcome),
     openPanel: () => apply((current) => setGuideOpen(current, true)),

@@ -313,8 +313,8 @@ for (const surface of ['desk', 'library', 'library-edit'] as const) {
         // The first handoff must leave the loaded Set ready to edit, not just
         // add a new row that needs another trip through Library.
         await page.getByRole('button', { name: 'Scale Card 0001. Scale Fixture Template', exact: true }).click();
-        await page.getByRole('button', { name: 'Edit selected', exact: true }).click();
-        await expect(page.getByRole('textbox', { name: 'Artwork (Image URL or Upload)', exact: true })).toBeEditable();
+        await page.getByRole('button', { name: 'Edit', exact: true }).click();
+        await expect(page.locator('[data-artifact-edit-workspace]')).toBeVisible();
       }
     }
     await expect(page.getByRole('region', { name: 'Locations & connections', exact: true })).toHaveCount(0);

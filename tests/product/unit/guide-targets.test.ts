@@ -40,9 +40,11 @@ describe('guide targets', () => {
 
   it('Show me points at the furthest control of the path that is on screen, then at what holds it', () => {
     expect(showMeCandidates(['set.new', 'set.starter'])).toEqual(['set.starter', 'set.new']);
-    expect(showMeCandidates(['set.more', 'keep.copy'])).toEqual(['keep.copy', 'set.more', 'set.back']);
-    expect(showMeCandidates(['output.open'])).toEqual(['output.open', 'set.more', 'set.back']);
+    expect(showMeCandidates(['set.more', 'keep.copy'])).toEqual(['keep.copy', 'set.more', 'set.back', 'set.open']);
+    expect(showMeCandidates(['output.open'])).toEqual(['output.open', 'set.more', 'set.back', 'set.open']);
     expect(showMeCandidates(['template.design'])).toEqual(['template.design', 'actions.more']);
+    // A step inside a Set, seen from the Desk, lights the Set's Open button first.
+    expect(showMeCandidates(['card.pick', 'card.edit'])).toEqual(['card.edit', 'card.pick', 'set.open']);
   });
 
   it('the Guide feature never imports the app shell', () => {

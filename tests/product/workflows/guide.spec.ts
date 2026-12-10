@@ -102,6 +102,7 @@ for (const { name, use } of viewports) {
       // Opens on the first unfinished step and lights the Set to open.
       await expect(panel).toContainText('Explore your Set');
       await expect(page.locator('[data-guide-highlighted]')).toHaveAttribute('data-guide-anchor', 'set.open');
+      await expect(panel).toContainText('Press Open on your Set.');
       // The card never sits over the status row or a phone's bottom bar, so its buttons and the chips stay reachable.
       await expect.poll(async () => {
         const [card, status] = await Promise.all([panel.boundingBox(), page.locator('[data-environment-status-items]').boundingBox()]);
