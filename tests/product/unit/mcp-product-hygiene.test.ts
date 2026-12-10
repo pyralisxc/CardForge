@@ -43,6 +43,7 @@ describe('CardForge MCP contract', () => {
       'create_editable_template',
       'delete_card_set',
       'delete_cards',
+      'find_in_library',
       'get_agent_install_status',
       'get_card_generation_contract',
       'get_cardforge_capabilities',
