@@ -16,7 +16,7 @@ import {
   type SiteContentBlock,
 } from '@/features/public-site/server';
 import { publishLegalDocument, revalidateLegalDocumentCache } from '@/features/legal/server';
-import { updateRoadmapSettings, updateRoadmapAdminItemStatus, updateRoadmapItemDetails, saveWebsiteRelease } from '@/features/roadmap/server';
+import { createContributorRoadmapItem, deleteContributorRoadmapItem, updateRoadmapSettings, updateRoadmapAdminItemStatus, updateRoadmapItemDetails, saveWebsiteRelease } from '@/features/roadmap/server';
 import { recordOwnerActivity } from './ownerActivityStore';
 import { updateBusinessIdentity, revalidatePublicIdentityCache } from '@/features/business-identity/server';
 import { updateFounderProfile, revalidateFounderProfile } from '@/features/public-site/server';
@@ -277,6 +277,15 @@ export const publishOwnerRoadmapStatus = async ({ actor, input }: { actor: Owner
 export const publishOwnerRoadmapDetails = async ({ actor, input }: { actor: OwnerCommandActor; input: Parameters<typeof updateRoadmapItemDetails>[0] }) => (
   finalizeOwnerPublication({ actor, value: await updateRoadmapItemDetails(input), action: 'roadmap.item.details.update', targetType: 'roadmap_item', targetId: String(input.itemId),
     summary: 'Updated roadmap item details.', subject: 'Roadmap item', refreshSteps: [{ label: 'roadmap-page', run: () => revalidatePath('/roadmap') }] })
+);
+
+export const publishOwnerRoadmapCreate = async ({ actor, input }: { actor: OwnerCommandActor; input: Parameters<typeof createContributorRoadmapItem>[0] }) => (
+  finalizeOwnerPublication({ actor, value: await createContributorRoadmapItem(input), action: 'roadmap.item.create', targetType: 'roadmap_item', targetId: 'new',
+    summary: 'Created an official roadmap item.', subject: 'Roadmap item', refreshSteps: [{ label: 'roadmap-page', run: () => revalidatePath('/roadmap') }] })
+);
+export const publishOwnerRoadmapDelete = async ({ actor, itemId, userId }: { actor: OwnerCommandActor; itemId: string; userId: string }) => (
+  finalizeOwnerPublication({ actor, value: await deleteContributorRoadmapItem({ userId, itemId }), action: 'roadmap.item.delete', targetType: 'roadmap_item', targetId: itemId,
+    summary: 'Deleted a roadmap item.', subject: 'Roadmap item', refreshSteps: [{ label: 'roadmap-page', run: () => revalidatePath('/roadmap') }] })
 );
 
 export const publishOwnerWebsiteRelease = async ({actor,input}:{actor:OwnerCommandActor;input:unknown}) => {
