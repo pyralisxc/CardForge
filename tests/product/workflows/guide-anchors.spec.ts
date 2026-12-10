@@ -47,4 +47,71 @@ test.describe('Guide anchors on desktop', () => {
     await expect(page.locator('[data-artifact-edit-workspace]')).toBeVisible();
     journey.assertClean();
   });
+
+  test('@golden the Edit step follows you into the editor: fields first, then Save & Done once something changed', async ({ page }) => {
+    test.setTimeout(120_000);
+    const journey = watchJourney(page);
+    await seedGuestScaleWorkspace(page, 100, { cardLimit: 2, exportSample: true });
+    await page.goto('/account', { waitUntil: 'domcontentloaded' });
+    await chip(page).click();
+    const panel = page.getByRole('complementary', { name: 'CardForge Guide', exact: true });
+    await panel.getByRole('button', { name: 'Skip', exact: true }).click(); // start-deck
+    await openScaleSet(page, 100);
+    await page.locator('button[data-artifact-id="scale-card-1"]').focus();
+    await page.keyboard.press('Enter');
+    await page.locator('[data-desk-context-rail]').getByRole('button', { name: 'Edit', exact: true }).click();
+    const editor = page.locator('[data-artifact-edit-workspace]');
+    const inside = async (target: ReturnType<Page['locator']>) => {
+      const [outline, box] = await Promise.all([page.locator('[data-guide-outline]').boundingBox(), target.boundingBox()]);
+      return Boolean(outline && box && outline.x <= box.x && outline.y <= box.y && outline.x + outline.width >= box.x + box.width && outline.y + outline.height >= box.y + box.height);
+    };
+    await expect(panel).toContainText('Change a field, then save.');
+    await expect.poll(() => inside(page.getByRole('complementary', { name: 'Artifact field inspector' }))).toBe(true);
+    await editor.getByRole('button', { name: 'All fields', exact: true }).click();
+    await editor.getByRole('textbox', { name: /Card title|Card name/i }).first().fill('My first card');
+    await expect.poll(() => inside(editor.getByRole('button', { name: 'Save & Done', exact: true }))).toBe(true);
+    journey.assertClean();
+  });
+
+  test('@golden after Explore is done, two look-only beats spotlight the cards and the tool bar, then the guide moves on', async ({ page }) => {
+    test.setTimeout(120_000);
+    const journey = watchJourney(page);
+    await seedGuestScaleWorkspace(page, 100, { emptyDesk: true });
+    await page.goto('/account', { waitUntil: 'domcontentloaded' });
+    await page.getByRole('complementary', { name: 'Welcome to your Desk', exact: true }).getByRole('button', { name: 'Start the Guide', exact: true }).click();
+    const panel = page.getByRole('complementary', { name: 'CardForge Guide', exact: true });
+    await panel.getByRole('button', { name: 'Skip', exact: true }).click(); // create the 52 card Set: not part of this check
+    await page.getByRole('button', { name: 'Create your first Set', exact: true }).click();
+    await page.getByRole('button', { name: 'Fresh Set', exact: true }).click();
+    await page.getByRole('textbox', { name: 'Set name', exact: true }).fill('Look around');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    // Opening a Set finishes Explore (the Guide panel itself lives on the Desk overview); Next walks the look-only beats.
+    await page.getByRole('button', { name: 'Back to Desk', exact: true }).click();
+    await expect(panel).toContainText('Done: Explore your Set');
+    await panel.getByRole('button', { name: 'Next', exact: true }).click();
+    await expect(panel).toContainText('Your 52 cards');
+    await panel.getByRole('button', { name: 'Next', exact: true }).click();
+    await expect(panel).toContainText('Your tools');
+    await panel.getByRole('button', { name: 'Got it', exact: true }).click();
+    await expect(panel).toContainText('Change a card');
+    journey.assertClean();
+  });
+
+  test('@golden the Export step follows you into Output and spotlights the download', async ({ page }) => {
+    test.setTimeout(120_000);
+    const journey = watchJourney(page);
+    await seedGuestScaleWorkspace(page, 100, { cardLimit: 2, exportSample: true });
+    await page.goto('/account', { waitUntil: 'domcontentloaded' });
+    await chip(page).click();
+    const panel = page.getByRole('complementary', { name: 'CardForge Guide', exact: true });
+    await panel.getByRole('button', { name: 'Skip', exact: true }).click(); // create the 52 card Set
+    await openScaleSet(page, 100); // completes Explore
+    // Pressed from the keyboard: the mouse click that opened the Set leaves the next pointer click on the panel unreliable in this helper.
+    await panel.getByRole('button', { name: 'Skip', exact: true }).focus(); // change a card
+    await page.keyboard.press('Enter');
+    await page.locator('[data-desk-context-rail]').getByRole('button', { name: 'Output', exact: true }).click();
+    await expect(panel).toContainText('Pick a file type, then download.');
+    await expect(page.locator('[data-guide-outline]')).toBeVisible();
+    journey.assertClean();
+  });
 });

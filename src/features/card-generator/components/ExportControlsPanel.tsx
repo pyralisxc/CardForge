@@ -449,6 +449,7 @@ export function ExportControlsPanel({
                 <p className="text-xs text-muted-foreground">
                   Your browser controls printing or saving a PDF. Check paper size, margins and scale in its dialog.
                 </p>
+                <div data-guide-anchor="output.export">
                 <NativePrintButton
                   cards={generatedDisplayCards}
                   paper={selectedPaperSize}
@@ -462,6 +463,7 @@ export function ExportControlsPanel({
                   beforeExport={beforeExport}
                   layout={pdfLayout}
                 />
+                </div>
               </>
             ) : (
               <>
@@ -691,6 +693,7 @@ export function ExportControlsPanel({
                 ) : null}
                 <Button
                   className="w-full gap-2"
+                  data-guide-anchor="output.export"
                   disabled={
                     exportsDisabled ||
                     Boolean(layoutError) ||

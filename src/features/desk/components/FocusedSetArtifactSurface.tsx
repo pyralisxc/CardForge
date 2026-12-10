@@ -922,6 +922,7 @@ export function FocusedSetArtifactSurface({
         tabIndex={-1}
         className={styles.contentStage}
         data-desk-artifact-stage
+        data-guide-anchor="set.cards"
         data-set-spatial-stage
         data-scene-viewport
         data-arrangement={organization.arrangement}

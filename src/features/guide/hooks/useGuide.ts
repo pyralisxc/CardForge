@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { readProjectPreferenceSafely, updateProjectPreference } from '@/features/project/client/persistence-preferences';
 import { subscribeToGuideSteps } from '../lib/guideEvents';
-import { getGuideStepIds, hasGuide, type GuideId, type GuideStepId } from '../model/guideDefinition';
+import { getGuideStep, getGuideStepIds, hasGuide, type GuideId, type GuideStepId } from '../model/guideDefinition';
 import {
   INITIAL_GUIDE_STATE, backFromDeeper, completeStep, goDeeper, dismissWelcome, parseGuideState, reopenStep, selectGuide, skipStep, startGuide,
   type GuideState,
@@ -20,7 +20,13 @@ export interface GuideController {
   /** Steps the person just finished and has not moved on from: the coach card shows their Done lines and Next. */
   justDone: GuideStepId[];
   /** Next: leave the Done line for the following step. */
+  /** The look-only beat being shown after a finished step (spotlight a place, one line, Next), or null. */
+  look: { stepId: GuideStepId; index: number } | null;
+  /** Next: leave the Done line; walks into the finished step's look-only beats when it has any. */
   next: () => void;
+  /** Next on a look-only beat: the following beat, or the end of them. */
+  lookNext: (beats: number) => void;
+  lookBack: () => void;
   start: () => void;
   declineWelcome: () => void;
   openPanel: () => void;
@@ -46,6 +52,7 @@ export function useGuide({ scope, canInvite }: { scope: string; canInvite: boole
   const [readable, setReadable] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
   const [justDone, setJustDone] = useState<GuideStepId[]>([]);
+  const [look, setLook] = useState<{ stepId: GuideStepId; index: number } | null>(null);
   const latest = useRef(state);
   latest.current = state;
 
@@ -54,6 +61,7 @@ export function useGuide({ scope, canInvite }: { scope: string; canInvite: boole
     setReadable(false);
     setPanelOpen(false);
     setJustDone([]);
+    setLook(null);
     void readProjectPreferenceSafely<unknown>(key).then((result) => {
       if (cancelled || result.kind === 'unavailable') return;
       setState(result.kind === 'available' ? parseGuideState(result.value) : INITIAL_GUIDE_STATE);
@@ -80,7 +88,14 @@ export function useGuide({ scope, canInvite }: { scope: string; canInvite: boole
     welcomeVisible: readable && canInvite && state.welcome === 'pending',
     panelOpen,
     justDone,
-    next: () => setJustDone([]),
+    look,
+    next: () => {
+      const stepId = justDone.find((id) => getGuideStep(id)?.look?.length);
+      setJustDone([]);
+      setLook(stepId ? { stepId, index: 0 } : null);
+    },
+    lookNext: (beats) => setLook((current) => current && current.index + 1 < beats ? { ...current, index: current.index + 1 } : null),
+    lookBack: () => setLook((current) => current && current.index > 0 ? { ...current, index: current.index - 1 } : current),
     start: () => { apply(startGuide); setPanelOpen(true); },
     declineWelcome: () => apply(dismissWelcome),
     openPanel: () => setPanelOpen(true),
@@ -88,8 +103,8 @@ export function useGuide({ scope, canInvite }: { scope: string; canInvite: boole
     complete,
     goDeeper: (guide, from) => { if (hasGuide(guide)) { setJustDone([]); apply((current) => goDeeper(current, guide, from)); } },
     backFromDeeper: () => { setJustDone([]); apply(backFromDeeper); },
-    select: (id) => { setJustDone([]); apply((current) => selectGuide(current, id)); },
+    select: (id) => { setJustDone([]); setLook(null); apply((current) => selectGuide(current, id)); },
     skip: (id) => apply((current) => skipStep(current, id)),
     reopen: (id) => apply((current) => reopenStep(current, id)),
-  }), [apply, canInvite, complete, justDone, panelOpen, readable, state]);
+  }), [apply, canInvite, complete, justDone, panelOpen, readable, state, look]);
 }
