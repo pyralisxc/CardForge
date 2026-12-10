@@ -252,6 +252,7 @@ function DeskContent({
     endDeskDrag,
     endDeskMarquee,
     focusWork,
+    resumeArtifactInFocusedSet,
     focusArtifactContext,
     focusedCards,
     focusedItem,
@@ -506,6 +507,19 @@ function DeskContent({
     setDesignIntent(null);
     closeContextStudio();
   };
+  // Resume a draft card in place: stay on this Desk (no remount, camera and
+  // selection kept) and only fall back to a URL when its Set isn't loaded here.
+  const resumeArtifactDraft = () => {
+    const session = artifactEditSession;
+    if (!session) return;
+    const item = workItems.find((candidate) => candidate.references.localSetId === session.setId);
+    if (!item) {
+      projection.router.push(`/account?${new URLSearchParams({ focus: `set:${session.setId}`, artifact: session.card.uniqueId })}`);
+      return;
+    }
+    if (focusedLocalSetId !== session.setId && focusWork(item).kind === 'cancelled') return;
+    resumeArtifactInFocusedSet(session.card.uniqueId);
+  };
   const closeActiveTool = () => {
     if (storageOpen) { setStorageOpen(false); return; }
     if (remoteWorkspaceItem) { closeRemoteWorkspace(); return; }
@@ -636,7 +650,7 @@ function DeskContent({
             compactLabel="Resume draft"
             tone="warning"
             title={`Return to your unsaved card in ${artifactEditItem?.name ?? 'its Set'}`}
-            onClick={() => projection.router.push(`/account?${new URLSearchParams({ focus: `set:${artifactEditSession.setId}`, artifact: artifactEditSession.card.uniqueId })}`)}
+            onClick={resumeArtifactDraft}
           /> : null}
           <EnvironmentStatus label={storageStatusLabel} compactLabel={storageHasIssue ? 'Check storage' : storageNeedsAttention ? 'Checking storage' : 'Storage'} icon={HardDrive} tone={storageNeedsAttention ? 'warning' : 'success'} onClick={() => setStorageOpen(true)} title="Open Locations & connections" />
           <EnvironmentStatus label={projection.isLoading ? 'Refreshing workspace' : `${visibleWork.length} visible work`} compactLabel={projection.isLoading ? 'Refreshing' : `${visibleWork.length} visible`} tone={projection.isLoading ? 'warning' : 'neutral'} />

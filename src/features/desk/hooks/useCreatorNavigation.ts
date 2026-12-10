@@ -345,6 +345,21 @@ export function useCreatorNavigation({ initialFocusedWorkId, initialFocusedArtif
     applySnapshot(next);
   }, [applySnapshot, pushSnapshot, replaceSnapshot]);
 
+  /** Focus an Artifact in the Set that is focused now (also right after focusWorkContext in the same handler). */
+  const resumeArtifactInFocusedSet = useCallback((artifactId: string) => {
+    const current = currentRef.current;
+    if (!current.session.focusPath.setId) return false;
+    const next: CreatorHistorySnapshot = {
+      ...current,
+      inspectorWorkId: null,
+      session: focusCreatorArtifact(current.session, artifactId),
+    };
+    replaceSnapshot(current);
+    pushSnapshot(next);
+    applySnapshot(next);
+    return true;
+  }, [applySnapshot, pushSnapshot, replaceSnapshot]);
+
   const focusArtifactContext = useCallback((nextSession: CreatorInteractionSession) => {
     const current = currentRef.current;
     const artifactId = nextSession.focusPath.artifactId;
@@ -483,6 +498,7 @@ export function useCreatorNavigation({ initialFocusedWorkId, initialFocusedArtif
     dirtyCloseToDesk,
     focusArtifactContext,
     focusWorkContext,
+    resumeArtifactInFocusedSet,
     focusedWorkId,
     inspectorWorkId,
     interactionSession,
