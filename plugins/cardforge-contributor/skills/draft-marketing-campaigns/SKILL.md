@@ -19,6 +19,7 @@ Use this skill when a Contributor wants to promote their CardForge work. You can
 - `create_campaign_draft` saves a private draft. It needs a creation key of 16 to 160 characters that you keep: it is how an uncertain create is reconciled. Reuse the same key on retries.
 - `get_campaign_draft` before every edit (exact id), then `save_campaign_draft` with the exact `expectedVersion`. A conflict means read again; never overwrite.
 - After an uncertain create, call `get_campaign_creation_receipt` with the original key before trying anything else.
+- `delete_campaign_draft` (exact id + `expectedVersion`) deletes one of your OWN unsent drafts. It is a soft delete (status becomes `cancelled`). Only when the user asks, after confirming which draft; submitted or approved campaigns are refused. Repeating it is harmless.
 - `list_campaign_drafts` shows your own drafts (Owners see more under their broader authority).
 
 ## Hand-off

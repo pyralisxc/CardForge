@@ -1,8 +1,8 @@
 import { AccountToolAccessError, getAccountToolAccessForUserId } from '@/features/account/server';
 import { ContributorAccessError, readContributorCapabilities, requireContributionScope, type ContributorAccess } from '@/features/contributor-access/server';
 import { consumeRateLimit, RateLimitExceededError } from '@/infrastructure/security/abuseProtection';
-import { campaignDraftListInput, campaignDraftExactInput, campaignDraftReceiptInput, campaignDraftCreateInput, campaignDraftSaveInput, campaignPlanningResult, campaignDraftReadResult, campaignDraftPage } from '../campaignDraftContract';
-import { getAllowedCampaignActions, commitSocialCampaignDraft, commitSocialCampaignDraftSave, listSocialCampaigns } from './campaignStore';
+import { campaignDraftListInput, campaignDraftExactInput, campaignDraftReceiptInput, campaignDraftCreateInput, campaignDraftSaveInput, campaignDraftDeleteInput, campaignPlanningResult, campaignDraftReadResult, campaignDraftPage } from '../campaignDraftContract';
+import { getAllowedCampaignActions, commitSocialCampaignDraft, commitSocialCampaignDraftSave, listSocialCampaigns, cancelSocialCampaign } from './campaignStore';
 import { getCampaignRecord, requireMarketingContentDatabase, MarketingContentStoreError } from './storeShared';
 import { canSaveCampaignDraft, type MarketingContentPackage } from '../model';
 async function accessFor(actorUserId:string):Promise<ContributorAccess> {
@@ -46,3 +46,20 @@ async function mutate(actorUserId:string,input:unknown,save:boolean){
 }
 export const createCampaignDraft=(actorUserId:string,input:unknown)=>mutate(actorUserId,input,false);
 export const saveCampaignDraft=(actorUserId:string,input:unknown)=>mutate(actorUserId,input,true);
+
+/**
+ * Soft-deletes the caller's own unsent draft by moving it to the existing `cancelled` status.
+ * Owner authority does not widen this tool: only the caller's own packages, only draft/changes_requested.
+ * Repeating it on an already-cancelled own draft is a no-op success; the version guard matches Save.
+ */
+export async function deleteCampaignDraft(actorUserId:string,input:unknown){
+ const access=await accessFor(actorUserId),parsed=campaignDraftDeleteInput.safeParse(input);if(!parsed.success)throw invalid();
+ const {campaignId,expectedVersion}=parsed.data,campaign=await readDraftCampaign(campaignId,access);
+ if(campaign.contributorId!==access.user.id)throw new MarketingContentStoreError('You can only delete your own campaign drafts.',403);
+ if(campaign.status==='cancelled')return{campaignId,status:'cancelled' as const,version:campaign.version,alreadyDeleted:true,warning:'Already deleted. No change was made.'};
+ if(!['draft','changes_requested'].includes(campaign.status))throw new MarketingContentStoreError(`A ${campaign.status} campaign was already sent for review and cannot be deleted here.`,409);
+ if(campaign.version!==expectedVersion)throw new MarketingContentStoreError('This campaign changed elsewhere. Read it again before deleting.',409);
+ await consumeCampaignMutationLimit(access.user.id);
+ const changed=await cancelSocialCampaign(access,campaignId,expectedVersion,'Deleted by author');
+ return{campaignId,status:'cancelled' as const,version:changed.campaign.version,alreadyDeleted:false,warning:'Deleted as a soft delete (status cancelled); the record is kept and can still appear when listing by status cancelled.'};
+}

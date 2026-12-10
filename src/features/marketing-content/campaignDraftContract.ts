@@ -19,3 +19,7 @@ export const campaignDraftPage = z.object({campaigns:z.array(campaign),nextCurso
 export const campaignDraftCreationReceipt = z.object({campaignId:uuid.nullable(),campaign:campaign.nullable(),found:z.boolean(),warning:z.string()}).strict();
 export const campaignPlanningResult = z.object({campaigns:z.array(z.object({id:uuid,name:z.string(),audienceKey:z.enum(['tabletop-designers','deck-creators','small-publishers','educators-facilitators']),status:z.enum(['planning','active','paused','completed','cancelled']),version}).strict())}).strict();
 export const campaignDraftMutationResult = z.object({campaignId:uuid.nullable(),campaign:campaign.nullable(),canSave:z.boolean(),receipt:z.object({outcome:z.enum(['identity_acknowledged','committed','uncertain']),committed:z.boolean().nullable(),identityAcknowledged:z.boolean(),acknowledgedVersion:version.nullable(),readbackComplete:z.boolean(),warnings:z.array(z.string()),retryable:z.literal(false),nextAction:z.enum(['read','none'])}).strict()}).strict();
+
+/** Own-draft delete: soft delete via the existing `cancelled` status; the version guard matches Save. */
+export const campaignDraftDeleteInput = z.object({campaignId:uuid,expectedVersion:version}).strict();
+export const campaignDraftDeleteResult = z.object({campaignId:uuid,status:z.literal('cancelled'),version,alreadyDeleted:z.boolean(),warning:z.string()}).strict();

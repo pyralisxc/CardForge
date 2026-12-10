@@ -7,6 +7,7 @@ import { ContributorAccessError } from '@/features/contributor-access/server';
 import { McpUsageStoreError } from '@/features/mcp-usage/server';
 import { PersonalLibraryStoreError } from '@/features/personal-library/server';
 import { ProjectStorageProviderError } from '@/features/project/server';
+import { RoadmapStoreError } from '@/features/roadmap/server';
 import { StudioDocumentStoreError } from './StudioDocumentStoreError';
 import {
   RateLimitExceededError,
@@ -22,6 +23,7 @@ const isSafeMcpError = (error: unknown): error is Error => (
   || error instanceof AccountToolAccessError
   || error instanceof ContributorAccessError
   || error instanceof StudioDocumentStoreError
+  || error instanceof RoadmapStoreError
   || error instanceof RateLimitExceededError
   || error instanceof RateLimitUnavailableError
   || error instanceof McpUsageStoreError
