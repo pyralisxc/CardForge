@@ -12,6 +12,7 @@ import {
   type UpdateCheckIntervalSeconds,
 } from '@/features/project/client/editorPreferenceStorage';
 import { isStudioAutosaveDelaySeconds, type StudioAutosaveDelaySeconds } from '@/features/experience-settings/client';
+import { isMotionPreference, type MotionPreference } from '@/shared/motion';
 import {
   getProjectPersistenceScope,
   PROJECT_PERSISTENCE_SCOPE_CHANGE_EVENT,
@@ -28,6 +29,7 @@ const DEFAULT_EDITOR_PREFERENCES: EditorPreferences = {
   updateNotificationsEnabled: true,
   automaticUpdateChecks: true,
   updateCheckIntervalSeconds: 900,
+  motionPreference: 'system',
 };
 
 const snapshots = new Map<EditorPreferenceScope, EditorPreferences>();
@@ -157,6 +159,9 @@ export function useEditorPreferences(scope?: EditorPreferenceScope) {
   const setUpdateCheckIntervalSeconds = useCallback((value: UpdateCheckIntervalSeconds) => {
     if (isUpdateCheckInterval(value)) updatePreferences({ updateCheckIntervalSeconds: value });
   }, [updatePreferences]);
+  const setMotionPreference = useCallback((value: MotionPreference) => {
+    if (isMotionPreference(value)) updatePreferences({ motionPreference: value });
+  }, [updatePreferences]);
 
   return {
     ...preferences,
@@ -170,5 +175,6 @@ export function useEditorPreferences(scope?: EditorPreferenceScope) {
     setUpdateNotificationsEnabled,
     setAutomaticUpdateChecks,
     setUpdateCheckIntervalSeconds,
+    setMotionPreference,
   };
 }

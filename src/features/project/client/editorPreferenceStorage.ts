@@ -5,6 +5,7 @@ import {
 } from '../persistence/preferences';
 import { getProjectPersistenceScope } from '../persistence/projectPersistenceScope';
 import { isStudioAutosaveDelaySeconds, type StudioAutosaveDelaySeconds } from '@/features/experience-settings/client';
+import { isMotionPreference, type MotionPreference } from '@/shared/motion';
 
 const EDITOR_PREFERENCES_STORAGE_KEY = 'editor-preferences:v1';
 type EditorPreferenceScope = ReturnType<typeof getProjectPersistenceScope>;
@@ -22,6 +23,8 @@ export interface StoredEditorPreferences {
   updateNotificationsEnabled?: boolean;
   automaticUpdateChecks?: boolean;
   updateCheckIntervalSeconds?: UpdateCheckIntervalSeconds;
+  /** Workspace transitions; 'system' follows the device's reduced-motion setting. */
+  motionPreference?: MotionPreference;
 }
 
 export const DEFAULT_RICH_TEXT_HIGHLIGHT_COLOR = '#ffd700';
@@ -52,6 +55,7 @@ export const readEditorPreferenceStorage = async (
     updateNotificationsEnabled: stored.value?.updateNotificationsEnabled !== false,
     automaticUpdateChecks: stored.value?.automaticUpdateChecks !== false,
     updateCheckIntervalSeconds: isUpdateCheckInterval(stored.value?.updateCheckIntervalSeconds) ? stored.value.updateCheckIntervalSeconds : 900,
+    motionPreference: isMotionPreference(stored.value?.motionPreference) ? stored.value.motionPreference : 'system',
   };
 };
 
@@ -67,6 +71,7 @@ export const writeEditorPreferenceStorage = async (
     updateNotificationsEnabled: preferences.updateNotificationsEnabled !== false,
     automaticUpdateChecks: preferences.automaticUpdateChecks !== false,
     updateCheckIntervalSeconds: isUpdateCheckInterval(preferences.updateCheckIntervalSeconds) ? preferences.updateCheckIntervalSeconds : 900,
+    motionPreference: isMotionPreference(preferences.motionPreference) ? preferences.motionPreference : 'system',
   }, { suppressWriteErrors: false });
   publishChange(scope);
 };

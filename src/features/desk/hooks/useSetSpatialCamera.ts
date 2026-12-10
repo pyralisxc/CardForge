@@ -1,5 +1,6 @@
 "use client";
 
+import { cameraTravel, readActiveMotionProfile } from '@/shared/motion';
 import {
   useCallback,
   useEffect,
@@ -35,7 +36,6 @@ export interface SetCameraSnapshot {
 
 const MIN_ZOOM = 0.04;
 const MAX_ZOOM = 4;
-const TRAVEL_MS = 220;
 
 const clamp = (value: number, minimum: number, maximum: number) => Math.min(maximum, Math.max(minimum, value));
 const finite = (value: number, fallback = 0) => Number.isFinite(value) ? value : fallback;
@@ -112,17 +112,17 @@ export function useSetSpatialCamera({
   const animateTo = useCallback((target: SpatialCamera2D, nextMode: SetCameraMode, smooth: boolean) => {
     stopAnimation();
     setMode(nextMode);
-    const reducedMotion = typeof window !== 'undefined'
-      && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    if (!smooth || reducedMotion) {
+    const motion = readActiveMotionProfile();
+    if (!smooth || motion.reduced) {
       commitCamera(target);
       return;
     }
     const start = { ...cameraRef.current };
+    const travel = cameraTravel(motion, start.zoom, target.zoom);
     const startedAt = performance.now();
     const frame = (now: number) => {
-      const progress = clamp((now - startedAt) / TRAVEL_MS, 0, 1);
-      const eased = 1 - (1 - progress) ** 3;
+      const progress = clamp((now - startedAt) / Math.max(travel.durationMs, 1), 0, 1);
+      const eased = travel.ease(progress);
       commitCamera({
         x: start.x + (target.x - start.x) * eased,
         y: start.y + (target.y - start.y) * eased,

@@ -2066,15 +2066,16 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-
-  .artifactWorld {
-    animation: none;
-  }
-
-  .contentStage {
-    scroll-behavior: auto;
-  }
+  :global(:root:not([data-cf-motion="cinematic"], [data-cf-motion="snappy"])) .artifactWorld { animation: none; }
 }
+
+:global(:root[data-cf-motion="reduced"]) .artifactWorld { animation: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  :global(:root:not([data-cf-motion="cinematic"], [data-cf-motion="snappy"])) .contentStage { scroll-behavior: auto; }
+}
+
+:global(:root[data-cf-motion="reduced"]) .contentStage { scroll-behavior: auto; }
 .resultFilter {
   display: flex;
   min-height: 2.5rem;

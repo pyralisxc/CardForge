@@ -26,6 +26,7 @@ import {
   type SiteMediaAsset,
 } from '@/features/public-site/server';
 import { getPublicAppUrl } from '@/infrastructure/http/publicUrl';
+import { MotionPreferenceBridge } from '@/features/editor-preferences/client';
 
 export type CardForgeAppProviderScope = 'public' | 'shell' | 'studio';
 
@@ -76,6 +77,7 @@ export async function CardForgeAppProviders({
     return (
       <BrandPresentationProvider value={brand}>
         <PublicShareSettingsProvider settings={shareSettings}>
+          <MotionPreferenceBridge />
           {children}
           <Toaster />
         </PublicShareSettingsProvider>
@@ -86,6 +88,7 @@ export async function CardForgeAppProviders({
   if (scope === 'shell') {
     return (
       <BrandPresentationProvider value={brand}>
+        <MotionPreferenceBridge />
         {children}
         <Toaster />
       </BrandPresentationProvider>

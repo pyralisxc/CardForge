@@ -166,11 +166,15 @@
   box-shadow: 0 0 0 200vmax rgb(0 0 0 / 0.55);
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .outline {
-    animation: guide-outline-pulse 1.8s ease-in-out infinite;
-  }
+.outline {
+  animation: guide-outline-pulse 1.8s ease-in-out infinite;
 }
+
+@media (prefers-reduced-motion: reduce) {
+  :global(:root:not([data-cf-motion="cinematic"], [data-cf-motion="snappy"])) .outline { animation: none; }
+}
+
+:global(:root[data-cf-motion="reduced"]) .outline { animation: none; }
 
 @keyframes guide-outline-pulse {
   50% { border-color: color-mix(in srgb, var(--cf-accent-strong, currentColor) 45%, transparent); }

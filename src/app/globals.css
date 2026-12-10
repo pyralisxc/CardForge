@@ -615,3 +615,41 @@ html[data-site-inline-editing="true"] [data-site-navigation-id]:focus-visible {
   outline: 3px solid var(--public-brass, #d7a849);
   outline-offset: 5px;
 }
+
+/* Workspace motion language (mirrors src/shared/motion.ts). Zoom in = going
+   deeper, zoom out = folding back up a level, across = between sibling zones.
+   The workspace sets data-cf-motion on <html> from the person's preference. */
+:root {
+  --cf-motion-zoom-in: 420ms;
+  --cf-motion-zoom-out: 320ms;
+  --cf-motion-across: 240ms;
+  --cf-motion-fade: 160ms;
+  --cf-ease-zoom-in: cubic-bezier(0.22, 1, 0.36, 1);
+  --cf-ease-zoom-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --cf-zoom-recede-scale: 1.04;
+}
+
+:root[data-cf-motion="snappy"] {
+  --cf-motion-zoom-in: 280ms;
+  --cf-motion-zoom-out: 220ms;
+  --cf-motion-across: 160ms;
+  --cf-motion-fade: 120ms;
+}
+
+:root[data-cf-motion="reduced"] {
+  --cf-motion-zoom-in: 0ms;
+  --cf-motion-zoom-out: 0ms;
+  --cf-motion-across: 0ms;
+  --cf-motion-fade: 120ms;
+  --cf-zoom-recede-scale: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-cf-motion]) {
+    --cf-motion-zoom-in: 0ms;
+    --cf-motion-zoom-out: 0ms;
+    --cf-motion-across: 0ms;
+    --cf-motion-fade: 120ms;
+    --cf-zoom-recede-scale: 1;
+  }
+}
