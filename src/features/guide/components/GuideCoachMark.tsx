@@ -9,7 +9,7 @@ import styles from './GuideSurface.module.css';
 export const GUIDE_ANCHOR_ATTRIBUTE = 'data-guide-anchor';
 const HIGHLIGHTED_ATTRIBUTE = 'data-guide-highlighted';
 
-interface Frame { top: number; left: number; width: number; height: number }
+export interface Frame { top: number; left: number; width: number; height: number }
 
 export const findGuideAnchor = (id: string, prefer?: RegExp): HTMLElement | null => {
   let first: HTMLElement | null = null;
@@ -23,37 +23,38 @@ export const findGuideAnchor = (id: string, prefer?: RegExp): HTMLElement | null
   return first;
 };
 
-/** Show me points at the control the person can press now: the furthest step of the path that is on screen. */
-const findPathAnchor = (path: readonly GuideTargetId[], prefer?: Partial<Record<GuideTargetId, RegExp>>): HTMLElement | null => {
+/** The spotlight points at the control the person can press now: the furthest step of the path that is on screen. */
+const findPathAnchor = (path: readonly GuideTargetId[], prefer?: Partial<Record<GuideTargetId, RegExp>>): { element: HTMLElement; id: GuideTargetId } | null => {
   for (const id of showMeCandidates(path)) {
     const element = findGuideAnchor(id, prefer?.[id]);
-    if (element) return element;
+    if (element) return { element, id };
   }
   return null;
 };
 
 /**
- * Outlines the real control a Guide step names. It never captures input (the outline ignores pointer
+ * Spotlights the real control a Guide step names. It never captures input (the spotlight ignores pointer
  * events), follows scroll, resize and layout changes, and reports whether the anchor is on screen so
- * the panel can say where to go instead when it is not. Escape hides the outline for this step.
+ * the panel can say where to go instead when it is not. Escape hides the spotlight for this step.
  */
-export function useGuideAnchor(path: readonly GuideTargetId[] | undefined, enabled: boolean, prefer?: Partial<Record<GuideTargetId, RegExp>>): { visible: boolean; frame: Frame | null; hide: () => void } {
+export function useGuideAnchor(path: readonly GuideTargetId[] | undefined, enabled: boolean, prefer?: Partial<Record<GuideTargetId, RegExp>>): { visible: boolean; frame: Frame | null; matchedId: GuideTargetId | null; hide: () => void } {
   const [frame, setFrame] = useState<Frame | null>(null);
+  const [matchedId, setMatchedId] = useState<GuideTargetId | null>(null);
   const [hiddenFor, setHiddenFor] = useState<string | null>(null);
   const anchorId = path?.length ? path.join('>') : undefined;
   const hidden = hiddenFor === anchorId;
   const active = Boolean(anchorId) && enabled && !hidden;
 
-  // Pressing Show me again brings back an outline that was dismissed.
-  useEffect(() => { if (!enabled) setHiddenFor(null); }, [enabled]);
 
   useEffect(() => {
-    if (!active || !anchorId) { setFrame(null); return; }
+    if (!active || !anchorId) { setFrame(null); setMatchedId(null); return; }
     let raf = 0;
     let marked: HTMLElement | null = null;
     const measure = () => {
       raf = 0;
-      const element = findPathAnchor(path ?? [], prefer);
+      const found = findPathAnchor(path ?? [], prefer);
+      const element = found?.element ?? null;
+      setMatchedId((current) => current === (found?.id ?? null) ? current : found?.id ?? null);
       if (element !== marked) {
         marked?.removeAttribute(HIGHLIGHTED_ATTRIBUTE);
         element?.setAttribute(HIGHLIGHTED_ATTRIBUTE, 'true');
@@ -89,12 +90,16 @@ export function useGuideAnchor(path: readonly GuideTargetId[] | undefined, enabl
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, anchorId]);
 
-  return { visible: Boolean(frame), frame, hide: () => anchorId && setHiddenFor(anchorId) };
+  return { visible: Boolean(frame), frame, matchedId, hide: () => anchorId && setHiddenFor(anchorId) };
 }
 
-/** A soft outline around the anchor. Decorative: the panel text names the control for everyone. */
+/**
+ * The spotlight: the page dims everywhere except a cut-out around the real control (a huge shadow around
+ * the outline). It ignores pointer events, so the control and the rest of the page stay usable.
+ * Decorative: the popover text names the control for everyone.
+ */
 export function GuideOutline({ frame }: { frame: Frame }) {
-  const pad = 4;
+  const pad = 6;
   return <div
     className={styles.outline}
     aria-hidden="true"

@@ -40,7 +40,8 @@ for (const { name, use } of viewports) {
       const panel = page.getByRole('complementary', { name: 'CardForge Guide', exact: true });
       await expect(panel).toBeVisible();
       await expect(panel).toContainText('Guide · 0 of 7');
-      await panel.getByRole('button', { name: 'Skip this step', exact: true }).click();
+      await panel.getByRole('button', { name: 'Skip', exact: true }).click();
+      await panel.locator('details', { hasText: 'All steps' }).evaluate((element) => { (element as HTMLDetailsElement).open = true; });
       await expect(panel.getByRole('button', { name: 'Do it now', exact: true })).toBeVisible();
       await panel.getByRole('button', { name: 'Minimize the Guide', exact: true }).click();
       await expect(panel).toHaveCount(0);
@@ -52,6 +53,7 @@ for (const { name, use } of viewports) {
       await expect(welcome).toHaveCount(0);
       await chip(page).click();
       await expect(panel).toBeVisible();
+      await panel.locator('details', { hasText: 'All steps' }).evaluate((element) => { (element as HTMLDetailsElement).open = true; });
       await expect(panel.getByRole('button', { name: 'Do it now', exact: true })).toBeVisible();
       journey.assertClean();
     });
