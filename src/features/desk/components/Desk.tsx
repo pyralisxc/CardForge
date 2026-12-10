@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { SelectedDriveFileActions } from '@/features/project/client/locations';
 import { createDeskReturnHref } from '@/features/app-shell/client/navigation';
 import dynamic from 'next/dynamic';
+import { AnimatePresence } from 'motion/react';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Boxes,
@@ -401,6 +402,12 @@ function DeskContent({
   const presentedFocusedItem = focusedItem ?? retainedEditItem;
   const presentedWork = retainedEditItem && !visibleWork.some((item) => item.id === retainedEditItem.id)
     ? [...visibleWork, retainedEditItem] : visibleWork;
+  useEffect(() => {
+    // Warm the Set's tools while the zoom lands, so opening one never waits on code.
+    if (!focusedLocalSetId) return;
+    void import('@/features/creator-workbench/client');
+    void import('@/features/card-generator/client/generation-workspace');
+  }, [focusedLocalSetId]);
   const guide = useGuide({ scope: persistenceScope, canInvite: !projection.isLoading && Math.max(workItems.length, presentedWork.length) === 0 });
   const completeGuideStep = guide.complete;
   guideCompleteRef.current = completeGuideStep;
@@ -804,7 +811,7 @@ function DeskContent({
             onNavigate={projection.router.push}
           />
         </div>
-        {storageOpen ? <StorageLocationsTool
+        <AnimatePresence>{storageOpen ? <StorageLocationsTool
           id="desk-storage-title"
           eyebrow="Desk tool"
           closeLabel="Close locations and connections"
@@ -816,8 +823,8 @@ function DeskContent({
           canUseProjectFiles={experience.capabilities.canUseProjectFiles}
           onDeviceRemoved={(id) => { if (id === focusedLocalSetId) resetToDesk(); }}
           storageConnections={storageConnections}
-        /> : null}
-        {pipelineSubmitSetId ? <EnvironmentToolLayer
+        /> : null}</AnimatePresence>
+        <AnimatePresence>{pipelineSubmitSetId ? <EnvironmentToolLayer
           id="desk-pipeline-submit-title"
           eyebrow="Desk tool"
           title="Send Set to the Pipeline"
@@ -829,8 +836,8 @@ function DeskContent({
           railOwned
         >
           <PipelineContributionPanel compact initialSubmitSetId={pipelineSubmitSetId} />
-        </EnvironmentToolLayer> : null}
-        {remoteWorkspaceItem ? <EnvironmentToolLayer
+        </EnvironmentToolLayer> : null}</AnimatePresence>
+        <AnimatePresence>{remoteWorkspaceItem ? <EnvironmentToolLayer
           id="desk-remote-workspace-title"
           eyebrow="Desk workspace"
           title={remoteWorkspaceItem.references.campaignId ? `Campaign · ${remoteWorkspaceItem.name}` : `Published work · ${remoteWorkspaceItem.name}`}
@@ -848,8 +855,8 @@ function DeskContent({
             publishedAt: remoteWorkspaceItem.updatedAt,
             revision: remoteWorkspaceItem.revision, sourceNotes: remoteWorkspaceItem.references.pipelineSourceNotes ?? null,
           }} onCreateWorkingCopy={remoteWorkspaceItem.references.pipelineAssetType === 'sets' && remoteWorkspaceItem.references.pipelineSourceUrl ? () => void createPublishedWorkingCopy(remoteWorkspaceItem) : undefined} /> : null}
-        </EnvironmentToolLayer> : null}
-        {generationSet ? <EnvironmentToolLayer
+        </EnvironmentToolLayer> : null}</AnimatePresence>
+        <AnimatePresence>{generationSet ? <EnvironmentToolLayer
           id="desk-generate-title"
           eyebrow="Desk tool"
           title={generationRevisionScopeIds.length ? `Edit ${generationRevisionScopeIds.length} selected Artifact${generationRevisionScopeIds.length === 1 ? '' : 's'}` : `Generate into ${generationSet.name}`}
@@ -885,8 +892,8 @@ function DeskContent({
             onTemplateSelectionChange={setGeneratorSelectedTemplateId}
             onBackingTemplateSelectionChange={setGeneratorSelectedBackingTemplateId}
           />
-        </EnvironmentToolLayer> : null}
-        {studioTool ? <EnvironmentToolLayer
+        </EnvironmentToolLayer> : null}</AnimatePresence>
+        <AnimatePresence>{studioTool ? <EnvironmentToolLayer
           id="desk-design-tool-title"
           eyebrow="Desk tool"
           title={studioTool.tool === 'output' ? 'Output Set' : 'Design'}
@@ -919,7 +926,7 @@ function DeskContent({
             contextTemplateId={studioTool.templateId}
           />
           </div>
-        </EnvironmentToolLayer> : null}
+        </EnvironmentToolLayer> : null}</AnimatePresence>
       </AccountZoneFrame>
       </div>
       {reviewWork?.references.pipelineReviewTarget && <DeskPipelineTool key={reviewWork.references.pipelineReviewTarget.submissionId} target={reviewWork.references.pipelineReviewTarget} name={reviewWork.name} owner={experience.owner && experience.signedIn} businessIdentity={businessIdentity} initialContributorAccess={initialContributorAccess} onClose={closeReviewWork} onMutated={()=>projection.refresh()} onTestSetOpened={openTestSetOutput} />}

@@ -2,6 +2,8 @@
 
 import { X } from 'lucide-react';
 import { Component, useEffect, useRef, type ErrorInfo, type MutableRefObject, type ReactNode } from 'react';
+import { motion, useIsPresent } from 'motion/react';
+import { useMotionProfile } from '@/shared/useMotionProfile';
 import { useEnvironmentToolLifecycle } from './useEnvironmentToolLifecycle';
 
 import type { CreatorToolPresentation } from '../interactionSession';
@@ -75,6 +77,13 @@ export function EnvironmentToolLayer({
   const headerOwnedByRail = railOwned && !modal;
   const mobileToolAboveNavigation = presentation === 'sheet';
   const panelRef = useRef<HTMLElement>(null);
+  // Inside AnimatePresence the layer folds closed (zoom out) before unmounting;
+  // elsewhere exit is ignored and the layer unmounts as before.
+  const present = useIsPresent();
+  const motionProfile = useMotionProfile();
+  const exitAnimation = motionProfile.reduced
+    ? { opacity: 0, transition: { duration: motionProfile.fadeMs / 1000 } }
+    : { opacity: 0, scale: 0.97, transition: { duration: motionProfile.zoomOutMs / 1000, ease: [...motionProfile.zoomOutEase] as [number, number, number, number] } };
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const { closeFromControl, navigationPrompt } = useEnvironmentToolLifecycle({
     id, dirty, closeBlocked, onClose, onDirtyCloseRequest, panelRef, closeButtonRef, modal, manageHistory,
@@ -86,7 +95,7 @@ export function EnvironmentToolLayer({
   }, [closeControlRef, closeFromControl]);
 
   return (
-    <><div className={`${styles.toolLayer} ${workspace ? styles.toolLayerWorkspace : ''} ${mobileToolAboveNavigation ? 'max-md:!z-[70]' : ''}`} role={modal ? 'dialog' : 'region'} aria-modal={modal || undefined} aria-labelledby={id} data-presentation={presentation} data-scene-visible={sceneVisible} data-rail-owned={railOwned || undefined} data-desk-tool-surface>
+    <><motion.div exit={exitAnimation} inert={!present || undefined} aria-hidden={!present || undefined} className={`${styles.toolLayer} ${workspace ? styles.toolLayerWorkspace : ''} ${mobileToolAboveNavigation ? 'max-md:!z-[70]' : ''}`} role={modal ? 'dialog' : 'region'} aria-modal={modal || undefined} aria-labelledby={id} data-presentation={presentation} data-scene-visible={sceneVisible} data-rail-owned={railOwned || undefined} data-desk-tool-surface>
       {modal ? <button type="button" className={styles.toolScrim} aria-hidden="true" tabIndex={-1} onClick={closeFromControl} /> : <div className={styles.toolSceneReveal} aria-hidden="true" />}
       <section ref={panelRef} className={`${styles.toolPanel} ${workspace ? styles.toolPanelWorkspace : ''}`}>
         <header className={`${styles.toolHeader} ${workspace ? styles.toolHeaderWorkspace : ''} ${headerOwnedByRail ? styles.toolHeaderRailOwned : ''}`}>
@@ -103,7 +112,7 @@ export function EnvironmentToolLayer({
           <ToolLayerErrorBoundary onCrash={onCrash}>{children}</ToolLayerErrorBoundary>
         </div>
       </section>
-    </div>
+    </motion.div>
     {navigationPrompt}</>
   );
 }
