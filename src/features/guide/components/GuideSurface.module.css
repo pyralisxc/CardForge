@@ -118,11 +118,6 @@
     padding: 0.5rem 0.7rem;
   }
 
-  .steps li:not([data-current='true']):not([data-status='skipped']) {
-    display: none;
-  }
-
-  .note,
   .welcomeBody {
     display: none;
   }
@@ -155,13 +150,20 @@
   outline-offset: 2px;
 }
 
+.card[data-anchored='true'] {
+  z-index: 62;
+  width: min(20rem, calc(100vw - 1.5rem));
+  max-height: calc(100vh - 1.5rem);
+}
+
+/* The spotlight: a cut-out around the real control, everything else dimmed by one oversized shadow. It never takes pointer events. */
 .outline {
   position: fixed;
   z-index: 60;
   pointer-events: none;
   border: 2px solid var(--cf-accent-strong, currentColor);
   border-radius: 0.5rem;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cf-accent-strong, currentColor) 25%, transparent);
+  box-shadow: 0 0 0 200vmax rgb(0 0 0 / 0.55);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -171,15 +173,21 @@
 }
 
 @keyframes guide-outline-pulse {
-  50% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--cf-accent-strong, currentColor) 10%, transparent); }
+  50% { border-color: color-mix(in srgb, var(--cf-accent-strong, currentColor) 45%, transparent); }
 }
 
-.chapter {
-  margin: 0.5rem 0 0;
+.more {
+  margin-top: 0.4rem;
   color: var(--cf-text-muted);
-  font-size: 0.7rem;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+}
+
+.more summary {
+  min-height: 2rem;
+  cursor: pointer;
+}
+
+.more p {
+  margin: 0.3rem 0 0;
 }
 
 .routes {

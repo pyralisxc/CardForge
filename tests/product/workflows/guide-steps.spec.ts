@@ -36,6 +36,7 @@ test.describe('Guide steps 2-3 on desktop', () => {
     await expect(chip(page)).toHaveText(/Guide · 2 of 7/);
     await chip(page).click();
     const panel = page.getByRole('complementary', { name: 'CardForge Guide', exact: true });
+    await panel.locator('details', { hasText: 'All steps' }).evaluate((element) => { (element as HTMLDetailsElement).open = true; });
     await expect(panel.getByRole('listitem').filter({ hasText: 'Open your Set (done)' })).toHaveCount(1);
     await expect(panel.getByRole('listitem').filter({ hasText: 'Change one card (done)' })).toHaveCount(1);
     await expect(panel.getByRole('listitem').filter({ hasText: 'Pick your start (done)' })).toHaveCount(0);
