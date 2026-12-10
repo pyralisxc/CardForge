@@ -73,8 +73,10 @@ for (const { name, use } of viewports) {
       await pressLit(page, 'card.edit');
       await expect(lit(page)).toHaveAttribute('data-guide-anchor', 'edit.fields');
       const editor = page.locator('[data-artifact-edit-workspace]');
-      await editor.getByRole('button', { name: 'All fields', exact: true }).click();
-      await editor.getByRole('textbox', { name: /Card title|Card name/i }).first().fill('My first card');
+      // Edit opens on the card's title with the cursor in it: the person just types.
+      await expect(editor.getByRole('textbox', { name: /Card title|Card name/i }).first()).toBeFocused();
+      await page.keyboard.press('ControlOrMeta+A');
+      await page.keyboard.type('My first card');
       await pressLit(page, 'edit.save');
       await expect(panel).toContainText('Done: Change a card');
 

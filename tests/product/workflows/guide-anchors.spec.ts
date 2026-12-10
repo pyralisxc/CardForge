@@ -75,7 +75,7 @@ test.describe('Guide anchors on desktop', () => {
       const [outline, box] = await Promise.all([page.locator('[data-guide-outline]').boundingBox(), target.boundingBox()]);
       return Boolean(outline && box && outline.x <= box.x && outline.y <= box.y && outline.x + outline.width >= box.x + box.width && outline.y + outline.height >= box.y + box.height);
     };
-    await expect(panel).toContainText('Tap the part of the card to change, or All fields. Then save.');
+    await expect(panel).toContainText('Type your change, then save.');
     await expect.poll(() => inside(page.getByRole('complementary', { name: 'Artifact field inspector' }))).toBe(true);
     await editor.getByRole('button', { name: 'All fields', exact: true }).click();
     await editor.getByRole('textbox', { name: /Card title|Card name/i }).first().fill('My first card');

@@ -39,7 +39,7 @@ export const GUIDE_TARGETS = {
   /** The card itself while it is being edited. */
   'edit.card': { label: 'Card' },
   /** The field panel while a card is being edited. */
-  'edit.fields': { label: 'Fields', cue: 'Tap the part of the card to change, or All fields. Then save.' },
+  'edit.fields': { label: 'Fields', cue: 'Type your change, then save.' },
   /** Saves the card edit; carried only once something has changed. */
   'edit.save': { label: 'Save & Done' },
   /** The file type choice in Output, lit together with the button that makes the file. */
