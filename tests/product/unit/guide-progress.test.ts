@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { GUIDES, GUIDE_STEPS, getGuide, getGuideStepIds, getGuideSteps } from '@/features/guide/model/guideDefinition';
 import {
-  INITIAL_GUIDE_STATE, backFromDeeper, backLabel, chooseRoute, completeStep, goDeeper, dismissWelcome, doneCount, guideChipLabel, nextStepId, parseGuideState, reopenStep, selectGuide, skipStep, startGuide, unfinishedStepIds,
+  INITIAL_GUIDE_STATE, backFromDeeper, backLabel, completeStep, goDeeper, dismissWelcome, doneCount, guideChipLabel, nextStepId, parseGuideState, reopenStep, selectGuide, skipStep, startGuide, unfinishedStepIds,
 } from '@/features/guide/model/guideProgress';
 
 it('walks the steps in order and counts only completed steps', () => {
@@ -33,7 +33,7 @@ it('reads stored progress defensively', () => {
   expect(parseGuideState(null)).toEqual(INITIAL_GUIDE_STATE);
   expect(parseGuideState('nope')).toEqual(INITIAL_GUIDE_STATE);
   expect(parseGuideState({ welcome: 'started', steps: { 'open-set': 'done', bogus: 'done', heart: 'maybe' } }))
-    .toEqual({ welcome: 'started', current: 'first-set', steps: { 'open-set': 'done' }, defined: [], route: 'deck', returnTo: null });
+    .toEqual({ welcome: 'started', current: 'first-set', steps: { 'open-set': 'done' }, defined: [], returnTo: null });
 });
 
 it('splits steps across guides without sharing or losing any', () => {
@@ -63,26 +63,17 @@ it('explains a step once: completing or skipping marks its definition as shown a
   expect(parseGuideState({ defined: ['output', 'bogus'] }).defined).toEqual(['output']);
 });
 
-it('starting from your own content reorders the Quick Guide so cards come first and keeps the choice', () => {
-  const deck = getGuideStepIds('first-set', 'deck');
-  const own = getGuideStepIds('first-set', 'own');
-  expect(deck).toHaveLength(7);
-  expect([...own].sort()).toEqual([...deck].sort());
-  expect(own.indexOf('generate-list')).toBeLessThan(own.indexOf('edit-card'));
-  expect(getGuideSteps('first-set', 'own').find((step) => step.id === 'generate-list')?.title).toBe('Add your first cards');
-  expect(getGuideSteps('first-set', 'deck').find((step) => step.id === 'generate-list')?.title).toBe('Make cards from a list');
-  let state = chooseRoute(startGuide(INITIAL_GUIDE_STATE), 'own');
-  state = completeStep(completeStep(state, 'start-deck'), 'open-set');
-  expect(nextStepId(state)).toBe('generate-list');
-  expect(parseGuideState(state).route).toBe('own');
-  expect(guideChipLabel(state)).toBe('Guide · 2 of 7');
+it('the Quick Guide is four steps: create the 52 card Set, explore, change a card, export', () => {
+  expect(getGuideStepIds('first-set')).toEqual(['start-deck', 'open-set', 'edit-card', 'output']);
+  expect(getGuideSteps('first-set').every((step) => step.action.length <= 140)).toBe(true);
+  expect(getGuideStepIds('more')).toEqual(['template-look', 'generate-list', 'keep-copy']);
 });
 
 it('Go deeper remembers the step and Back to Quick Guide returns to it, with no second progress record', () => {
   let state = completeStep(completeStep(INITIAL_GUIDE_STATE, 'start-deck'), 'open-set');
-  state = goDeeper(state, 'developer', 'edit-card');
-  expect(state.current).toBe('developer');
-  expect(backLabel(state, (id) => getGuide(id).short)).toBe('Back to Quick Guide, step 3 of 7');
+  state = goDeeper(state, 'more', 'edit-card');
+  expect(state.current).toBe('more');
+  expect(backLabel(state, (id) => getGuide(id).short)).toBe('Back to Quick Guide, step 3 of 4');
   expect(parseGuideState(state).returnTo).toEqual({ guide: 'first-set', step: 'edit-card' });
   state = backFromDeeper(state);
   expect(state.current).toBe('first-set');

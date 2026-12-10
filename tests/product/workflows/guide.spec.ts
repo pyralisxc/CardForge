@@ -10,7 +10,7 @@ const viewports = [
   { name: 'iPhone 13', use: iPhone13 },
 ] as const;
 
-const chip = (page: Page) => page.locator('[data-environment-status-items]').getByRole('button', { name: /Guide · \d of 7/ });
+const chip = (page: Page) => page.locator('[data-environment-status-items]').getByRole('button', { name: /Guide · \d of 4/ });
 
 for (const { name, use } of viewports) {
   test.describe(`Guide on ${name}`, () => {
@@ -39,7 +39,7 @@ for (const { name, use } of viewports) {
       await welcome.getByRole('button', { name: 'Start the Guide', exact: true }).click();
       const panel = page.getByRole('complementary', { name: 'CardForge Guide', exact: true });
       await expect(panel).toBeVisible();
-      await expect(panel).toContainText('Guide · 0 of 7');
+      await expect(panel).toContainText('Guide · 0 of 4');
       await panel.getByRole('button', { name: 'Skip', exact: true }).click();
       await panel.locator('details', { hasText: 'All steps' }).evaluate((element) => { (element as HTMLDetailsElement).open = true; });
       await expect(panel.getByRole('button', { name: 'Do it now', exact: true })).toBeVisible();

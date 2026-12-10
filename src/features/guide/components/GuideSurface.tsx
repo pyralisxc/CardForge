@@ -7,7 +7,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { GuideOutline, readGuideAnchorLabel, useGuideAnchor, useGuideText, type Frame } from './GuideCoachMark';
 import { targetFallbackLabel } from '../model/guideTargets';
-import { GUIDES, getGuide, getGuideSteps, hasGuide, type GuideRoute, type GuideStep } from '../model/guideDefinition';
+import { GUIDES, getGuide, getGuideSteps, hasGuide, type GuideStep } from '../model/guideDefinition';
 import { backLabel, doneCount, nextStepId } from '../model/guideProgress';
 import type { GuideController } from '../hooks/useGuide';
 import styles from './GuideSurface.module.css';
@@ -43,30 +43,23 @@ export const placePopover = (frame: Frame, size: { width: number; height: number
   return candidates.find((box) => box.top >= margin && box.left >= margin && box.top + size.height <= view.height - margin && box.left + size.width <= view.width - margin) ?? null;
 };
 
-function CoachStep({ step, anchor, onChooseRoute, onGoDeeper, onBack, onSkip }: {
+function CoachStep({ step, anchor, onGoDeeper, onBack, onSkip }: {
   step: GuideStep; anchor: ReturnType<typeof useGuideAnchor>;
-  onChooseRoute: (route: GuideRoute) => void; onGoDeeper?: () => void; onBack?: () => void; onSkip: () => void;
+  onGoDeeper?: () => void; onBack?: () => void; onSkip: () => void;
 }) {
   const action = useGuideText(step.action);
   const where = useGuideText(step.where);
-  const routes = step.routes;
   const last = step.path?.[step.path.length - 1];
   // A narrow screen points at the menu that holds the control: say so in a few words.
   const first = anchor.matchedId && anchor.matchedId !== last ? `Open ${readGuideAnchorLabel(anchor.matchedId) ?? targetFallbackLabel(anchor.matchedId)} first.` : null;
   return <>
     <p className={styles.text}><strong>{step.title}</strong></p>
-    {routes
-      ? <div className={styles.routes}>
-        <Button type="button" className={styles.routeMain} onClick={() => onChooseRoute('deck')}>{routes.deck.label}</Button>
-        <button type="button" className={styles.link} onClick={() => onChooseRoute('own')}>{routes.own.label}</button>
-      </div>
-      : <p className={styles.text}>{action}</p>}
+    <p className={styles.text}>{action}</p>
     {step.path?.length ? <p className={styles.note}>{anchor.visible ? first : where}</p> : null}
     {step.href ? <p className={styles.note}><Link className={styles.link} href={step.href}>{step.hrefLabel ?? 'Open'}</Link></p> : null}
-    {step.definition || routes ? <details className={styles.more}>
+    {step.definition ? <details className={styles.more}>
       <summary>What is this?</summary>
-      {step.definition ? <p>{step.definition}</p> : null}
-      {routes ? <p>{routes.deck.note}</p> : null}
+      <p>{step.definition}</p>
     </details> : null}
     <div className={styles.actions}>
       {onBack ? <Button type="button" size="sm" variant="ghost" onClick={onBack}>Back</Button> : null}
@@ -87,17 +80,14 @@ function CoachDone({ steps, onNext }: { steps: GuideStep[]; onNext: () => void }
 
 function GuidePanel({ guide }: { guide: GuideController }) {
   const activeGuide = getGuide(guide.state.current);
-  const steps = getGuideSteps(activeGuide.id, guide.state.route);
+  const steps = getGuideSteps(activeGuide.id);
   const back = backLabel(guide.state, (id) => getGuide(id).short);
   const currentId = nextStepId(guide.state);
   const current = steps.find((step) => step.id === currentId);
   const finished = steps.filter((step) => guide.justDone.includes(step.id));
   // The spotlight follows the open step on its own and never presses anything. Escape hides it.
-  // The start has two ways in; the pick applies at once, before the saved route catches up.
-  const [pickedRoute, setPickedRoute] = useState<GuideRoute | null>(null);
   const spotlighting = !finished.length && current !== undefined;
-  const path = current?.routes ? current.routes[pickedRoute ?? guide.state.route].path : current?.path;
-  const anchor = useGuideAnchor(path, spotlighting, current?.prefer);
+  const anchor = useGuideAnchor(current?.path, spotlighting, current?.prefer);
   const previousSkipped = current ? [...steps.slice(0, steps.findIndex((step) => step.id === current.id))].reverse().find((step) => guide.state.steps[step.id] === 'skipped') : undefined;
 
   const cardRef = useRef<HTMLElement>(null);
@@ -123,7 +113,6 @@ function GuidePanel({ guide }: { guide: GuideController }) {
       ? <CoachDone steps={finished} onNext={guide.next} />
       : current
         ? <CoachStep step={current} anchor={anchor}
-          onChooseRoute={(route) => { setPickedRoute(route); guide.chooseRoute(route); }}
           onGoDeeper={current.deeper && hasGuide(current.deeper.guide) ? () => guide.goDeeper(current.deeper!.guide, current.id) : undefined}
           onBack={previousSkipped ? () => guide.reopen(previousSkipped.id) : undefined}
           onSkip={() => guide.skip(current.id)} />
