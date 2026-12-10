@@ -295,7 +295,8 @@ export function OwnerSiteConfigurationPanel({
 
       </fieldset>
       <div className="mt-8"><PluginDownloadLinks scope="studio" allowOwnerAdmission />
-          <PluginDownloadLinks scope="owner" allowOwnerAdmission /></div>
+          <PluginDownloadLinks scope="owner" allowOwnerAdmission />
+          <PluginDownloadLinks scope="contributor" /></div>
     </section>
   );
 }

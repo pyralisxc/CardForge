@@ -8,7 +8,7 @@ describe('native plugin distribution role policy', () => {
         const publicExpected = product === 'studio' && environment === 'production';
         expect(mayDownloadPlugin(product, environment, false, false)).toBe(publicExpected);
         expect(mayDownloadPlugin(product, environment, true, false)).toBe(true);
-        expect(mayDownloadPlugin(product, environment, false, true)).toBe(product === 'studio');
+        expect(mayDownloadPlugin(product, environment, false, true)).toBe(product === 'studio' || product === 'contributor');
       });
     }
   }

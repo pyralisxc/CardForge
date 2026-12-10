@@ -6,13 +6,13 @@ import { createAuthRouteHref } from '@/infrastructure/auth/clerk';
 
 type Retained = { version: string; checksum: string; releasedAt: string; sourceSha: string; changes: string; environment: string };
 type Release = { name: string; version: string; checksum: string; environment: string; endpoint: string; appSha: string | null; releaseDate: string | null; changes: string; compatibility: string[]; filename: string; admissionAvailable: boolean };
-const errorText = (status: number, scope: 'studio' | 'owner', environment: string): string => {
+const errorText = (status: number, scope: 'studio' | 'owner' | 'contributor', environment: string): string => {
   if (status === 401) return 'Sign in to CardForge to access this download.';
-  if (status === 403) return scope === 'owner' ? 'CardForge Owner access is required.' : environment === 'preview' ? 'Active Contributor or Owner access is required.' : 'Access is not permitted.';
+  if (status === 403) return scope === 'owner' ? 'CardForge Owner access is required.' : scope === 'contributor' ? 'Active Contributor or Owner access is required.' : environment === 'preview' ? 'Active Contributor or Owner access is required.' : 'Access is not permitted.';
   if (status === 409) return 'This download changed. Refresh the release information.';
   return 'The download is temporarily unavailable. Your account access has not changed.';
 };
-export function PluginDownloadLinks({ scope, allowOwnerAdmission = false }: { scope: 'studio' | 'owner'; allowOwnerAdmission?: boolean }) {
+export function PluginDownloadLinks({ scope, allowOwnerAdmission = false }: { scope: 'studio' | 'owner' | 'contributor'; allowOwnerAdmission?: boolean }) {
   const [results, setResults] = useState<Record<string, Release | null>>({});
   const [errors, setErrors] = useState<Record<string, { status: number; message: string }>>({});
   const [downloading, setDownloading] = useState<string | null>(null);
@@ -87,8 +87,8 @@ export function PluginDownloadLinks({ scope, allowOwnerAdmission = false }: { sc
       setDownloadErrors(current => ({ ...current, [environment]: { status: 503, message: errorText(503, scope, environment) } }));
     } finally { setDownloading(null); }
   }
-  return <section aria-label={scope === 'studio' ? 'CardForge Studio downloads' : 'CardForge Owner downloads'} className="grid gap-4">
-    <h2 className="text-xl font-semibold">{scope === 'studio' ? 'Studio plugin downloads' : 'Owner plugin downloads'}</h2>
+  return <section aria-label={'CardForge ' + (scope === 'studio' ? 'Studio' : scope === 'owner' ? 'Owner' : 'Contributor') + ' downloads'} className="grid gap-4">
+    <h2 className="text-xl font-semibold">{scope === 'studio' ? 'Studio plugin downloads' : scope === 'owner' ? 'Owner plugin downloads' : 'Contributor plugin downloads'}</h2>
     <p>Download a complete plugin package for your host. Installation does not sign you in or grant CardForge permissions. Previous releases appear only when original verified bytes are retained.</p>
     {(['production', 'preview'] as const).map(environment => {
       const release = results[environment];
@@ -112,14 +112,14 @@ export function PluginDownloadLinks({ scope, allowOwnerAdmission = false }: { sc
           {scope === 'studio' && <a className="ml-4 underline" href={'/api/plugin-downloads?' + new URLSearchParams({product:'studio',environment,packet:'1',version:release.version})}>Download human review packet</a>}
           {downloadFailure && <p role="alert">{downloadFailure.message}</p>}
           {failure && <p role="alert">{failure.message} {failure.status === 401 && <Link className="underline" href={createAuthRouteHref('/sign-in', scope === 'owner' ? '/?ownerSite=editions' : '/downloads')}>Sign in</Link>}</p>}
-          <div className="mt-3"><button type="button" className="underline" onClick={() => void loadHistory(environment)}>View retained versions</button>
+          {scope !== 'contributor' && <div className="mt-3"><button type="button" className="underline" onClick={() => void loadHistory(environment)}>View retained versions</button>
             {historyFailure && <p role="alert">{historyFailure.message}</p>}
             {history[environment]?.length === 0 && <p>No verified retained releases yet.</p>}
             {history[environment]?.map(item => <div key={item.version + item.checksum} className="mt-2 text-sm"><span>{item.version} · {item.releasedAt} · SHA-256 {item.checksum}</span> <button className="underline" type="button" disabled={downloading !== null} onClick={() => void download(environment,item,true)}>Download retained ZIP</button></div>)}
-          </div>
+          </div>}
           {admissionNotice[environment] && <p role="status">{admissionNotice[environment]}</p>}
         </> : <p>{failure?.message || 'Checking available release…'} {failure?.status === 401 && <Link className="underline" href={createAuthRouteHref('/sign-in', scope === 'owner' ? '/?ownerSite=editions' : '/downloads')}>Sign in</Link>}</p>}
-        {!release && <div className="mt-3"><button type="button" className="underline" onClick={() => void loadHistory(environment)}>View retained versions</button>{historyFailure && <p role="alert">{historyFailure.message}</p>}{history[environment]?.length === 0 && <p>No verified retained releases yet.</p>}{history[environment]?.map(item => <div key={item.version + item.checksum} className="mt-2 text-sm"><span>{item.version} · {item.releasedAt} · SHA-256 {item.checksum}</span> <button type="button" className="underline" disabled={downloading !== null} onClick={() => void download(environment,item,true)}>Download retained ZIP</button></div>)}</div>}
+        {!release && scope !== 'contributor' && <div className="mt-3"><button type="button" className="underline" onClick={() => void loadHistory(environment)}>View retained versions</button>{historyFailure && <p role="alert">{historyFailure.message}</p>}{history[environment]?.length === 0 && <p>No verified retained releases yet.</p>}{history[environment]?.map(item => <div key={item.version + item.checksum} className="mt-2 text-sm"><span>{item.version} · {item.releasedAt} · SHA-256 {item.checksum}</span> <button type="button" className="underline" disabled={downloading !== null} onClick={() => void download(environment,item,true)}>Download retained ZIP</button></div>)}</div>}
         {!release && downloadFailure && <p role="alert">{downloadFailure.message}</p>}
         {!release && admissionNotice[environment] && <p role="status">{admissionNotice[environment]}</p>}
       </div>;

@@ -9,12 +9,13 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const product = url.searchParams.get('product');
   const environment = url.searchParams.get('environment');
-  if ((product !== 'studio' && product !== 'owner') || (environment !== 'preview' && environment !== 'production'))
+  if ((product !== 'studio' && product !== 'owner' && product !== 'contributor') || (environment !== 'preview' && environment !== 'production'))
     return createApiErrorResponse(400, 'owner_request_invalid', 'Select a supported plugin and environment.');
   try {
     const access = await pluginDownloadAccess(product, environment);
     if (access !== 200) return createApiErrorResponse(access, access === 401 ? 'sign_in_required' : 'account_tool_not_permitted', access === 401 ? 'Sign in to access this package.' : 'Your account cannot access this package.');
     if (url.searchParams.get('history') === '1' || url.searchParams.has('releaseVersion')) {
+      if (product === 'contributor') return createApiErrorResponse(400, 'owner_request_invalid', 'Retained history is not kept for the Contributor plugin.');
       // Optional retained-release path: checked by the same product/environment
       // role gate above. No upload, publication or historical reconstruction.
       const { handleRetainedReleaseRequest } = await import('@/features/plugin-distribution/server/retainedReleaseHttp');
