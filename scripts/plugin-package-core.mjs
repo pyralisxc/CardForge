@@ -9,7 +9,7 @@ const PREVIEW = 'https://preview.cardforges.com';
 const DATE = new Date('1980-01-01T00:00:00.000Z');
 const PRODUCTS = {
   studio: { id: 'cardforge-studio', label: 'CardForge Studio', endpoint: '/mcp',
-    skills: ['skills/create-editable-template/SKILL.md', 'skills/create-cards-and-sets/SKILL.md'] },
+    skills: ['skills/create-editable-template/SKILL.md', 'skills/create-cards-and-sets/SKILL.md', 'skills/help-finish-cardforge-project/SKILL.md'] },
   owner: { id: 'cardforge-owner', label: 'CardForge Owner', endpoint: '/mcp/owner',
     skills: ['skills/operate-cardforge-site/SKILL.md'] },
   contributor: { id: 'cardforge-contributor', label: 'CardForge Contributor', endpoint: '/mcp/contributor',

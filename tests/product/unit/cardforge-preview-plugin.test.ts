@@ -39,7 +39,7 @@ describe('private Preview plugin derivation', () => {
         expect(hash(bytes)).toBe(hash(readFileSync(join(scratch, 'b', filename))));
         const zip = await JSZip.loadAsync(bytes);
         const skills = item.product === 'studio' ? [
-          'skills/create-cards-and-sets/SKILL.md', 'skills/create-editable-template/SKILL.md',
+          'skills/create-cards-and-sets/SKILL.md', 'skills/create-editable-template/SKILL.md', 'skills/help-finish-cardforge-project/SKILL.md',
         ] : ['skills/operate-cardforge-site/SKILL.md'];
         expect(Object.keys(zip.files).sort()).toEqual(['.claude-plugin/plugin.json', '.codex-plugin/plugin.json', '.mcp.json', 'assets/icon.png', 'assets/logo.png', 'icon.svg', 'mcp.json', 'plugin.json', ...skills].map((file) => `${name}/${file}`).sort());
         const manifest = JSON.parse(await zip.file(`${name}/.codex-plugin/plugin.json`)!.async('string'));
@@ -111,7 +111,7 @@ describe('private Preview plugin derivation', () => {
         writeFileSync(file, JSON.stringify(manifest));
       }
       expect(() => run(root, 'out')).toThrow();
-      expect(() => readFileSync(join(root, 'out/cardforge-studio-preview-1.1.0.zip'))).toThrow();
+      expect(() => readFileSync(join(root, 'out/cardforge-studio-preview-1.2.0.zip'))).toThrow();
     } finally { rmSync(root, { recursive: true, force: true }); }
   });
 });
