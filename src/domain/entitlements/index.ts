@@ -55,7 +55,7 @@ export const resolveAccessMode = (env?: AccessEnvironment): AccessMode => {
 export const getExportGateMessage = (mode: AccessMode): string | null =>
   getProjectCapabilities(mode).canExportClean
     ? null
-    : 'Free PNG, PDF, ZIP, and Tabletop Simulator downloads include the CardForge watermark. Creator Pass removes it from finished files.';
+    : 'Free PDF, PNG and JPEG exports, including Tabletop Simulator sheets, include the CardForge watermark. Creator Pass removes it from finished files.';
 
 export const getExportEntitlementCopy = (mode: AccessMode, paidPlan: PaidPlan | null = null): ExportEntitlementCopy => {
   const gateMessage = getExportGateMessage(mode);

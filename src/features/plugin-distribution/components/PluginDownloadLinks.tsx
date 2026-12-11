@@ -88,38 +88,41 @@ export function PluginDownloadLinks({ scope, allowOwnerAdmission = false }: { sc
     } finally { setDownloading(null); }
   }
   return <section aria-label={'CardForge ' + (scope === 'studio' ? 'Studio' : scope === 'owner' ? 'Owner' : 'Contributor') + ' downloads'} className="grid gap-4">
-    <h2 className="text-xl font-semibold">{scope === 'studio' ? 'Studio plugin downloads' : scope === 'owner' ? 'Owner plugin downloads' : 'Contributor plugin downloads'}</h2>
-    <p>Download a complete plugin package for your host. Installation does not sign you in or grant CardForge permissions. Previous releases appear only when original verified bytes are retained.</p>
+    <h2 className="text-xl font-semibold">{scope === 'studio' ? 'Downloads' : scope === 'owner' ? 'Owner plugin downloads' : 'Contributor plugin downloads'}</h2>
+    {scope !== 'studio' && <p>Download a complete plugin package for your host. Installation does not sign you in or grant CardForge permissions. Previous releases appear only when original verified bytes are retained.</p>}
     {(['production', 'preview'] as const).map(environment => {
       const release = results[environment];
       const failure = errors[environment];
       const historyFailure = historyErrors[environment];
       const downloadFailure = downloadErrors[environment];
       return <div key={environment} className="rounded border border-current p-4">
-        <h3 className="font-semibold">{environment === 'production' ? 'Production' : 'Preview'}</h3>
+        <h3 className="font-semibold">{scope === 'studio' ? (environment === 'production' ? 'Current release' : 'Preview release for Contributors') : environment === 'production' ? 'Production' : 'Preview'}</h3>
         {release ? <>
           <p>{release.name} · version {release.version}</p>
-          <p>Release date: not recorded for this current-only build.</p>
+          {release.releaseDate ? <p>Released {release.releaseDate}</p> : null}
           <p>{release.changes}</p>
-          <p>Supported formats: {release.compatibility.join(', ')}</p>
-          <p className="break-all text-xs">Endpoint: {release.endpoint}</p>
-          <p className="break-all text-xs">SHA-256: {release.checksum}</p>
-          <p className="break-all text-xs">App SHA: {release.appSha || 'Unavailable'}</p>
-          <button type="button" className="inline-block underline disabled:opacity-50" disabled={downloading !== null} onClick={() => void download(environment, release)}>{downloading === environment ? 'Preparing ZIP…' : 'Download latest ZIP'}</button>
+          <p>Works with: {release.compatibility.join(', ')}</p>
+          <button type="button" className="inline-block underline disabled:opacity-50" disabled={downloading !== null} onClick={() => void download(environment, release)}>{downloading === environment ? 'Preparing ZIP…' : scope === 'studio' ? 'Download the plugin (ZIP)' : 'Download latest ZIP'}</button>
           {allowOwnerAdmission && (release.admissionAvailable
             ? <button type="button" className="ml-4 underline disabled:opacity-50" disabled={admitting !== null || !release.appSha} onClick={() => void admit(environment,release)}>{admitting === environment ? 'Admitting…' : 'Retain verified Preview release'}</button>
             : <p className="text-xs">Release admission is available only on a verified Preview deployment.</p>)}
-          {scope === 'studio' && <a className="ml-4 underline" href={'/api/plugin-downloads?' + new URLSearchParams({product:'studio',environment,packet:'1',version:release.version})}>Download human review packet</a>}
+          <details className="mt-3 text-xs">
+            <summary className="cursor-pointer">Technical details</summary>
+            <p className="break-all">Endpoint: {release.endpoint}</p>
+            <p className="break-all">SHA-256: {release.checksum}</p>
+            <p className="break-all">App SHA: {release.appSha || 'Unavailable'}</p>
+            {scope === 'studio' && <a className="underline" href={'/api/plugin-downloads?' + new URLSearchParams({product:'studio',environment,packet:'1',version:release.version})}>Download human review packet</a>}
+          </details>
           {downloadFailure && <p role="alert">{downloadFailure.message}</p>}
           {failure && <p role="alert">{failure.message} {failure.status === 401 && <Link className="underline" href={createAuthRouteHref('/sign-in', scope === 'owner' ? '/?ownerSite=editions' : '/downloads')}>Sign in</Link>}</p>}
-          {scope !== 'contributor' && <div className="mt-3"><button type="button" className="underline" onClick={() => void loadHistory(environment)}>View retained versions</button>
+          {scope !== 'contributor' && <div className="mt-3"><button type="button" className="underline" onClick={() => void loadHistory(environment)}>{scope === 'studio' ? 'See earlier versions' : 'View retained versions'}</button>
             {historyFailure && <p role="alert">{historyFailure.message}</p>}
-            {history[environment]?.length === 0 && <p>No verified retained releases yet.</p>}
+            {history[environment]?.length === 0 && <p>{scope === 'studio' ? 'No earlier versions yet.' : 'No verified retained releases yet.'}</p>}
             {history[environment]?.map(item => <div key={item.version + item.checksum} className="mt-2 text-sm"><span>{item.version} · {item.releasedAt} · SHA-256 {item.checksum}</span> <button className="underline" type="button" disabled={downloading !== null} onClick={() => void download(environment,item,true)}>Download retained ZIP</button></div>)}
           </div>}
           {admissionNotice[environment] && <p role="status">{admissionNotice[environment]}</p>}
         </> : <p>{failure?.message || 'Checking available release…'} {failure?.status === 401 && <Link className="underline" href={createAuthRouteHref('/sign-in', scope === 'owner' ? '/?ownerSite=editions' : '/downloads')}>Sign in</Link>}</p>}
-        {!release && scope !== 'contributor' && <div className="mt-3"><button type="button" className="underline" onClick={() => void loadHistory(environment)}>View retained versions</button>{historyFailure && <p role="alert">{historyFailure.message}</p>}{history[environment]?.length === 0 && <p>No verified retained releases yet.</p>}{history[environment]?.map(item => <div key={item.version + item.checksum} className="mt-2 text-sm"><span>{item.version} · {item.releasedAt} · SHA-256 {item.checksum}</span> <button type="button" className="underline" disabled={downloading !== null} onClick={() => void download(environment,item,true)}>Download retained ZIP</button></div>)}</div>}
+        {!release && scope !== 'contributor' && <div className="mt-3"><button type="button" className="underline" onClick={() => void loadHistory(environment)}>{scope === 'studio' ? 'See earlier versions' : 'View retained versions'}</button>{historyFailure && <p role="alert">{historyFailure.message}</p>}{history[environment]?.length === 0 && <p>{scope === 'studio' ? 'No earlier versions yet.' : 'No verified retained releases yet.'}</p>}{history[environment]?.map(item => <div key={item.version + item.checksum} className="mt-2 text-sm"><span>{item.version} · {item.releasedAt} · SHA-256 {item.checksum}</span> <button type="button" className="underline" disabled={downloading !== null} onClick={() => void download(environment,item,true)}>Download retained ZIP</button></div>)}</div>}
         {!release && downloadFailure && <p role="alert">{downloadFailure.message}</p>}
         {!release && admissionNotice[environment] && <p role="status">{admissionNotice[environment]}</p>}
       </div>;

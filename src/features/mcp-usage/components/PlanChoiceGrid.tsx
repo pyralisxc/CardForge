@@ -6,6 +6,27 @@ import { PlanChoiceAction } from './PlanChoiceAction';
 import { PlanAccessActiveButton } from './PlanAccessActiveButton';
 import { getExportGateMessage } from '@/domain/entitlements';
 
+const isBetaTargetLine = (feature: string): boolean =>
+  /\bbeta\b.*\btarget\b|\btarget\b.*\bbeta\b|CardForge-operated/i.test(feature);
+
+const formatStorage = (bytes: number): string => {
+  const gib = bytes / (1024 * 1024 * 1024);
+  if (gib >= 1) return `${Number.isInteger(gib) ? gib : gib.toFixed(1)} GB`;
+  return `${Math.round(bytes / (1024 * 1024))} MB`;
+};
+
+/** Plain-language capacity lines built from the plan's numbers, for the "More about" details. */
+export const describePlanCapacity = (plan: Pick<McpAllowance, 'planKey' | 'monthlyActionLimit' | 'onlineStorageLimitBytes' | 'draftRetentionHours'>): string[] => {
+  if (plan.planKey === 'enterprise') {
+    return ['Actions from ChatGPT or Claude, online storage and how long drafts stay open are set up for your team.'];
+  }
+  return [
+    `About ${plan.monthlyActionLimit.toLocaleString('en-US')} actions a month from ChatGPT or Claude`,
+    `${formatStorage(plan.onlineStorageLimitBytes)} of private online storage`,
+    `Drafts made from ChatGPT or Claude stay open for ${plan.draftRetentionHours} hours after you last use them`,
+  ];
+};
+
 const defaultPlanHref = (planKey: McpUsagePlanKey): string => {
   if (planKey === 'free') return '/account';
   if (planKey === 'creator') return '/sign-up?redirect_url=%2Faccount%3Fintent%3Dcreator%23account-and-billing';
@@ -45,14 +66,13 @@ export function PlanChoiceGrid({
         const isFeatured = plan.planKey === featuredPlanKey;
         const checkoutPriceUnavailable = plan.priceAuthority === 'stripe' && plan.priceAvailable === false;
         const summary = plan.featureSummary.split('\n').map((feature) => feature.trim()).filter(Boolean);
-        const betaTargets = summary.filter((feature) => /\bbeta\b.*\btarget\b|\btarget\b.*\bbeta\b/i.test(feature));
+        // Older plan rows describe capacity as "current beta ... target" lines. Those
+        // figures are shown below in plain words from the plan's own numbers instead.
         const features = [
-          ...summary.filter((feature) => !betaTargets.includes(feature)),
+          ...summary.filter((feature) => !isBetaTargetLine(feature)),
           ...(plan.planKey === 'free' ? [getExportGateMessage('free')! ] : []),
-          plan.planKey === 'enterprise'
-            ? 'Assistant-draft retention tailored to your team'
-            : `Assistant drafts stay active for ${plan.draftRetentionHours} hours`,
         ];
+        const capacity = describePlanCapacity(plan);
         return (
           <article key={plan.planKey} className={`flex min-h-full flex-col border bg-[var(--cf-surface)] p-4 sm:p-5 ${isFeatured ? 'border-[var(--cf-accent)]' : 'border-[var(--cf-border)]'}`}>
             <div className="flex flex-wrap items-start justify-between gap-2">
@@ -71,7 +91,7 @@ export function PlanChoiceGrid({
             <details className="mt-4 text-sm leading-6 text-[var(--cf-text-muted)]">
               <summary className="cursor-pointer font-semibold text-[var(--cf-text-strong)]">More about {plan.displayName}</summary>
               <p className="mt-2">{plan.description}</p>
-              {betaTargets.length ? <ul className="mt-2 list-disc space-y-1 pl-5">{betaTargets.map((feature) => <li key={feature}>{feature}</li>)}</ul> : null}
+              <ul className="mt-2 list-disc space-y-1 pl-5">{capacity.map((line) => <li key={line}>{line}</li>)}</ul>
             </details>
             <div className="mt-auto pt-5">
               {isCurrent ? (
@@ -93,7 +113,7 @@ export function PlanChoiceGrid({
       })}
       </div>
       <p className="mt-3 text-xs leading-5 text-[var(--cf-text-subtle)]">
-        ChatGPT plugin action and private workspace figures are current beta capacity targets. CardForge measures them for planning; they are not enforced quotas or overage charges today.
+        During the beta, the figures for actions from ChatGPT or Claude and for online storage are guides, not hard limits. You are never charged extra for going over them.
       </p>
     </>
   );

@@ -29,10 +29,10 @@ for (const width of [1280, 390]) {
 
     await page.goto('/plans', { waitUntil: 'domcontentloaded' });
     const free = page.locator('article').filter({ has: page.getByRole('heading', { name: 'Free', exact: true }) });
-    await expect(free).toContainText('Free PNG, PDF, ZIP, and Tabletop Simulator downloads include the CardForge watermark');
+    await expect(free).toContainText('Free PDF, PNG and JPEG exports, including Tabletop Simulator sheets, include the CardForge watermark');
     const more = free.getByText('More about Free', { exact: true });
     await more.click();
-    await expect(free.getByText('30 current beta ChatGPT actions target')).toBeVisible();
+    await expect(free.getByText('About 30 actions a month from ChatGPT or Claude')).toBeVisible();
   });
 }
 
