@@ -63,7 +63,7 @@ import {
 } from '../model/desk';
 import { DeskContextRail } from './DeskContextRail';
 import { DeskQuickActions } from './DeskQuickActions';
-import { GUIDE_OPEN_PARAM, GuideSurface, guideChipLabel, useGuide, type GuideStep, type GuideStepId } from '@/features/guide/client';
+import { GUIDE_OPEN_PARAM, GuideSurface, guideChipCompactLabel, guideChipLabel, notifyGuideStep, notifyGuideUse, useGuide, type GuideStep, type GuideStepId } from '@/features/guide/client';
 import { DeskOverviewSurface } from './DeskOverviewSurface';
 import { FocusedWorkSurface } from './FocusedWorkSurface';
 import { DeskPipelineTool } from './DeskPipelineTool';
@@ -74,7 +74,7 @@ import styles from './Desk.module.css';
 import { runSpatialTransition } from '@/shared/spatialViewTransition';
 
 // Tool chunks usually arrive in well under half a second; showing text right
-// away makes opening Output flash a placeholder. Only show it if loading drags.
+// away makes opening Export flash a placeholder. Only show it if loading drags.
 const DeskToolLoading = () => {
   const [visible, setVisible] = useState(false);
   useEffect(() => {
@@ -423,10 +423,28 @@ function DeskContent({
   }, [focusedLocalSetId]);
   const deskLoaded = !projection.isLoading;
   const deskHasSet = Math.max(workItems.length, presentedWork.length) > 0;
+  const primarySelectedSet = visibleWork.find((item) => selectedDeskIds.includes(item.id)) ?? null;
+  const creatorSurface = deriveCreatorSurfaceContext({
+    session: interactionSession,
+    toolActive: Boolean(storageOpen || remoteWorkspaceItem || activeTool),
+    activity: artifactEditing || activeTool?.toolId === 'design'
+      ? 'edit'
+      : storageOpen || remoteWorkspaceItem || activeTool
+        ? 'task'
+        : 'none',
+  });
+  const contextDepth = creatorSurface.depth;
+  const presentation = creatorSurface.presentation;
   // Choosing a Guide step takes the person to where it happens; the Desk owns that navigation (set below).
   const guideNavigateRef = useRef<(step: GuideStep) => void>(() => undefined);
   const navigateForGuide = useCallback((step: GuideStep) => guideNavigateRef.current(step), []);
-  const guide = useGuide({ scope: persistenceScope, canInvite: deskLoaded && !deskHasSet, hasSet: deskLoaded ? deskHasSet : null, navigate: navigateForGuide });
+  // Setting a Desk filter finishes the Organize guide's filter step and retires the filter tip.
+  const noteDeskFilter = (values: readonly unknown[]) => { if (values.length) { notifyGuideStep('filter-desk'); notifyGuideUse('desk-filter'); } };
+  const guidePlace = contextDepth === 'desk' ? 'desk' : contextDepth === 'set' ? 'set' : contextDepth === 'artifact' ? 'card' : null;
+  const guide = useGuide({
+    scope: persistenceScope, canInvite: deskLoaded && !deskHasSet, hasSet: deskLoaded ? deskHasSet : null, navigate: navigateForGuide,
+    place: guidePlace, itemCount: workItems.length,
+  });
   const completeGuideStep = guide.complete;
   guideCompleteRef.current = completeGuideStep;
   const openGuidePanel = guide.openPanel;
@@ -441,18 +459,6 @@ function DeskContent({
   const openSetOnDesk = Boolean(focusedLocalSetId);
   const openSetDone = guide.state.steps['open-set'] === 'done';
   useEffect(() => { if (openSetOnDesk && !openSetDone) completeGuideStep('open-set'); }, [completeGuideStep, openSetOnDesk, openSetDone]);
-  const primarySelectedSet = visibleWork.find((item) => selectedDeskIds.includes(item.id)) ?? null;
-  const creatorSurface = deriveCreatorSurfaceContext({
-    session: interactionSession,
-    toolActive: Boolean(storageOpen || remoteWorkspaceItem || activeTool),
-    activity: artifactEditing || activeTool?.toolId === 'design'
-      ? 'edit'
-      : storageOpen || remoteWorkspaceItem || activeTool
-        ? 'task'
-        : 'none',
-  });
-  const contextDepth = creatorSurface.depth;
-  const presentation = creatorSurface.presentation;
   useEffect(() => {
     setTouchMultiSelect(false);
   }, [focusedLocalSetId]);
@@ -465,7 +471,7 @@ function DeskContent({
       : remoteWorkspaceItem?.references.pipelineLineageId ? 'Published work'
         : activeTool?.toolId === 'design' ? 'Design'
           : activeTool?.toolId === 'generate' ? (generationRevisionScopeIds.length ? 'Edit selected' : 'Generate')
-            : activeTool?.toolId === 'output' ? 'Output'
+            : activeTool?.toolId === 'output' ? 'Export'
               : activeTool?.toolId === 'pipeline' ? 'Pipeline'
                 : undefined;
   const designCard = (card: DisplayCard, face: CardFace = 'front') => {
@@ -600,7 +606,7 @@ function DeskContent({
       <div inert={Boolean(reviewWork)} style={{height:"100%",minHeight:0,position:"relative",isolation:"isolate",zIndex:0}}>
       <AccountZoneFrame
         ariaLabel="CardForge Desk"
-        guide={{ label: guideChipLabel(guide.state), onClick: guide.panelOpen ? guide.closePanel : guide.openPanel }}
+        guide={{ label: guideChipLabel(guide.state), compactLabel: guideChipCompactLabel(guide.state), onClick: guide.panelOpen ? guide.closePanel : guide.openPanel }}
         viewer={viewer}
         zones={zones.length ? zones : ENVIRONMENT_ZONES.filter((zone) => zone.id === 'desk' || zone.id === 'library' || zone.id === 'profile')}
         activeZone="desk"
@@ -686,6 +692,7 @@ function DeskContent({
             : contextDepth === 'set'
               ? () => setSelectedCardIds([])
               : undefined}
+          onShowControls={guidePlace ? guide.openLearn : undefined}
         />}
         statusContent={<>
           {cardEdit.dirty && artifactEditSession && !artifactEditing ? <EnvironmentStatus
@@ -846,15 +853,22 @@ function DeskContent({
             onRunWorkAction={runWorkAction}
             onSelectWork={selectDeskWork}
             onQueryChange={setQuery}
-            onSourceFiltersChange={(sources) => deskViewPreferences.update((current) => ({ ...current, sources }))}
-            onTypeFiltersChange={(types) => deskViewPreferences.update((current) => ({ ...current, types }))}
-            onTagFiltersChange={(tags) => deskViewPreferences.update((current) => ({ ...current, tags }))}
+            onSourceFiltersChange={(sources) => { noteDeskFilter(sources); deskViewPreferences.update((current) => ({ ...current, sources })); }}
+            onTypeFiltersChange={(types) => { noteDeskFilter(types); deskViewPreferences.update((current) => ({ ...current, types })); }}
+            onTagFiltersChange={(tags) => { noteDeskFilter(tags); deskViewPreferences.update((current) => ({ ...current, tags })); }}
             onTagMatchChange={(tagMatch) => deskViewPreferences.update((current) => ({ ...current, tagMatch }))}
             onDeskViewsChange={(views) => deskViewPreferences.update((current) => ({ ...current, views: views.length ? views : ['my-work'] }))}
             onApplySavedView={(id) => { const saved = deskViewPreferences.preferences.saved.find((view) => view.id === id); deskViewPreferences.applySaved(id); if (saved?.query !== undefined) setQuery(saved.query); }}
-            onSaveView={(name, includeSearch) => deskViewPreferences.saveCurrent(name, includeSearch ? query : undefined)}
+            onSaveView={async (name, includeSearch) => {
+              const saved = await deskViewPreferences.saveCurrent(name, includeSearch ? query : undefined);
+              if (saved) notifyGuideStep('save-view');
+              return saved;
+            }}
             onResetViews={() => { setQuery(''); deskViewPreferences.reset(); }}
-            onUpdateSelectedOrganization={updateSelectedWorkOrganization}
+            onUpdateSelectedOrganization={(operation) => {
+              updateSelectedWorkOrganization(operation);
+              if (operation.kind === 'add-tag' && operation.tag.trim()) notifyGuideStep('tag-work');
+            }}
             onShowGridChange={() => setShowGrid((value) => !value)}
             onSnapToGridChange={() => setSnapToGrid((value) => !value)}
             onFocusWork={focusWork}
@@ -956,8 +970,8 @@ function DeskContent({
         <AnimatePresence>{studioTool ? <EnvironmentToolLayer
           id="desk-design-tool-title"
           eyebrow="Desk tool"
-          title={studioTool.tool === 'output' ? 'Output Set' : 'Design'}
-          summary={studioTool.tool === 'output' ? 'Pick a file type and layout, then download PDF, PNG, JPEG or ZIP files. Your Set stays on the Desk.' : 'The focused Set remains on the Desk while this Studio tool operates on the current object and selection context.'}
+          title={studioTool.tool === 'output' ? 'Export Set' : 'Design'}
+          summary={studioTool.tool === 'output' ? 'Pick PDF, PNG or JPEG and a layout. Tabletop Simulator is under PNG. Your Set stays on the Desk.' : 'The focused Set remains on the Desk while this Studio tool operates on the current object and selection context.'}
           closeLabel="Close Studio tool"
           onClose={closeDesignContext}
           manageHistory={false}
@@ -969,7 +983,7 @@ function DeskContent({
         >
           <GuideSurface guide={guide} />
           {preparedOutputSave ? <div role={preparedOutputSave === 'failed' ? 'alert' : 'status'}>
-            {preparedOutputSave === 'failed' ? <><p>The prepared Set could not be saved on this device. Your work is still here.</p><button type="button" onClick={retryPreparedOutput}>Retry prepared Output</button></> : 'Saving the prepared Set on this device…'}
+            {preparedOutputSave === 'failed' ? <><p>The prepared Set could not be saved on this device. Your work is still here.</p><button type="button" onClick={retryPreparedOutput}>Retry the export</button></> : 'Saving the prepared Set on this device…'}
           </div> : null}
           <div hidden={preparedOutputSave !== null} className={preparedOutputSave !== null ? 'hidden' : 'flex min-h-0 flex-1 flex-col'}>
           <DeskDesignWorkspace

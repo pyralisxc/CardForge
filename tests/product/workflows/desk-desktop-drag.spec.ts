@@ -369,7 +369,7 @@ test.describe('Desk desktop spatial interaction', () => {
     await expect(menu.getByRole('menuitem', { name: /^Save & move/ })).toBeVisible();
     await expect(menu.getByRole('menuitem', { name: 'Send to Pipeline' })).toHaveCount(0);
     await expect(menu.getByRole('menuitem', { name: 'Duplicate' })).toBeVisible();
-    await expect(menu.getByRole('menuitem', { name: 'Output' })).toBeVisible();
+    await expect(menu.getByRole('menuitem', { name: 'Export' })).toBeVisible();
     await expect(menu.getByRole('menuitem', { name: 'Details' })).toBeVisible();
     await expect(menu.getByRole('menuitem', { name: 'Review updates' })).toBeVisible();
     await expect(menu.getByRole('menuitem', { name: 'Trash' })).toBeVisible();

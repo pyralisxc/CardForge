@@ -76,7 +76,7 @@ export function CreatorWorkbench({
     isOwner: accountEntitlement.ownerAccess.isOwner,
     sessionKey: accountEntitlement.isSignedIn ? accountEntitlement.accountUserId : null,
   });
-  // Output must wait for authoritative entitlement even while sign-in itself
+  // Export must wait for authoritative entitlement even while sign-in itself
   // is still hydrating. Failed verification also blocks download admission.
   const isEntitlementPending = isExportEntitlementUnresolved(accountEntitlement);
   const canSubmitTemplateRevisions = hasContributionScope(contributorAccess.scopes, 'library.submit');
@@ -278,7 +278,7 @@ export function CreatorWorkbench({
     router.replace(`${next.pathname}${next.search}${next.hash}`);
   }, [onOutputPrepared, router]);
   const beforePreparedExport = useCallback(async () => {
-    if (!outputIntent || !preparedReference || requestedOutputReference !== preparedReference || outputSnapshot.current === null) throw new Error('Prepare Output again before downloading.');
+    if (!outputIntent || !preparedReference || requestedOutputReference !== preparedReference || outputSnapshot.current === null) throw new Error('Prepare Export again before downloading.');
     await verifyPreparedOutput(outputIntent, preparedReference, outputSnapshot.current, projectCapabilities.canExportClean);
   }, [outputIntent, preparedReference, requestedOutputReference, projectCapabilities.canExportClean]);
   let orderedOutputCards = generatedDisplayCards;
@@ -424,7 +424,7 @@ export function CreatorWorkbench({
 
   if (!activeCardSet && (isOutput || studioView !== 'template')) {
     if (isOutput && outputBlocked) {
-      return <div role="alert">This prepared Output is not active. Prepare a new handoff or choose the full Set deliberately.<button type="button" onClick={chooseFullSet}>Use full Set</button></div>;
+      return <div role="alert">This prepared Export is not active. Prepare a new handoff or choose the full Set deliberately.<button type="button" onClick={chooseFullSet}>Use full Set</button></div>;
     }
     return <div className="flex min-h-full items-center justify-center bg-[var(--cf-canvas)] p-5 text-[var(--cf-text)]"><section className="w-full max-w-xl border-y border-[var(--cf-border-subtle)] py-10 text-center"><p className="text-xs font-semibold uppercase tracking-[0.16em] text-[var(--cf-accent-strong)]">Studio</p><h1 className="mt-3 font-serif text-3xl text-[var(--cf-text-strong)]">Choose the work you want to edit</h1><p className="mx-auto mt-3 max-w-md text-sm leading-6 text-[var(--cf-text-muted)]">Studio opens around a card or Template inside a Set. Start a Set here, or return to your Desk and open existing work.</p><div className="mt-6 flex flex-col justify-center gap-2 sm:flex-row"><Button type="button" onClick={() => createCardSetAction('Untitled Set')}>Create a Set</Button><Button type="button" variant="outline" onClick={() => router.push('/account')}>Return to Desk</Button></div></section></div>;
   }
@@ -481,7 +481,7 @@ export function CreatorWorkbench({
         {activeCardSet ? <div hidden={studioView !== 'generate'} data-testid="generator-panel" className="min-h-0 flex-1 overflow-auto"><GenerationWorkspace onDirtyChange={studioView === 'generate' ? onDirtyChange : undefined} isLoadingTemplates={isLoadingTemplates} templates={freeformTemplatesForGenerator} backFaceTemplates={backFacePresetTemplates} activeCardSet={activeCardSet} generatorSelectedTemplateId={generatorSelectedTemplateId} generatorSelectedBackingTemplateId={generatorSelectedBackingTemplateId} richTextHighlightColor={richTextHighlightColor} generatedDisplayCards={generatedDisplayCards} canExportClean={projectCapabilities.canExportClean} onOpenTemplateMaker={showTemplateTool} onCreateMatchingBack={handleCreateMatchingBack} onEditSelectedBack={handleEditCardBack} onManageCardBacks={handleManageCardBacks} onBulkCardsGenerated={handleBulkCardsGenerated} onBulkCardsRevised={reviseGeneratedCardsAction} onUndoBulkRevision={undoLastBulkRevisionAction} onViewGeneratedCards={viewGeneratedCardsOnDesk} onTemplateSelectionChange={setGeneratorSelectedTemplateIdAction} onBackingTemplateSelectionChange={setGeneratorSelectedBackingTemplateIdAction} /></div> : null}
       </main></div> : null}
 
-      {requestedOutputReference !== null && isOutput ? <div role={outputBlocked ? 'alert' : 'status'}>{outputBlocked ? 'This prepared Output is not active. Prepare a new handoff or choose the full Set deliberately.' : `Prepared selection: ${outputIntent?.cardIds.length ?? 0} cards, in the requested order.`}<button type="button" onClick={chooseFullSet}>Use full Set</button></div> : null}
+      {requestedOutputReference !== null && isOutput ? <div role={outputBlocked ? 'alert' : 'status'}>{outputBlocked ? 'This prepared Export is not active. Prepare a new handoff or choose the full Set deliberately.' : `Prepared selection: ${outputIntent?.cardIds.length ?? 0} cards, in the requested order.`}<button type="button" onClick={chooseFullSet}>Use full Set</button></div> : null}
       {activeCardSet && !(outputBlocked && isOutput) ? <StudioContextTools
         inlineOutput={isOutput}
         activeSetName={activeCardSet.name}

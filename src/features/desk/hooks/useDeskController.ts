@@ -869,7 +869,7 @@ export function useDeskController({
     const attempt = ++preparedOutputAttempt.current;
     setPreparedOutputSave('saving');
     void navigateToTool(prepared.setId, 'output', [], () => {
-      if (preparedOutputAttempt.current !== attempt || preparedOutputRef.current !== prepared || handoffReferenceRef.current !== prepared.reference || openContext.current.scope !== prepared.scope || getProjectPersistenceScope() !== prepared.scope) throw new Error('The account or prepared Output changed while saving.');
+      if (preparedOutputAttempt.current !== attempt || preparedOutputRef.current !== prepared || handoffReferenceRef.current !== prepared.reference || openContext.current.scope !== prepared.scope || getProjectPersistenceScope() !== prepared.scope) throw new Error('The account or prepared export changed while saving.');
     }).then((opened) => {
       if (!deskMounted.current || preparedOutputAttempt.current !== attempt || preparedOutputRef.current !== prepared || handoffReferenceRef.current !== prepared.reference) return;
       if (!opened) { setPreparedOutputSave('failed'); return; }

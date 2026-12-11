@@ -846,7 +846,7 @@ export function UnifiedAccountLibrary({ persistenceScope, experience, businessId
   };
   return <>
   <AccountZoneFrame
-    ariaLabel="CardForge Library" guide={{ label: guideLink.label, onClick: guideLink.open }} viewer={viewer}
+    ariaLabel="CardForge Library" guide={{ label: guideLink.label, compactLabel: guideLink.compactLabel, onClick: guideLink.open }} viewer={viewer}
     zones={zones} activeZone="library" detail={activeTool || openedSetId || !selection.detailOpen ? null : currentRecord}
     presentation={presentation}
     detailVisual={currentItem ? <><LibraryDetailVisual key={currentItem.id} item={currentItem} cards={cardsFor(currentItem)} template={templateFor(currentItem)} />{currentItem.scope === 'personal' && currentItem.personal.kind === 'set' ? <Button type="button" disabled={Boolean(projection.busyItemId) || (!selectedLocalSet && !experience.capabilities.canUseProjectFiles)} onClick={() => {

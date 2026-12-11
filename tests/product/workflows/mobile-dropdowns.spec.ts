@@ -438,10 +438,10 @@ test.describe('mobile Desk controls', () => {
         await expectTouchTarget(rail.getByRole('button', { name: label, exact: true }));
       }
       await expect(rail.getByRole('button', { name: 'Generate', exact: true })).toBeHidden();
-      await expect(rail.getByRole('button', { name: 'Output', exact: true })).toBeHidden();
+      await expect(rail.getByRole('button', { name: 'Export', exact: true })).toBeHidden();
       await moreActions.tap();
       await expectTouchTarget(page.getByRole('menuitem', { name: 'Generate', exact: true }));
-      await expectTouchTarget(page.getByRole('menuitem', { name: 'Output', exact: true }));
+      await expectTouchTarget(page.getByRole('menuitem', { name: 'Export', exact: true }));
       await page.keyboard.press('Escape');
       await test.info().attach(`first-use-set-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
     }
@@ -492,8 +492,8 @@ test.describe('mobile Desk controls', () => {
     await expect(page.getByRole('searchbox', { name: 'Search cards in this Set', exact: true })).toBeFocused();
     await page.getByRole('button', { name: 'Close search', exact: true }).tap();
     await page.locator('[data-desk-context-rail]').getByRole('button', { name: 'More Set actions', exact: true }).tap();
-    await page.getByRole('menuitem', { name: 'Output', exact: true }).tap();
-    await expect(page.getByRole('region', { name: 'Output Set', exact: true })).toBeVisible();
+    await page.getByRole('menuitem', { name: 'Export', exact: true }).tap();
+    await expect(page.getByRole('region', { name: 'Export Set', exact: true })).toBeVisible();
     const done = page.locator('[data-desk-context-rail][data-depth="tool"]').getByRole('button', { name: 'Done', exact: true });
     await expectTouchTarget(done);
     await done.tap();

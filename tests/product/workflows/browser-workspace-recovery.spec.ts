@@ -59,27 +59,27 @@ for (const fail of [false, true]) test(`disposable ordinary Output after ${fail 
       await expect(page.getByRole('button', { name: /^This browser · Saved/ })).toBeVisible();
     }
     await page.getByRole('button', { name: 'Back to Set', exact: true }).click();
-    await page.getByRole('button', { name: 'Output', exact: true }).click();
+    await page.getByRole('button', { name: 'Export', exact: true }).click();
     if (fail) {
-      await expect(page.getByText('Output not opened', { exact: true })).toBeVisible();
-      await expect(page.getByRole('region', { name: 'Output Set', exact: true })).toHaveCount(0);
+      await expect(page.getByText('Export not opened', { exact: true })).toBeVisible();
+      await expect(page.getByRole('region', { name: 'Export Set', exact: true })).toHaveCount(0);
       await expect(page.locator('[data-scene-artifact="scale-card-1"]').filter({ hasText: value }).first()).toBeAttached();
       expect(await workspaceBytes(page)).toEqual(before);
       await session.send('Storage.overrideQuotaForOrigin', { origin });
-      await page.getByRole('button', { name: 'Output', exact: true }).click();
+      await page.getByRole('button', { name: 'Export', exact: true }).click();
     }
-    await expect(page.getByRole('region', { name: 'Output Set', exact: true })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Export Set', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Print or save PDF', exact: true })).toBeEnabled();
     await expect(page.locator('[data-scene-artifact="scale-card-1"]').filter({ hasText: value }).first()).toBeAttached();
     await expect.poll(async()=>JSON.stringify(await workspaceBytes(page))).toContain(value);
     if (!fail) {
       await page.getByRole('button', { name: 'Done', exact: true }).click();
-      await expect(page.getByRole('region', { name: 'Output Set', exact: true })).toHaveCount(0);
+      await expect(page.getByRole('region', { name: 'Export Set', exact: true })).toHaveCount(0);
       await page.goForward();
-      await expect(page.getByRole('region', { name: 'Output Set', exact: true })).toBeVisible();
+      await expect(page.getByRole('region', { name: 'Export Set', exact: true })).toBeVisible();
     }
     await page.reload({ waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('region', { name: 'Output Set', exact: true })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Export Set', exact: true })).toBeVisible();
     console.info(`[ordinary-output-save] ${JSON.stringify({case:fail?'quota-rejected-then-retried':'committed',outputOpened:true,quotaAbort:fail})}`);
   } finally { if (fail) await session.send('Storage.overrideQuotaForOrigin', { origin });await session.detach(); }
 });

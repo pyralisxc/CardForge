@@ -132,29 +132,41 @@ export function useGuideAnchor(path: readonly GuideTargetId[] | undefined, enabl
 }
 
 /**
- * The spotlight: the page dims everywhere except cut-outs around the real control (and, for a step that
- * names one, the card being changed). The dimming is one mask, so several cut-outs never double it.
- * It ignores pointer events, so the controls and the rest of the page stay usable.
- * Decorative: the popover text names the control for everyone.
+ * The spotlight: a ring around the real control (and, for a step that names one, the card being changed).
+ * The page is never dimmed, so the person keeps seeing their own work around it. It ignores pointer events,
+ * so the controls and the rest of the page stay usable. Decorative: the card's text names the control for everyone.
  */
 export function GuideOutline({ frame, extra = [] }: { frame: Frame; extra?: Frame[] }) {
   const pad = 6;
   const padded = (box: Frame): Frame => ({ top: box.top - pad, left: box.left - pad, width: box.width + pad * 2, height: box.height + pad * 2 });
-  const holes = [frame, ...extra].map(padded);
+  const rings = [frame, ...extra].map(padded);
   // Drawn at the page root, so it sits under the Guide card and over everything else wherever the card is mounted.
   return createPortal(<>
-    <svg className={styles.dim} aria-hidden="true" data-guide-dim>
-      <defs>
-        <mask id="guide-dim-mask">
-          <rect width="100%" height="100%" fill="white" />
-          {holes.map((hole, index) => <rect key={index} x={hole.left} y={hole.top} width={hole.width} height={hole.height} rx="8" fill="black" />)}
-        </mask>
-      </defs>
-      <rect width="100%" height="100%" fill="rgb(0 0 0 / 0.55)" mask="url(#guide-dim-mask)" />
-    </svg>
-    {holes.map((hole, index) => <div key={index} className={styles.outline} aria-hidden="true" {...(index === 0 ? { 'data-guide-outline': '' } : { 'data-guide-outline-extra': '' })}
-      style={{ top: hole.top, left: hole.left, width: hole.width, height: hole.height }} />)}
+    {rings.map((ring, index) => <div key={index} className={styles.outline} aria-hidden="true" {...(index === 0 ? { 'data-guide-outline': '' } : { 'data-guide-outline-extra': '' })}
+      style={{ top: ring.top, left: ring.left, width: ring.width, height: ring.height }} />)}
   </>, document.body);
+}
+
+/**
+ * True while a menu is open that does not hold the lit control: the Guide card steps aside so it never
+ * sits on top of a menu the person is using.
+ */
+export function useOpenMenuElsewhere(enabled: boolean): boolean {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!enabled) { setOpen(false); return; }
+    const check = () => {
+      const menus = [...document.querySelectorAll('[role="menu"]')];
+      setOpen(menus.length > 0 && !menus.some((menu) => menu.querySelector(`[${HIGHLIGHTED_ATTRIBUTE}]`)));
+    };
+    let raf = 0;
+    const schedule = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; check(); }); };
+    check();
+    const observer = new MutationObserver(schedule);
+    observer.observe(document.body, { subtree: true, childList: true });
+    return () => { if (raf) cancelAnimationFrame(raf); observer.disconnect(); };
+  }, [enabled]);
+  return open;
 }
 
 /** The name a person sees on the real control (its accessible name, else its text), or null when it is not on screen. */

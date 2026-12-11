@@ -66,7 +66,7 @@ export function useStudioDocumentHandoff({
     const requestedRevision = parseRequestedRevision(url.searchParams.get('revision'));
     const outputRef = url.searchParams.get('outputRef');
     if (outputRef !== null && (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(outputRef) || !documentId || !requestedRevision)) {
-      toast({ title: 'Output not opened', description: 'A valid Output reference and exact document revision are required.', variant: 'destructive' }); return;
+      toast({ title: 'Export not opened', description: 'A valid Export reference and exact document revision are required.', variant: 'destructive' }); return;
     }
     if (!documentId) return;
     const requestedKey = `${handoffKey(documentId, requestedRevision)}:${outputRef ?? ''}`;
@@ -74,14 +74,14 @@ export function useStudioDocumentHandoff({
     if (outputRef) {
       try {
         if (sessionStorage.getItem(`cardforge:output:${outputRef}`) !== null) {
-          toast({ title: 'Output needs preparation', description: 'This handoff was already opened on this tab. Prepare a new handoff to avoid replacing current work.', variant: 'destructive' }); return;
+          toast({ title: 'Export needs preparation', description: 'This handoff was already opened on this tab. Prepare a new handoff to avoid replacing current work.', variant: 'destructive' }); return;
         }
         sessionStorage.setItem(`cardforge:output-probe:${outputRef}`, 'ok');
         sessionStorage.removeItem(`cardforge:output-probe:${outputRef}`);
-      } catch { toast({ title: 'Output not opened', description: 'This browser cannot safely retain the handoff state.', variant: 'destructive' }); return; }
+      } catch { toast({ title: 'Export not opened', description: 'This browser cannot safely retain the handoff state.', variant: 'destructive' }); return; }
     }
 
-    if (outputRef && !window.confirm('Opening this exact Output source may replace or update work on this device. Save any unsaved work first. Continue?')) {
+    if (outputRef && !window.confirm('Opening this exact Export source may replace or update work on this device. Save any unsaved work first. Continue?')) {
       handledRevisionKeyRef.current = requestedKey;
       return;
     }
@@ -133,7 +133,7 @@ export function useStudioDocumentHandoff({
         let outputIntent: OutputIntent | undefined;
         if (outputRef) {
           const parsed = outputIntentSchema.safeParse(payload.outputIntent);
-          if (!parsed.success || payload.document?.id !== documentId || actualRevision !== requestedRevision || parsed.data.documentId !== documentId || parsed.data.revision !== requestedRevision || !['studio', 'gpt', 'import'].includes(String(payload.document?.creationSource)) || typeof payload.watermark?.required !== 'boolean' || typeof payload.watermark?.canExportClean !== 'boolean' || payload.watermark.required === payload.watermark.canExportClean || !Array.isArray(payload.assets)) throw new Error('The exact Output source response is invalid.');
+          if (!parsed.success || payload.document?.id !== documentId || actualRevision !== requestedRevision || parsed.data.documentId !== documentId || parsed.data.revision !== requestedRevision || !['studio', 'gpt', 'import'].includes(String(payload.document?.creationSource)) || typeof payload.watermark?.required !== 'boolean' || typeof payload.watermark?.canExportClean !== 'boolean' || payload.watermark.required === payload.watermark.canExportClean || !Array.isArray(payload.assets)) throw new Error('The exact Export source response is invalid.');
           outputIntent = parsed.data;
           validateOutputIntentDocument(outputIntent, payload.document?.document);
         }

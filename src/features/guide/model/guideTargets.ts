@@ -27,7 +27,7 @@ export const GUIDE_TARGETS = {
   /** Downloads an editable copy of the Set. */
   'keep.copy': { label: 'Download Set', via: 'set.more' },
   /** Opens print and share files. */
-  'output.open': { label: 'Output', fallback: 'set.more' },
+  'output.open': { label: 'Export', fallback: 'set.more' },
   /** The first card shown in the open Set: where to start when no card is selected yet. */
   'card.pick': { label: 'a card', cue: 'Each card is one row of the deck. Select this one, or any card.', fallback: 'set.open' },
   /** The card that is selected on the Set. */
@@ -38,10 +38,10 @@ export const GUIDE_TARGETS = {
   'edit.fields': { label: 'Fields', cue: 'Type your change, then save.' },
   /** Saves the card edit; carried only once something has changed. */
   'edit.save': { label: 'Save & Done' },
-  /** The file type choice in Output, lit together with the button that makes the file. */
+  /** The file type choice in Export, lit together with the button that makes the file. */
   'output.type': { label: 'File type' },
   /** The button that makes the file, whichever file type is chosen. */
-  'output.export': { label: 'Download', cue: 'Pick a file type, then download.' },
+  'output.export': { label: 'Export', cue: 'Pick a file type, then press Export.' },
 } as const satisfies Record<string, { label: string; fallback?: string; via?: string; cue?: string; lead?: string }>;
 
 export type GuideTargetId = keyof typeof GUIDE_TARGETS;

@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { GUIDES, GUIDE_STEPS, getGuide, getGuideStepIds, getGuideSteps } from '@/features/guide/model/guideDefinition';
 import {
-  INITIAL_GUIDE_STATE, backFromDeeper, backLabel, completeStep, goDeeper, dismissWelcome, doneCount, guideChipLabel, guideFinished, nextStepId, parseGuideState, reconcileGuideState, reopenStep, restartGuide, selectGuide, skipStep, startGuide, unfinishedStepIds, newerGuideState, mergeGuestGuideState, isBlankGuideState, setGuideOpen,
+  INITIAL_GUIDE_STATE, markTip, replayTips, backFromDeeper, backLabel, completeStep, goDeeper, dismissWelcome, doneCount, guideChipLabel, guideFinished, nextStepId, parseGuideState, reconcileGuideState, reopenStep, restartGuide, selectGuide, skipStep, startGuide, unfinishedStepIds, newerGuideState, mergeGuestGuideState, isBlankGuideState, setGuideOpen,
 } from '@/features/guide/model/guideProgress';
 
 it('walks the steps in order and counts only completed steps', () => {
@@ -10,7 +10,7 @@ it('walks the steps in order and counts only completed steps', () => {
   state = skipStep(completeStep(state, 'start-deck'), 'open-set');
   expect(nextStepId(state)).toBe('edit-card');
   expect(doneCount(state)).toBe(1);
-  expect(guideChipLabel(state)).toBe(`Guide · 1 of ${getGuide('first-set').stepIds.length}`);
+  expect(guideChipLabel(state)).toBe(`Quick Start · 1 of ${getGuide('first-set').stepIds.length}`);
   expect(unfinishedStepIds(state)).not.toContain('start-deck');
   expect(unfinishedStepIds(state)).toContain('open-set');
 });
@@ -33,7 +33,7 @@ it('reads stored progress defensively', () => {
   expect(parseGuideState(null)).toEqual(INITIAL_GUIDE_STATE);
   expect(parseGuideState('nope')).toEqual(INITIAL_GUIDE_STATE);
   expect(parseGuideState({ welcome: 'started', steps: { 'open-set': 'done', bogus: 'done', heart: 'maybe' } }))
-    .toEqual({ welcome: 'started', current: 'first-set', steps: { 'open-set': 'done' }, returnTo: null, open: false, updatedAt: 0 });
+    .toEqual({ welcome: 'started', current: 'first-set', steps: { 'open-set': 'done' }, returnTo: null, open: false, tips: {}, updatedAt: 0 });
 });
 
 it('splits steps across guides without sharing or losing any', () => {
@@ -47,23 +47,23 @@ it('keeps one progress record while each guide counts only its own steps', () =>
   expect(doneCount(state)).toBe(0);
   expect(doneCount(state, 'developer')).toBe(1);
   state = selectGuide(state, 'developer');
-  expect(guideChipLabel(state)).toBe('Guide · 1 of 3');
+  expect(guideChipLabel(state)).toBe('Community · 1 of 3');
   expect(nextStepId(state)).toBe('heart');
   expect(parseGuideState({ ...state, current: 'nonsense' }).current).toBe('first-set');
   expect(parseGuideState(JSON.parse(JSON.stringify(state))).current).toBe('developer');
 });
 
-it('the Quick Guide is four steps: create the 52 card Set, explore, change a card, export', () => {
+it('Quick Start is four steps: create the 52 card Set, explore, change a card, export', () => {
   expect(getGuideStepIds('first-set')).toEqual(['start-deck', 'open-set', 'edit-card', 'output']);
   expect(getGuideSteps('first-set').every((step) => step.action.length <= 140)).toBe(true);
   expect(getGuideStepIds('more')).toEqual(['template-look', 'generate-list', 'keep-copy']);
 });
 
-it('Go deeper remembers the step and Back to Quick Guide returns to it, with no second progress record', () => {
+it('Go deeper remembers the step and Back to Quick Start returns to it, with no second progress record', () => {
   let state = completeStep(completeStep(INITIAL_GUIDE_STATE, 'start-deck'), 'open-set');
   state = goDeeper(state, 'more', 'edit-card');
   expect(state.current).toBe('more');
-  expect(backLabel(state, (id) => getGuide(id).short)).toBe('Back to Quick Guide, step 3 of 4');
+  expect(backLabel(state, (id) => getGuide(id).short)).toBe('Back to Quick Start, step 3 of 4');
   expect(parseGuideState(state).returnTo).toEqual({ guide: 'first-set', step: 'edit-card' });
   state = backFromDeeper(state);
   expect(state.current).toBe('first-set');
@@ -72,7 +72,7 @@ it('Go deeper remembers the step and Back to Quick Guide returns to it, with no 
   expect(backLabel(state, (id) => getGuide(id).short)).toBeNull();
 });
 
-it('keeps Heart out of the Quick Guide and in the developer guide', () => {
+it('keeps Heart out of Quick Start and in the community guide', () => {
   expect(getGuideStepIds('first-set')).not.toContain('heart');
   expect(getGuideStepIds('developer')[0]).toBe('heart');
 });
@@ -148,4 +148,29 @@ it('a skipped first step is respected on an empty Desk and a finished Guide is n
   let done = startGuide(INITIAL_GUIDE_STATE);
   for (const id of getGuideStepIds('first-set')) done = completeStep(done, id);
   expect(reconcileGuideState(done, { hasSet: false })).toBe(done);
+});
+
+it('the chip names the current guide while it has steps left, then reads Learn', () => {
+  let state = startGuide(INITIAL_GUIDE_STATE);
+  expect(guideChipLabel(state)).toBe('Quick Start · 0 of 4');
+  for (const id of getGuideStepIds('first-set')) state = completeStep(state, id);
+  expect(guideChipLabel(state)).toBe('Learn');
+});
+
+it('Organize your Desk teaches tagging, filtering and saved views', () => {
+  expect(getGuideStepIds('organize')).toEqual(['tag-work', 'filter-desk', 'save-view']);
+  expect(getGuideSteps('organize').every((step) => step.place === 'desk')).toBe(true);
+});
+
+it('keeps tips in the same record: used beats Got it, Replay shows them all again, and guests fold into the account', () => {
+  let state = markTip(INITIAL_GUIDE_STATE, 'set-move', 'used');
+  expect(markTip(state, 'set-move', 'seen')).toBe(state);
+  state = markTip(state, 'desk-move', 'seen');
+  expect(parseGuideState(JSON.parse(JSON.stringify(state))).tips).toEqual({ 'set-move': 'used', 'desk-move': 'seen' });
+  expect(parseGuideState({ tips: { 'set-move': 'maybe', bogus: 'used' } }).tips).toEqual({});
+  expect(replayTips(state).tips).toEqual({});
+  expect(isBlankGuideState(markTip(INITIAL_GUIDE_STATE, 'desk-move', 'seen'))).toBe(false);
+  const account = { ...markTip(INITIAL_GUIDE_STATE, 'card-browse', 'seen'), updatedAt: 10 };
+  const guest = markTip(markTip(INITIAL_GUIDE_STATE, 'card-browse', 'used'), 'desk-filter', 'seen');
+  expect(mergeGuestGuideState(account, guest).tips).toEqual({ 'card-browse': 'used', 'desk-filter': 'seen' });
 });

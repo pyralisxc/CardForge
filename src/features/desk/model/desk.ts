@@ -243,7 +243,7 @@ export const getWorkActions = (
       automation: { kind: 'human-only', owner: 'cardforge' }, result: 'tool-opened',
     },
     {
-      id: 'desk.export-set', label: 'Output', ownerFeature: 'card-generator',
+      id: 'desk.export-set', label: 'Export', ownerFeature: 'card-generator',
       supportedObjectKinds: ['set'], supportedSources: sources, revisionPolicy: 'none', requiredPermission: localSet ? 'guest' : 'member',
       scope: 'object', hierarchy: 'overflow', availability: localSet ? { kind: 'available' } : { kind: 'disabled', reason: 'Open this work on the device before exporting it.' }, commitment: 'none',
       automation: { kind: 'human-only', owner: 'cardforge' }, result: 'tool-opened',

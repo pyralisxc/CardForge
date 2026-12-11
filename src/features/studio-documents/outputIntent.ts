@@ -51,7 +51,7 @@ export function validateOutputIntentDocument(intent: OutputIntent, value: unknow
   }
 }
 
-/** A deletion repair must not silently alter the selected source during an exact Output handoff. */
+/** A deletion repair must not silently alter the selected source during an exact Export handoff. */
 export function assertOutputContentUnchanged(intent: OutputIntent, before: unknown, after: unknown): void {
   validateOutputIntentDocument(intent, before);
   validateOutputIntentDocument(intent, after);
@@ -92,6 +92,6 @@ export function assertOutputContentUnchanged(intent: OutputIntent, before: unkno
     };
   };
   if (!authoredPlanValuesEqual(content(before), content(after))) {
-    throw new Error('The selected source needs repair and cannot be opened as exact Output.');
+    throw new Error('The selected source needs repair and cannot be opened as exact Export.');
   }
 }

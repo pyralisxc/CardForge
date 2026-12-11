@@ -43,7 +43,7 @@ export function StudioContextTools({
   inlineOutput?: boolean;
 }) {
   if (inlineOutput) return (
-    <section aria-label={`Output ${activeSetName}`} className="min-h-0 flex-1 overflow-y-auto p-4 md:p-5">
+    <section aria-label={`Export ${activeSetName}`} className="min-h-0 flex-1 overflow-y-auto p-4 md:p-5">
       <StudioOutputPanel {...outputPanelProps} />
     </section>
   );
@@ -52,7 +52,7 @@ export function StudioContextTools({
       <Sheet open={openTool === 'output'} onOpenChange={(open) => { if (!open) onOpenToolChange(null); }}>
         <SheetContent side="right" className="w-full overflow-y-auto border-[var(--cf-border)] bg-[var(--cf-canvas)] p-0 text-[var(--cf-text)] sm:max-w-3xl">
           <SheetHeader className="border-b border-[var(--cf-border-subtle)] bg-[var(--cf-surface)] px-5 py-4 pr-16 text-left">
-            <SheetTitle className="font-serif text-xl text-[var(--cf-text-strong)]">Output {activeSetName}</SheetTitle>
+            <SheetTitle className="font-serif text-xl text-[var(--cf-text-strong)]">Export {activeSetName}</SheetTitle>
             <SheetDescription className="text-[var(--cf-text-muted)]">Print, export, and share the active Set without leaving its work surface.</SheetDescription>
           </SheetHeader>
           <div className="p-4 md:p-5"><StudioOutputPanel {...outputPanelProps} /></div>

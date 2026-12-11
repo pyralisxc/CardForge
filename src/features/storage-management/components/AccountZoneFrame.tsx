@@ -11,7 +11,7 @@ type ShellProps = ComponentProps<typeof EnvironmentShell>;
 
 export interface AccountZoneFrameProps extends Omit<ShellProps, 'brand' | 'viewportPolicy' | 'primaryScroll' | 'accountControl' | 'accountControlLabel' | 'statusContent'> {
   /** The one reserved Guide slot: every zone shows it first in the bottom rail. */
-  guide: { label: string; onClick: () => void };
+  guide: { label: string; compactLabel?: string; onClick: () => void };
   /** Zone chips only. They reach the rail through here and nowhere else. */
   statusContent?: ReactNode;
   pipelineReview?: ComponentProps<typeof WorkspaceUpdateNotices>['pipelineReview'];
@@ -46,7 +46,7 @@ export function AccountZoneFrame({ guide, statusContent, pipelineReview, childre
       accountControlLabel="Account and notifications"
       accountControl={<><WorkspaceUpdateNotices pipelineReview={pipelineReview} /><PublicAuthControls /></>}
       statusContent={<>
-        <EnvironmentStatus label={guide.label} compactLabel="Guide" icon={CircleHelp} onClick={guide.onClick} title="Open the CardForge Guide" />
+        <EnvironmentStatus label={guide.label} compactLabel={guide.compactLabel ?? guide.label} icon={CircleHelp} onClick={guide.onClick} title="Open the CardForge Guide" />
         <ThisBrowserChip />
         {statusContent}
       </>}

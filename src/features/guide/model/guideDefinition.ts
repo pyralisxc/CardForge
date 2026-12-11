@@ -16,7 +16,7 @@ export const GUIDE_STEPS = [
     deeper: { guide: 'more' },
   },
   {
-    id: 'open-set', place: 'desk', title: 'Explore your Set',
+    id: 'open-set', place: 'desk', title: 'Open your Set',
     action: 'Press Open on your Set.',
     done: 'You are inside your Set.',
     path: ['set.open'],
@@ -31,7 +31,7 @@ export const GUIDE_STEPS = [
   },
   {
     id: 'output', place: 'set', title: 'Export your Set',
-    action: 'Press {output.open} and pick PDF, PNG or ZIP files.',
+    action: 'Press {output.open} and pick PDF, PNG or JPEG.',
     done: 'You made and exported your first Set. It stays on your Desk.',
     path: ['output.open', 'output.export'], also: ['output.type'], where: 'Open a Set; {output.open} is in the bar above.',
     deeper: { guide: 'more' },
@@ -53,6 +53,21 @@ export const GUIDE_STEPS = [
     action: 'Open {set.more}, then choose {keep.copy}.',
     done: 'Saved. Open it anywhere to keep working.',
     path: ['set.more', 'keep.copy'],
+  },
+  {
+    id: 'tag-work', place: 'desk', title: 'Tag your work',
+    action: 'Select something on the Desk, press Organize in the bar above the Desk, type a tag and press Add tag.',
+    done: 'Your work carries the tag, ready to filter by.',
+  },
+  {
+    id: 'filter-desk', place: 'desk', title: 'Filter the Desk',
+    action: 'Pick a type, tag or source in the filters above the Desk.',
+    done: 'The Desk shows only what matches.',
+  },
+  {
+    id: 'save-view', place: 'desk', title: 'Save a view',
+    action: 'With a filter set, press Save view, name it and save.',
+    done: 'Your view is saved. Pick it any time to filter the same way.',
   },
   {
     id: 'heart', title: 'Heart what you love',
@@ -99,13 +114,18 @@ export interface GuideStep {
 }
 export const GUIDE_STEP_IDS: readonly GuideStepId[] = GUIDE_STEPS.map((step) => step.id);
 
+/**
+ * Quick Start is the one step-by-step flow every new person is offered. The other guides use the same
+ * do-it shape but start only when picked from the Learn panel. Ids are stored in saved progress, so they never change.
+ */
 export const GUIDES = [
   {
-    id: 'first-set', title: 'Quick Guide: make your first Set', short: 'Quick Guide',
+    id: 'first-set', title: 'Quick Start', short: 'Quick Start',
     stepIds: ['start-deck', 'open-set', 'edit-card', 'output'],
   },
-  { id: 'more', title: 'Go further with your Set', short: 'More with your Set', stepIds: ['template-look', 'generate-list', 'keep-copy'] },
-  { id: 'developer', title: 'Talk with the developers', short: 'Developer guide', stepIds: ['heart', 'roadmap-vote', 'roadmap-suggest'] },
+  { id: 'more', title: 'Go further with your Set', short: 'Go further', stepIds: ['template-look', 'generate-list', 'keep-copy'] },
+  { id: 'organize', title: 'Organize your Desk', short: 'Organize', stepIds: ['tag-work', 'filter-desk', 'save-view'] },
+  { id: 'developer', title: 'Join the community', short: 'Community', stepIds: ['heart', 'roadmap-vote', 'roadmap-suggest'] },
 ] as const satisfies readonly { id: string; title: string; short: string; stepIds: readonly GuideStepId[] }[];
 
 export type GuideId = typeof GUIDES[number]['id'];

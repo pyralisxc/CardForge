@@ -4,7 +4,7 @@ import { createProjectScaleFixture } from '../../fixtures/projectScale';
 import { seedGuestScaleWorkspace } from './helpers/projectScaleBrowser';
 import { watchJourney } from './helpers/journeyGuards';
 
-// A new guest follows the Quick Guide from an empty Desk to an exported Set using only the spotlight:
+// A new guest follows the Quick Start from an empty Desk to an exported Set using only the spotlight:
 // at every moment exactly the next control to press is lit, and pressing it moves the Guide on by itself.
 // No step may leave the person with nothing lit, and nothing but the lit control is ever pressed. On a phone
 // every press is a tap. Halfway through the person leaves (reload, and later the Desk plus a reload) and the
@@ -29,13 +29,13 @@ const starterPackage = async () => {
 };
 
 const lit = (page: Page) => page.locator('[data-guide-highlighted]');
-const chip = (page: Page) => page.locator('[data-environment-status-items]').getByRole('button', { name: /Guide · \d of 4/ });
+const chip = (page: Page) => page.locator('[data-environment-status-items]').getByRole('button', { name: /^(?:Quick Start · \d of 4|Learn)$/ });
 
 for (const { name, touch, use } of viewports) {
-  test.describe(`Quick Guide walk-through on ${name}`, () => {
+  test.describe(`Quick Start walk-through on ${name}`, () => {
     test.use(use);
 
-    test('@golden a guest finishes the Quick Guide by following the spotlight alone, and picks up where they left off', async ({ page }) => {
+    test('@golden a guest finishes the Quick Start by following the spotlight alone, and picks up where they left off', async ({ page }) => {
       test.setTimeout(240_000);
       const journey = watchJourney(page);
       const body = await starterPackage();
@@ -81,18 +81,18 @@ for (const { name, touch, use } of viewports) {
         throw new Error(`The spotlight never reached ${targets}`);
       };
 
-      await page.getByRole('complementary', { name: 'Welcome to your Desk', exact: true }).getByRole('button', { name: 'Start the Guide', exact: true })[touch ? 'tap' : 'click']();
+      await page.getByRole('complementary', { name: 'Welcome to your Desk', exact: true }).getByRole('button', { name: 'Start Quick Start', exact: true })[touch ? 'tap' : 'click']();
 
       // 1. Create your 52 card Set: New Set, then the 52 card starter.
       await expect(panel).toContainText('Create your 52 card Set');
       await pressLit('set.new');
       await pressLit('set.starter');
 
-      // 2. Explore your Set: the new Set opens by itself, which finishes Explore. The spotlight moves straight on.
-      await expect(panel).toContainText('Done: Explore your Set');
+      // 2. Open your Set: the new Set opens by itself, which finishes this step. The spotlight moves straight on.
+      await expect(panel).toContainText('Done: Open your Set');
       await expect(panel).toContainText('Change a card');
       await expect(lit(page)).toHaveAttribute('data-guide-anchor', 'card.pick');
-      await expect(chip(page)).toHaveText(/Guide · 2 of 4/);
+      await expect(chip(page)).toHaveText(/Quick Start · 2 of 4/);
 
       // Leave mid-guide and come back: the Guide reopens on the same step and lights the way back in.
       await page.reload({ waitUntil: 'domcontentloaded' });
@@ -116,7 +116,7 @@ for (const { name, touch, use } of viewports) {
       await page.keyboard.type('My first card');
       await pressLit('edit.save');
       await expect(panel).toContainText('Done: Change a card');
-      await expect(chip(page)).toHaveText(/Guide · 3 of 4/);
+      await expect(chip(page)).toHaveText(/Quick Start · 3 of 4/);
 
       // Leave for the Desk and reload: Export is next, and the Set's Open button is lit to get back.
       await page.getByRole('button', { name: /^(Return to Desk|Back to Desk)$/ }).first()[touch ? 'tap' : 'click']();
@@ -127,16 +127,16 @@ for (const { name, touch, use } of viewports) {
       await expect(lit(page)).toHaveAttribute('data-guide-anchor', 'set.open');
       await expect(panel).toContainText('Open your Set first.');
 
-      // 4. Export your Set: into the Set, Output (inside More Set actions on a phone), then the download.
+      // 4. Export your Set: into the Set, Export (inside More Set actions on a phone), then the button that makes the file.
       await followTo(/^output\.export$/);
       await expect(page.locator('[data-guide-outline-extra]').first()).toBeVisible();
       // The default PDF opens the browser's print dialog, which counts as exporting.
       await page.evaluate(() => { window.print = () => undefined; });
       const make = lit(page).getByRole('button', { name: /Print or save PDF|Download/ });
       await (touch ? make.tap() : make.click());
-      await expect(chip(page)).toHaveText(/Guide · 4 of 4/);
-      await expect(panel).toContainText('You finished Quick Guide');
-      await expect(panel.getByRole('group', { name: 'Other guides' }).getByRole('button', { name: 'Go further with your Set', exact: true })).toBeVisible();
+      await expect(chip(page)).toHaveText(/^Learn$/);
+      await expect(panel).toContainText('You finished Quick Start');
+      await expect(panel.getByRole('group', { name: 'More guides' }).getByRole('button', { name: /^Go further with your Set/ })).toBeVisible();
       journey.assertClean();
     });
   });

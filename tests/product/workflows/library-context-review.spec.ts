@@ -430,11 +430,11 @@ for (const width of [390, 1440]) for (const missing of [false, true]) test(`@gol
   await expect(review.getByText(/Live in the shared library|Currently available through/)).toHaveCount(0);
   if (missing) {
     await expect(review.getByText('Exact selected Template source is unavailable; no current revision was substituted.').first()).toBeVisible();
-    await expect(review.getByRole('button', { name: 'Open test copy in Output' })).toHaveCount(0);
+    await expect(review.getByRole('button', { name: 'Export a test copy' })).toHaveCount(0);
   } else {
     await expect(review.getByText('Selected historical revision 1', { exact: true })).toBeVisible();
     await expect(review.getByText('Exact submitted payload', { exact: false })).toContainText('10000000-0000-4000-8000-000000000015');
-    await expect(review.getByRole('button', { name: 'Open test copy in Output' })).toBeVisible();
+    await expect(review.getByRole('button', { name: 'Export a test copy' })).toBeVisible();
     const colorCount = await review.evaluate(node => Array.from(node.querySelectorAll('*')).filter(e => getComputedStyle(e).backgroundColor === 'rgb(0, 255, 0)').length);
     expect(colorCount).toBeGreaterThan(0);
     expect(await review.evaluate(node => Array.from(node.querySelectorAll('*')).some(e => getComputedStyle(e).backgroundColor === 'rgb(0, 0, 255)'))).toBe(false);
@@ -477,7 +477,7 @@ test('Library opens a saved historical Template test copy in normal Output', asy
   await page.getByRole('button', { name: 'Next revisions' }).click();
   await page.locator('[id="library-object-pipeline:submission:10000000-0000-4000-8000-000000000015"]').dblclick();
   await page.getByRole('button', { name: 'Review & manage Revision 1', exact: true }).click();
-  await page.getByRole('button', { name: 'Open test copy in Output' }).click();
+  await page.getByRole('button', { name: 'Export a test copy' }).click();
   await expect.poll(() => page.evaluate(() => (window as unknown as { libraryNavigations: string[] }).libraryNavigations)).not.toEqual([]);
   const result = await page.evaluate(() => {
     const w = window as unknown as { libraryNavigations: string[]; templateOutputState: () => { activeCardSet: { id: string; name: string }; storedCards: { setId: string }[] } };
@@ -496,7 +496,7 @@ test('Desk opens a saved Pipeline Template test copy in normal Output', async ({
   await page.evaluate(async () => { await (window as unknown as { templateOutputReady: Promise<void> }).templateOutputReady; });
   await page.getByRole('button', { name: 'Actions for Saved desk Template', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Review & manage', exact: true }).click();
-  await page.getByRole('button', { name: 'Open test copy in Output' }).click();
+  await page.getByRole('button', { name: 'Export a test copy' }).click();
   await expect(page.getByRole('button', { name: 'Print or save PDF' })).toBeVisible();
   const saved = await page.evaluate(() => (window as unknown as { templateOutputState: () => { activeCardSet: { name: string } } }).templateOutputState().activeCardSet?.name);
   expect(saved).toContain('submission 10000000-0000-4000-8000-000000000001');
@@ -508,7 +508,7 @@ test('Desk pairs a role-only back with a saved matching front in Output', async 
   await page.evaluate(async () => { await (window as unknown as { templateOutputReady: Promise<void> }).templateOutputReady; });
   await page.getByRole('button', { name: 'Actions for Saved desk Template', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Review & manage', exact: true }).click();
-  const open = page.getByRole('button', { name: 'Open test copy in Output' });
+  const open = page.getByRole('button', { name: 'Export a test copy' });
   await expect(open).toBeDisabled();
   await page.getByRole('button', { name: 'Matching saved front' }).click();
   await open.click();

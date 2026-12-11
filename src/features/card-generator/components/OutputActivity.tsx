@@ -24,7 +24,7 @@ export const requestOutputDownload = (blob: Blob, fileName: string) => {
   } finally { setTimeout(() => URL.revokeObjectURL(url), 60_000); }
 };
 
-/** One Output-owned prepared artifact per workspace; no authored Project data. */
+/** One Export-owned prepared artifact per workspace; no authored Project data. */
 export function OutputActivityProvider({ children }: { children: ReactNode }) {
   const [activity, setActivity] = useState<Activity | null>(null);
   const [formChoices, setFormChoices] = useState<ReadonlyMap<string, OutputFormChoices>>(() => new Map());
@@ -49,7 +49,7 @@ export function OutputActivityProvider({ children }: { children: ReactNode }) {
       scope.current = next; ++version.current; const epoch = ++loadVersion.current;
       cancellation.current?.abort(); cancellation.current = null;
       active.current = false; handoff.current.invalidate(); restoring.current = true; ready.current = null;
-      setActivity({ name: 'Prepared output', phase: 'restoring', detail: 'Checking browser storage; another tab may still be preparing an output' }); setSaving(false);
+      setActivity({ name: 'Prepared export', phase: 'restoring', detail: 'Checking browser storage; another tab may still be preparing an export' }); setSaving(false);
       void readReadyOutput(next).then(output => {
         if (!mounted || epoch !== loadVersion.current || next !== getProjectPersistenceScope()) return;
         if (output) {
@@ -57,7 +57,7 @@ export function OutputActivityProvider({ children }: { children: ReactNode }) {
           if (!active.current) setActivity({ name: output.name, fileName: output.fileName, phase: 'ready', persistence: output.persistence, canSaveAgain: output.canSaveAgain, unavailable: output.unavailable, partial: output.partial });
         } else if (!active.current) setActivity(previous => previous?.phase === 'restoring' ? null : previous);
       }).catch(error => {
-        if (mounted && epoch === loadVersion.current && !active.current) setActivity({ name: 'Prepared output', phase: 'failed', detail: error instanceof Error ? error.message : 'Could not check browser storage. Try again before preparing another copy.' });
+        if (mounted && epoch === loadVersion.current && !active.current) setActivity({ name: 'Prepared export', phase: 'failed', detail: error instanceof Error ? error.message : 'Could not check browser storage. Try again before preparing another copy.' });
       }).finally(() => { if (mounted && epoch === loadVersion.current) restoring.current = false; });
     };
     load(); window.addEventListener(PROJECT_PERSISTENCE_SCOPE_CHANGE_EVENT, load);
@@ -88,7 +88,7 @@ export function OutputActivityProvider({ children }: { children: ReactNode }) {
         active.current = false;
         if (cancellation.current === controller) cancellation.current = null;
         const previous = ready.current;
-        if (previous) setActivity({ name: previous.output.name, fileName: previous.output.fileName, phase: 'ready', persistence: previous.output.persistence, canSaveAgain: previous.output.canSaveAgain, unavailable: previous.output.unavailable, partial: previous.output.partial, printPngArtworkReview, detail: phase === 'saved' ? `${name}: saved to the selected location.` : phase === 'cancelled' ? `${name}: save cancelled.` : phase === 'requested' ? `${name}: download requested. Check your browser downloads.` : phase === 'print-requested' ? `${name}: browser print requested.` : `${name}: export failed. ${detail ?? 'Retry from Output.'}` });
+        if (previous) setActivity({ name: previous.output.name, fileName: previous.output.fileName, phase: 'ready', persistence: previous.output.persistence, canSaveAgain: previous.output.canSaveAgain, unavailable: previous.output.unavailable, partial: previous.output.partial, printPngArtworkReview, detail: phase === 'saved' ? `${name}: saved to the selected location.` : phase === 'cancelled' ? `${name}: save cancelled.` : phase === 'requested' ? `${name}: download requested. Check your browser downloads.` : phase === 'print-requested' ? `${name}: browser print requested.` : `${name}: export failed. ${detail ?? 'Try the export again.'}` });
         else setActivity({ name, phase, detail, printPngArtworkReview });
       } },
       hold: (output, detail) => {
@@ -142,7 +142,7 @@ export function OutputActivityProvider({ children }: { children: ReactNode }) {
   const remove = useCallback(async () => {
     const selected = ready.current;
     if (!selected || active.current || saving || selected.scope !== getProjectPersistenceScope()) return;
-    if (!window.confirm(selected.output.partial ? 'Remove this interrupted output from this device? Your Set and already-saved files are unchanged.' : `Remove the prepared copy “${selected.output.name}” (${selected.output.fileName}) from this device? Finish any active downloads first. Files already saved are unchanged.`)) return;
+    if (!window.confirm(selected.output.partial ? 'Remove this interrupted export from this device? Your Set and already-saved files are unchanged.' : `Remove the prepared copy “${selected.output.name}” (${selected.output.fileName}) from this device? Finish any active downloads first. Files already saved are unchanged.`)) return;
     if (ready.current !== selected || selected.scope !== getProjectPersistenceScope() || active.current) return;
     const token = handoff.current.begin();
     if (!token) return;
@@ -160,7 +160,7 @@ export function OutputActivityProvider({ children }: { children: ReactNode }) {
       }
     } catch (error) {
       if (ready.current === selected) {
-        if (removed) { ready.current = null; setActivity({ name: 'Prepared output', phase: 'failed', detail: 'The selected copy was removed, but storage could not be checked for other copies. Reload Output before preparing another.' }); }
+        if (removed) { ready.current = null; setActivity({ name: 'Prepared export', phase: 'failed', detail: 'The selected copy was removed, but storage could not be checked for other copies. Reload Export before preparing another.' }); }
         else setActivity({ name: selected.output.name, fileName: selected.output.fileName, phase: 'ready', persistence: selected.output.persistence, canSaveAgain: selected.output.canSaveAgain, unavailable: selected.output.unavailable, partial: selected.output.partial, detail: error instanceof Error ? error.message : 'Could not remove the prepared copy.' });
       }
     } finally { if (handoff.current.finish(token)) setSaving(false); }
@@ -183,23 +183,23 @@ export function OutputActivityStatus() {
     ? `${activity.name}: checking the prepared file. Keep this page open.`
     : activity.phase === 'restoring' ? `${activity.name}: ${activity.detail}.`
     : activity.phase === 'running'
-    ? `${activity.name}: ${activity.detail ?? (activity.total ? activity.done === activity.total ? 'Finishing output' : `Rendering ${activity.done ?? 0} of ${activity.total}${activity.unit ? ` ${activity.unit}` : ''}` : 'Building output')}. Keep this page open.`
+    ? `${activity.name}: ${activity.detail ?? (activity.total ? activity.done === activity.total ? 'Finishing export' : `Rendering ${activity.done ?? 0} of ${activity.total}${activity.unit ? ` ${activity.unit}` : ''}` : 'Building export')}. Keep this page open.`
     : activity.phase === 'ready'
-      ? activity.partial ? `An interrupted output remains on this device. It is not a finished download. Remove it before preparing another copy. ${activity.detail ?? ''}` : activity.unavailable ? `${activity.name}: the previously prepared output is unavailable on this device. You can remove its stored copy and record. ${activity.detail ?? ''}` : `Excludes later edits. ${activity.name}: ready ${activity.persistence === 'session' ? 'for this tab' : 'on this device'}. ${activity.detail ?? (activity.canSaveAgain === false ? 'Its source must be prepared again; you can remove this copy.' : '')}`
+      ? activity.partial ? `An interrupted export remains on this device. It is not a finished download. Remove it before preparing another copy. ${activity.detail ?? ''}` : activity.unavailable ? `${activity.name}: the previously prepared export is unavailable on this device. You can remove its stored copy and record. ${activity.detail ?? ''}` : `Excludes later edits. ${activity.name}: ready ${activity.persistence === 'session' ? 'for this tab' : 'on this device'}. ${activity.detail ?? (activity.canSaveAgain === false ? 'Its source must be prepared again; you can remove this copy.' : '')}`
       : activity.phase === 'saved' ? `${activity.name}: saved. ${activity.detail ?? ''}`
       : activity.phase === 'cancelled' ? `${activity.name}: ${activity.detail ?? 'save cancelled.'}`
       : activity.phase === 'requested' ? `${activity.name}: download requested. ${activity.detail ?? 'Check your browser downloads.'}`
         : activity.phase === 'print-requested' ? `${activity.name}: browser print requested. ${activity.detail ?? ''}`
-        : `${activity.name}: export failed. ${activity.detail ?? 'Retry from Output.'}`;
+        : `${activity.name}: export failed. ${activity.detail ?? 'Try the export again.'}`;
   const details = <span role="status" aria-live="polite" className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs">
     {(activity.phase === 'ready' || activity.phase === 'checking') && activity.canSaveAgain !== false ? <button type="button" disabled={output.saving} onClick={() => void output.saveAgain()}>{activity.phase === 'checking' ? 'Checking…' : /\.zip$/i.test(activity.fileName ?? '') ? 'Download previous ZIP' : 'Download previous file'}</button> : null}{message}{activity.phase === 'running' && activity.canCancel ? <button type="button" onClick={output.cancel}>Cancel export</button> : null}
-    {activity.phase === 'ready' || activity.phase === 'checking' || activity.phase === 'removing' ? <button type="button" disabled={output.saving} onClick={() => void output.remove()}>{activity.phase === 'removing' ? 'Removing…' : activity.partial ? 'Remove interrupted output' : 'Remove prepared copy'}</button> : null}
+    {activity.phase === 'ready' || activity.phase === 'checking' || activity.phase === 'removing' ? <button type="button" disabled={output.saving} onClick={() => void output.remove()}>{activity.phase === 'removing' ? 'Removing…' : activity.partial ? 'Remove interrupted export' : 'Remove prepared copy'}</button> : null}
     {activity.phase !== 'restoring' && activity.phase !== 'running' && activity.phase !== 'checking' && activity.phase !== 'removing' && activity.phase !== 'ready' ? <button type="button" onClick={output.dismiss} aria-label="Dismiss export status">Dismiss</button> : null}
   </span>;
   const prepared = activity.phase === 'ready' || activity.phase === 'checking' || activity.phase === 'removing';
-  const announcement = activity.phase === 'ready' ? activity.partial || activity.unavailable ? 'Output needs attention. Open Output needs attention for recovery.' : 'Prepared output is ready. Open Prepared output for options.' : activity.phase === 'checking' ? 'Checking prepared output.' : activity.phase === 'removing' ? 'Removing prepared output.' : '';
+  const announcement = activity.phase === 'ready' ? activity.partial || activity.unavailable ? 'Export needs attention. Open Export needs attention for recovery.' : 'Prepared export is ready. Open Prepared export for options.' : activity.phase === 'checking' ? 'Checking prepared export.' : activity.phase === 'removing' ? 'Removing prepared export.' : '';
   return <><span role="status" aria-live="polite" className="sr-only">{announcement}</span>{prepared
-    ? <Popover><PopoverTrigger asChild><button type="button" className="shrink-0 text-xs underline underline-offset-2">{activity.partial || activity.unavailable ? 'Output needs attention' : 'Prepared output'}</button></PopoverTrigger>
+    ? <Popover><PopoverTrigger asChild><button type="button" className="shrink-0 text-xs underline underline-offset-2">{activity.partial || activity.unavailable ? 'Export needs attention' : 'Prepared export'}</button></PopoverTrigger>
       <PopoverContent align="start" side="top" className="max-w-[calc(100vw-2rem)]">{details}</PopoverContent></Popover>
     : details}</>;
 }
