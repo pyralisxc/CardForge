@@ -175,7 +175,7 @@ export const CARDFORGE_EXAMPLES: readonly CardForgeExample[] = Object.freeze([
     backTemplateName: 'CardForge Studio Poker Back',
     rows: ARCANE_PLAYING_CARD_ROWS,
     sourceFormat: 'CSV rows',
-    outputFormats: Object.freeze(['Individual PNG', 'PNG ZIP', 'PDF', 'Tabletop Simulator ZIP']),
+    outputFormats: Object.freeze(['PDF', 'PNG', 'JPEG', 'Tabletop Simulator sheets (PNG)']),
     altText: Object.freeze({
       rows: Object.freeze([
         'Illustrated ace of spades titled The Night Sentinel, framed as part of the Arcane Court set.',
@@ -198,7 +198,7 @@ export const CARDFORGE_EXAMPLES: readonly CardForgeExample[] = Object.freeze([
     frontTemplateId: 'default-mtg-theme',
     rows: ARCANE_CREATURE_ROWS,
     sourceFormat: 'CSV rows',
-    outputFormats: Object.freeze(['Individual PNG', 'PNG ZIP', 'PDF', 'Tabletop Simulator ZIP']),
+    outputFormats: Object.freeze(['PDF', 'PNG', 'JPEG', 'Tabletop Simulator sheets (PNG)']),
     altText: Object.freeze({
       rows: Object.freeze([
         'Emberclaw Whelp creature card showing a small volcanic dragon perched on a forge anvil.',
@@ -220,7 +220,7 @@ export const CARDFORGE_EXAMPLES: readonly CardForgeExample[] = Object.freeze([
     frontTemplateId: 'default-event-badge-theme',
     rows: EVENT_BADGE_ROWS,
     sourceFormat: 'CSV rows',
-    outputFormats: Object.freeze(['Individual PNG', 'PNG ZIP', 'PDF']),
+    outputFormats: Object.freeze(['PDF', 'PNG', 'JPEG']),
     altText: Object.freeze({
       rows: Object.freeze([
         'Event Badge front for Morgan Lee, facilitator for the Template Lab in Foundry A.',

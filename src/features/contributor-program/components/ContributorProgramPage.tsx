@@ -20,10 +20,10 @@ import { useSiteContent } from '@/features/public-site/client/context';
 import { createAuthRouteHref } from '@/infrastructure/auth/clerk';
 
 const standards = [
-  'Every contribution has a named owner, source notes, and a visible review state.',
-  'Personal workspace uploads stay separate from CardForge-owned contribution packages.',
-  'Campaign captures stay private until an owner approves their public publishing media.',
-  'Contributors prepare reviewable work; the owner retains channel bindings, schedules, and publication authority.',
+  'Every contribution shows who made it, where it came from, and where it is in review.',
+  'Your personal uploads stay separate from the work you contribute to CardForge.',
+  'Campaign images and videos stay private until CardForge approves them for posting.',
+  'Contributors prepare work for review. CardForge decides where, when and whether it is posted.',
 ];
 
 export function ContributorProgramPage({
@@ -136,13 +136,13 @@ export function ContributorProgramPage({
           <aside className="border border-[var(--cf-border)] bg-[var(--cf-surface-inset)] p-4">
             <div className="flex items-center gap-2 text-[var(--cf-accent-strong)]">
               <ShieldCheck className="h-4 w-4" />
-              <p className="text-xs uppercase tracking-[0.16em]">Scoped contributor access</p>
+              <p className="text-xs uppercase tracking-[0.16em]">Your contributor access</p>
             </div>
             <p className="mt-3 break-words text-sm text-[var(--cf-accent-text)]">
               {accountEmail ?? 'No signed-in account'}
             </p>
             <p className="mt-3 text-xs leading-5 text-[var(--cf-text-muted)]">
-              Contributor access is intentionally scoped. The owner can enable campaign drafting for an active contributor; public-site editing remains owner-only.
+              Contributors can submit work for review. CardForge can also turn on campaign drafting for you. Only CardForge edits the public website.
             </p>
           </aside>
         </div>

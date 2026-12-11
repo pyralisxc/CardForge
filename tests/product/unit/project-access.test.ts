@@ -70,7 +70,7 @@ describe('projectAccess', () => {
   });
 
   it('returns export gate copy only when clean export is unavailable', () => {
-    expect(getExportGateMessage('free')).toBe('Free PNG, PDF, ZIP, and Tabletop Simulator downloads include the CardForge watermark. Creator Pass removes it from finished files.');
+    expect(getExportGateMessage('free')).toBe('Free PDF, PNG and JPEG exports, including Tabletop Simulator sheets, include the CardForge watermark. Creator Pass removes it from finished files.');
     expect(getExportGateMessage('paid')).toBeNull();
     expect(getExportGateMessage('contributor')).toBeNull();
   });

@@ -63,7 +63,7 @@ export function HomepageComposedSection({ section, media }: {
           if (block.kind !== 'image') return null;
           if (!asset || !getSiteMediaDisplaySrc(asset)) return (
             <figure {...shared} key={key} data-site-media-slot={block.mediaSlot} className="flex min-h-48 items-center justify-center rounded-[var(--public-radius)] border border-dashed border-[var(--public-border)] text-center text-[var(--public-muted-text)]">
-              <p>Illustration not yet published — select this image in Owner editing to upload it.</p>
+              <p>Illustration coming soon.</p>
             </figure>
           );
           return (

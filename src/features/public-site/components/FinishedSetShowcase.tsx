@@ -117,8 +117,8 @@ export function FinishedSetShowcase({ example }: { example: HomepageShowcaseExam
     return (
       <div role="status" className="grid min-h-[25rem] place-items-center text-center text-base text-[var(--public-muted-text)]">
         {frontRevisionChanged || backRevisionChanged
-          ? 'This demonstration is pinned to an approved Template revision. A newer Pipeline revision is available, but the live showcase will not change until the Owner explicitly adopts it.'
-          : 'This demonstration is temporarily unavailable because its exact published Pipeline Template revision could not be verified.'}
+          ? 'This example uses an earlier version of its Template. A newer version exists, and this example will update once CardForge switches it over.'
+          : 'This example is not available right now. Please check back soon.'}
       </div>
     );
   }
