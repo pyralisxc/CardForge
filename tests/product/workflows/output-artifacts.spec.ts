@@ -395,11 +395,11 @@ test('keeps export progress and one download when leaving and reopening Output',
   await expect(status).toBeVisible();
   await openOutput();
   await expect(page.getByRole('button', { name: /^Export PNG set/ })).toBeDisabled();
-  await expect(page.getByRole('region', { name: /Output/ }).getByText(/PNG set .* export running/)).toBeVisible();
-  await expect(page.getByRole('region', { name: /Output/ }).getByRole('button', { name: 'Cancel export', exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: /^Export / }).getByText(/PNG set .* export running/)).toBeVisible();
+  await expect(page.getByRole('region', { name: /^Export / }).getByRole('button', { name: 'Cancel export', exact: true })).toBeVisible();
   const artifact = await download;
   expect(await artifact.failure()).toBeNull();
-  await page.getByRole('button', { name: 'Prepared output', exact: true }).click();
+  await page.getByRole('button', { name: 'Prepared export', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'PNG set · 100 Card Scale Set: ready on this device' })).toContainText('Download requested. Check your browser downloads.');
   await expect(page.getByRole('button', { name: 'Download previous ZIP', exact: true })).toBeVisible();
   await choosePngLayout(page, 'Individual images'); await expect(page.getByRole('button', { name: /^Export PNG set/ })).toBeEnabled();
@@ -422,7 +422,7 @@ for (const width of [320, 390, 1440]) test(`prepared ZIP remains clearly identif
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: /^Export JPEG ZIP/ }).click();
   expect(await (await download).failure()).toBeNull();
-  await page.getByRole('button', { name: 'Prepared output', exact: true }).click();
+  await page.getByRole('button', { name: 'Prepared export', exact: true }).click();
   const status = page.getByRole('status').filter({ hasText: 'JPEG set · 100 Card Scale Set:' });
   await expect(status).toContainText('Excludes later edits.');
   await expect(status.getByRole('button', { name: 'Download previous ZIP', exact: true })).toBeVisible();
@@ -436,7 +436,7 @@ for (const width of [320, 390, 1440]) test(`prepared ZIP remains clearly identif
   await editor.getByRole('textbox', { name: /Card title|Card name/i }).first().fill('Edited after export');
   await editor.getByRole('button', { name: 'Save & Done', exact: true }).click();
   await page.getByRole('button', { name: 'Back to Set', exact: true }).click();
-  await page.getByRole('button', { name: 'Prepared output', exact: true }).click();
+  await page.getByRole('button', { name: 'Prepared export', exact: true }).click();
   await expect(status).toContainText('Excludes later edits.');
   const previous = status.getByRole('button', { name: 'Download previous ZIP', exact: true });
   await previous.focus();
@@ -463,7 +463,7 @@ for (const width of [320, 390, 1440]) test(`prepared ZIP remains clearly identif
       }
     });
     await page.reload({ waitUntil: 'domcontentloaded' });
-    await page.getByRole('button', { name: 'Prepared output', exact: true }).click();
+    await page.getByRole('button', { name: 'Prepared export', exact: true }).click();
     const restored = page.getByRole('status').filter({ hasText: 'Archived artwork:' });
     await expect(restored).toContainText('Excludes later edits.');
     await expect(restored.getByRole('button', { name: 'Download previous ZIP', exact: true })).toBeVisible();
@@ -512,7 +512,7 @@ test('cancels a PNG set after a face, discards its partial ZIP, and retries', as
   expect(Object.keys(zip.files).filter(name => name.endsWith('.png'))).toHaveLength(8);
   expect(downloads).toBe(1);
   await expect(page.locator('iframe[sandbox="allow-scripts"]')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Prepared output', exact: true }).click();
+  await page.getByRole('button', { name: 'Prepared export', exact: true }).click();
   await expect(status).toContainText('Download requested. Check your browser downloads.');
   await expect(status.getByRole('button', { name: 'Download previous ZIP', exact: true })).toBeVisible();
 });
@@ -573,15 +573,15 @@ test('recovers an interrupted PNG export when the browser refuses cleanup', asyn
   await expect(status).toContainText(/Rendering [1-7] of 8/);
   await status.getByRole('button', { name: 'Cancel export', exact: true }).click();
   await page.getByRole('button', { name: 'Export needs attention', exact: true }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'An interrupted output remains' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'An interrupted export remains' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Download previous ZIP', exact: true })).toHaveCount(0);
   expect(downloads).toBe(0);
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.getByRole('button', { name: 'Export needs attention', exact: true }).click();
-  const recovered = page.getByRole('status').filter({ hasText: 'An interrupted output remains' });
+  const recovered = page.getByRole('status').filter({ hasText: 'An interrupted export remains' });
   await expect(recovered).toBeVisible();
   page.once('dialog', dialog => dialog.accept());
-  await recovered.getByRole('button', { name: 'Remove interrupted output', exact: true }).click();
+  await recovered.getByRole('button', { name: 'Remove interrupted export', exact: true }).click();
   await expect(recovered).toHaveCount(0);
   const pending = page.waitForEvent('download');
   await choosePngLayout(page, 'Individual images'); await page.getByRole('button', { name: /^Export PNG set/ }).click();
@@ -635,7 +635,7 @@ test('browser print fails closed if clean account access cannot be verified', as
   await seedGuestScaleWorkspace(page, 100, { cardLimit: 1, exportSample: true });
   await page.goto('/account', { waitUntil: 'domcontentloaded' }); await openScaleSet(page, 100);
   await page.getByRole('button', { name: 'Export', exact: true }).click();
-  await expect(page.getByText('This output has no CardForge watermark.')).toBeVisible();
+  await expect(page.getByText('This export has no CardForge watermark.')).toBeVisible();
   allowAccess = false;
   await chooseOutputFile(page, 'PDF'); await page.getByRole('button', { name: 'Print or save PDF', exact: true }).click();
   await expect(page.locator('[role="status"][aria-live="polite"]').filter({ hasText: 'Clean download access could not be verified' })).toBeVisible();
@@ -718,7 +718,7 @@ test('does not download a clean spritesheet if current access cannot be verified
   await seedGuestScaleWorkspace(page, 100, { cardLimit: 1, exportSample: true });
   await page.goto('/account', { waitUntil: 'domcontentloaded' }); await openScaleSet(page, 100);
   await page.getByRole('button', { name: 'Export', exact: true }).click();
-  await expect(page.getByText('This output has no CardForge watermark.')).toBeVisible();
+  await expect(page.getByText('This export has no CardForge watermark.')).toBeVisible();
   let downloads = 0; page.on('download', () => { downloads += 1; }); allowAccess = false;
   await choosePngLayout(page, 'Spritesheets'); await page.getByRole('button', { name: 'Export PNG spritesheets', exact: true }).click();
   await expect(page.locator('[role="status"][aria-live="polite"]').filter({ hasText: 'Clean download access could not be verified' })).toBeVisible();

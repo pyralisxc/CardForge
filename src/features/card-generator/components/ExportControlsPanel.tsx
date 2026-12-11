@@ -756,8 +756,8 @@ export function ExportControlsPanel({
             {!isEntitlementPending ? (
               <p className="text-xs text-muted-foreground">
                 {canExportClean
-                  ? 'This output has no CardForge watermark.'
-                  : 'This output includes the CardForge watermark.'}
+                  ? 'This export has no CardForge watermark.'
+                  : 'This export includes the CardForge watermark.'}
               </p>
             ) : null}
             <p className="text-xs text-muted-foreground">
