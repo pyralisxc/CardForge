@@ -8,7 +8,8 @@ import type { PublishedSetCatalogItem } from '@/domain/publishedSets';
 import styles from './NewSetDialog.module.css';
 
 interface NewSetDialogProps {
-  renderPublishedSetDetails?: (set: PublishedSetCatalogItem) => ReactNode;
+  /** Optional heart for a starter, drawn on the starter's picture. */
+  renderPublishedSetHeart?: (set: PublishedSetCatalogItem, className: string) => ReactNode;
   createOpen: boolean;
   publishedSets: PublishedSetCatalogItem[];
   publishedSetsLoading: boolean;
@@ -67,7 +68,7 @@ export function NewSetDialog(props: NewSetDialogProps) {
       <button type="button" className={styles.createChoice} data-guide-anchor="set.fresh" aria-label="Fresh Set" aria-describedby={freshSetDescriptionId} onClick={() => props.onCreateWork(false)}><span className={styles.createChoiceVisual}><FolderPlus aria-hidden="true" /></span><span><strong>Fresh Set</strong><small id={freshSetDescriptionId}>Start with no cards. Add a layout and generate cards when you are ready.</small></span></button>
       <button type="button" className={styles.createChoice} aria-label="Fresh Set + Design" aria-describedby={freshSetDesignDescriptionId} onClick={() => props.onCreateWork(true)}><span className={styles.createChoiceVisual}><Pencil aria-hidden="true" /></span><span><strong>Fresh Set + Design</strong><small id={freshSetDesignDescriptionId}>Create a Set and open the card layout editor. Design once, then use that layout for many cards.</small></span></button>
       {props.createOpen ? <SetFileChoice onOpened={(setId) => { props.onCreateOpenChange(false); props.onSetFileOpened(setId); }} /> : null}
-      {props.publishedSets.map((set) => <div key={set.id}><button type="button" className={`${styles.createChoice} w-full`} disabled={props.creatingPublishedSetId !== null} data-guide-anchor="set.starter" onClick={() => props.onCreatePublishedSet(set)}><span className={styles.createChoiceVisual}>{set.previewUrl ? <img src={set.previewUrl} alt="" /> : <Boxes aria-hidden="true" />}</span><span><strong>{set.name}</strong><small>{set.description} · Revision {set.revision}</small></span>{props.creatingPublishedSetId === set.id ? <Loader2 className="animate-spin" aria-label="Creating Set" /> : null}</button>{props.renderPublishedSetDetails?.(set)}</div>)}
+      {props.publishedSets.map((set) => <div key={set.id} className={styles.starterChoice}><button type="button" className={`${styles.createChoice} w-full`} disabled={props.creatingPublishedSetId !== null} data-guide-anchor="set.starter" onClick={() => props.onCreatePublishedSet(set)}><span className={styles.createChoiceVisual}>{set.previewUrl ? <img src={set.previewUrl} alt="" /> : <Boxes aria-hidden="true" />}</span><span><strong>{set.name}</strong><small>{set.description} · Revision {set.revision}</small></span>{props.creatingPublishedSetId === set.id ? <Loader2 className="animate-spin" aria-label="Creating Set" /> : null}</button>{props.renderPublishedSetHeart?.(set, styles.starterHeart)}</div>)}
       {props.publishedSetsLoading ? <div className={styles.createStatus}><Loader2 className="animate-spin" aria-hidden="true" />Loading published Sets</div> : null}
       {props.publishedSetsFailure ? <div role="alert"><strong>Published Sets are unavailable</strong><p>{props.publishedSetsFailure} You can still create a fresh Set.</p><Button type="button" variant="outline" onClick={props.onRetryPublishedSets}>Retry</Button></div> : null}
       {!props.publishedSetsLoading && !props.publishedSetsFailure && props.publishedSets.length === 0 ? <p className={styles.createStatus}>No published Set starters yet. Fresh Set remains available.</p> : null}
