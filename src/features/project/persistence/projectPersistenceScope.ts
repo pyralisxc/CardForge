@@ -320,16 +320,16 @@ export const createScopedProjectStorage = (
 /** Confirm an exact current workspace, reusing a native receipt only after readback. */
 export const confirmBrowserWorkspaceValue = async (value: string, assertCurrent: () => void): Promise<'reused' | 'saved'> => {
   const scope = activeProjectPersistenceScope;
-  if (scope === DISABLED_SCOPE) throw new Error('Wait for your browser workspace to finish opening, then retry Output.');
+  if (scope === DISABLED_SCOPE) throw new Error('Wait for your browser workspace to finish opening, then retry Export.');
   const namespace = getScopedProjectStorageNamespace('project-workspace', scope);
   const revisionKey = getWorkspaceRevisionKey(namespace, WORKSPACE_STORAGE_KEY);
   const check = () => {
-    if (activeProjectPersistenceScope !== scope) throw new Error('The account changed while saving. Reopen Output in the intended account.');
+    if (activeProjectPersistenceScope !== scope) throw new Error('The account changed while saving. Reopen Export in the intended account.');
     assertCurrent();
   };
   return await enqueueWorkspaceWrite(revisionKey, async () => {
       check();
-      if (restoredWorkspaces.has(revisionKey)) throw new Error('This workspace was restored. Reload before opening Output.');
+      if (restoredWorkspaces.has(revisionKey)) throw new Error('This workspace was restored. Reload before opening Export.');
       if (!isValidWorkspacePayload(value)) throw new Error('The browser workspace is not readable. Your work was left unchanged.');
       const externalized = await externalizeBrowserProjectAssetJson(value, scope);
       check();

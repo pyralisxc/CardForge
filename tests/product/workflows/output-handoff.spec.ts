@@ -153,13 +153,13 @@ test('@golden actual Workbench applies exact selection and settings before the e
  await page.getByRole('button', { name: 'Print or save PDF', exact: true }).click();
  await expect.poll(() => page.evaluate(() => (window as unknown as { printRequests?: number }).printRequests)).toBe(1);
  const pdf = await PDFDocument.load(await page.pdf({ printBackground: true, preferCSSPageSize: true })); expect(pdf.getPageCount()).toBe(1); expect(pdf.getPage(0).getWidth()).toBeCloseTo(210 * 72 / 25.4, 0);
- const zipDownload = page.waitForEvent('download'); await choosePngLayout(page, 'Individual images'); await page.getByRole('button', { name: /Download PNG set/ }).click();
+ const zipDownload = page.waitForEvent('download'); await choosePngLayout(page, 'Individual images'); await page.getByRole('button', { name: /Export PNG set/ }).click();
  const zip = await JSZip.loadAsync(await readFile((await (await zipDownload).path())!));
  expect(Object.keys(zip.files).filter((name) => name.endsWith('.png'))).toEqual(['digital-output-images/001_Scale_Card_0002_front.png', 'digital-output-images/001_Scale_Card_0002_back.png', 'digital-output-images/002_Scale_Card_0001_front.png']);
- stale = true; const beforeBlockedZip = downloads; await choosePngLayout(page, 'Individual images'); await page.getByRole('button', { name: /Download PNG set/ }).click();
+ stale = true; const beforeBlockedZip = downloads; await choosePngLayout(page, 'Individual images'); await page.getByRole('button', { name: /Export PNG set/ }).click();
  await expect(page.getByRole('region', { name: 'Notifications (F8)' }).getByText(/source or account access could not be revalidated/i)).toBeVisible(); expect(downloads).toBe(beforeBlockedZip);
  const beforeReload = sourceRequests; await page.reload(); await page.addScriptTag({ content: workbenchBundle });
- await expect(page.getByRole('alert').filter({ hasText: 'This prepared Output is not active' })).toBeVisible();
+ await expect(page.getByRole('alert').filter({ hasText: 'This prepared Export is not active' })).toBeVisible();
  expect(sourceRequests).toBe(beforeReload); await expect(page.getByRole('button', { name: 'Print or save PDF', exact: true })).toHaveCount(0);
 });
 
@@ -220,7 +220,7 @@ for (const { entry, tool, fault } of [
  expect(new URL(page.url()).searchParams.get('tool')).toBe(tool);
  expect(new URL(page.url()).searchParams.has('document')).toBe(fault === 'acknowledgement');
  if (fault) await expect(page.getByRole('region', { name: 'Notifications (F8)' })).toContainText('Revision applied locally');
- if (tool === 'output') await expect(page.getByRole('region', { name: 'Output Set', exact: true })).toBeVisible();
+ if (tool === 'output') await expect(page.getByRole('region', { name: 'Export Set', exact: true })).toBeVisible();
  expect(source.requests()).toBe(1);
  expect(source.acknowledgements()).toBe(1);
  expect(source.confirmations()).toBe(0);
@@ -268,18 +268,18 @@ test('@golden @preview actual Desk bootstraps exact prepared Output before a loc
  await page.getByText('Paper and duplex settings', { exact: true }).click(); await expect(page.getByLabel(/Margins/)).toHaveValue('7'); await expect(page.getByLabel(/Card spacing/)).toHaveValue('2');
  expect(source.requests()).toBe(1); expect(downloads).toBe(0);
  expect(new URL(page.url()).searchParams.get('outputRef')).toBe('10000000-0000-4000-8000-000000000001');
- const download = page.waitForEvent('download'); await choosePngLayout(page, 'Individual images'); await page.getByRole('button', { name: /Download PNG set/ }).click();
+ const download = page.waitForEvent('download'); await choosePngLayout(page, 'Individual images'); await page.getByRole('button', { name: /Export PNG set/ }).click();
  const zip = await JSZip.loadAsync(await readFile((await (await download).path())!));
  expect(Object.keys(zip.files).filter(name => name.endsWith('.png'))).toEqual(['digital-output-images/001_CHARLIE_front.png', 'digital-output-images/001_CHARLIE_back.png', 'digital-output-images/002_ALPHA_front.png']);
  await page.reload(); await page.addScriptTag({ content: deskBundle });
- await expect(page.getByRole('alert').filter({ hasText: 'This prepared Output is not active' })).toBeVisible();
+ await expect(page.getByRole('alert').filter({ hasText: 'This prepared Export is not active' })).toBeVisible();
  await expect(page.getByRole('button', { name: 'Print or save PDF', exact: true })).toHaveCount(0);
 });
 
 test('Desk retries the same prepared Output after browser workspace confirmation fails', async ({ page }) => {
  let downloads = 0; page.on('download', () => downloads++);
  const source = await mountDesk(page, 'save-read', 'gpt');
- const retry = page.getByRole('button', { name: 'Retry prepared Output', exact: true });
+ const retry = page.getByRole('button', { name: 'Retry the export', exact: true });
  await expect(retry).toBeVisible();
  await expect(page.getByText('Prepared selection: 2 cards, in the requested order.')).toBeHidden();
  expect((await page.evaluate(() => (window as unknown as { outputState: () => { activeSet: string } }).outputState())).activeSet).toBe('scale-set-100');
@@ -292,21 +292,21 @@ test('Desk retries the same prepared Output after browser workspace confirmation
  expect(new URL(page.url()).searchParams.get('outputRef')).toBe('10000000-0000-4000-8000-000000000001');
  expect(source.requests()).toBe(1); expect(source.acknowledgements()).toBe(1); expect(downloads).toBe(0);
  const download = page.waitForEvent('download');
- await choosePngLayout(page, 'Individual images'); await page.getByRole('button', { name: /Download PNG set/ }).click();
+ await choosePngLayout(page, 'Individual images'); await page.getByRole('button', { name: /Export PNG set/ }).click();
  const zip = await JSZip.loadAsync(await readFile((await (await download).path())!));
  expect(Object.keys(zip.files).filter(name => name.endsWith('.png'))).toEqual(['digital-output-images/001_CHARLIE_front.png', 'digital-output-images/001_CHARLIE_back.png', 'digital-output-images/002_ALPHA_front.png']);
 });
 
 test('prepared Output retry cannot switch to a different account', async ({ page }) => {
  const source = await mountDesk(page, 'save-read', 'gpt');
- const retry = page.getByRole('button', { name: 'Retry prepared Output', exact: true });
+ const retry = page.getByRole('button', { name: 'Retry the export', exact: true });
  await expect(retry).toBeVisible();
  await page.evaluate(() => {
   const w = window as unknown as { restoreOutputRead: () => void; switchOutputScope: () => void };
   w.restoreOutputRead(); w.switchOutputScope();
  });
  await retry.click();
- await expect(page.getByRole('region', { name: 'Notifications (F8)' })).toContainText('account or prepared Output changed');
+ await expect(page.getByRole('region', { name: 'Notifications (F8)' })).toContainText('account or prepared export changed');
  await expect(page.getByText('Prepared selection: 2 cards, in the requested order.')).toBeHidden();
  expect(source.requests()).toBe(1); expect(source.acknowledgements()).toBe(1);
 });
@@ -317,7 +317,7 @@ for (const fault of ['stale', 'invalid', 'cancel', 'concurrent'] as const) test(
  if (fault === 'concurrent') { await expect.poll(source.requests).toBe(1); await page.evaluate(() => (window as unknown as { changeWorkspace: () => void }).changeWorkspace()); source.release(); }
  const notices = page.getByRole('region', { name: 'Notifications (F8)' });
  if (fault === 'cancel') await expect.poll(source.confirmations).toBe(1);
- else await expect(notices.getByText(fault === 'stale' ? /source revision is stale/ : fault === 'invalid' ? /valid Output reference/ : /workspace changed/)).toBeVisible();
+ else await expect(notices.getByText(fault === 'stale' ? /source revision is stale/ : fault === 'invalid' ? /valid Export reference/ : /workspace changed/)).toBeVisible();
  await expect(page.getByRole('button', { name: 'Print or save PDF', exact: true })).toHaveCount(0);
  const state = await page.evaluate(() => (window as unknown as { outputState: () => { cards: string[] } }).outputState());
  expect(state.cards).toEqual(fault === 'cancel' ? ['existing-local'] : fault === 'concurrent' ? ['concurrent-local'] : []);
@@ -338,13 +338,13 @@ test('@golden acknowledged GPT Output survives the actual account focus-key tran
   expect(lifecycle.mounts).toBe(1); expect(lifecycle.unmounts).toBe(0);
   expect(new URL(page.url()).searchParams.get('focus')).toBe('set:scale-set-100');
   await page.getByText('Paper and duplex settings', { exact: true }).click(); await expect(page.getByLabel(/Margins/)).toHaveValue('7');
-  const download = page.waitForEvent('download'); await choosePngLayout(page, 'Individual images'); await page.getByRole('button', { name: /Download PNG set/ }).click();
+  const download = page.waitForEvent('download'); await choosePngLayout(page, 'Individual images'); await page.getByRole('button', { name: /Export PNG set/ }).click();
   const zip = await JSZip.loadAsync(await readFile((await (await download).path())!));
   expect(Object.keys(zip.files).filter(name => name.endsWith('.png'))).toEqual(['digital-output-images/001_CHARLIE_front.png', 'digital-output-images/001_CHARLIE_back.png', 'digital-output-images/002_ALPHA_front.png']);
   expect(source.acknowledgements()).toBe(1); expect(source.confirmations()).toBe(1);
   const readsBeforeReload = source.requests();
   await page.reload(); await page.addScriptTag({ content: deskBundle });
-  await expect(page.getByRole('alert').filter({ hasText: 'This prepared Output is not active' })).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: 'This prepared Export is not active' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Print or save PDF', exact: true })).toHaveCount(0);
   expect(source.requests()).toBe(readsBeforeReload);
   expect(source.acknowledgements()).toBe(1); expect(source.confirmations()).toBe(1);

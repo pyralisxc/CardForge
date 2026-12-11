@@ -169,7 +169,7 @@ export function useCardZipExportActions({
       let heldPartial = false;
       try { if (stage && !published) await stage.abort(); }
       catch {
-        failure = new Error('The interrupted output could not be cleared. Check Output or reload to remove it; your Set is unchanged.'); failed = true; cancelled = false;
+        failure = new Error('The interrupted export could not be cleared. Check Export or reload to remove it; your Set is unchanged.'); failed = true; cancelled = false;
         const remaining = await readReadyOutput(scope).catch(() => null);
         if (remaining?.partial && activity?.isCurrent()) { activity.hold(remaining, 'The browser could not clear it automatically.'); heldPartial = true; }
       }
@@ -179,7 +179,7 @@ export function useCardZipExportActions({
       if (cancelled) activity?.finish('cancelled', 'Export cancelled. No download was requested.');
       else if (failed) {
         trackExportFailed(format === 'png' ? 'png_set' : 'image', 'render_or_archive', generatedDisplayCards.length);
-        const message = failure instanceof Error ? failure.message : 'Retry from Output.';
+        const message = failure instanceof Error ? failure.message : 'Try the export again.';
         if (!heldPartial) activity?.finish('failed', message);
         toast({ title: 'Export Failed', description: message, variant: 'destructive' });
       }
@@ -271,7 +271,7 @@ export function useCardZipExportActions({
       });
     } catch (err) {
       trackExportFailed('print_png_set', 'render_or_archive', generatedDisplayCards.length);
-      activity?.finish('failed', err instanceof Error ? err.message : 'Retry from Output.');
+      activity?.finish('failed', err instanceof Error ? err.message : 'Try the export again.');
       toast({ title: 'Print production export failed', description: (err as Error).message, variant: 'destructive' });
     } finally {
       setIsZipExporting(false);
@@ -468,7 +468,7 @@ export function useCardZipExportActions({
       });
     } catch (err) {
       trackExportFailed(generic ? 'png_set' : 'tabletop_simulator', 'render_or_archive', generatedDisplayCards.length);
-      activity?.finish('failed', err instanceof Error ? err.message : 'Retry from Output.');
+      activity?.finish('failed', err instanceof Error ? err.message : 'Try the export again.');
       toast({ title: generic ? 'Spritesheet export failed' : 'Tabletop Simulator export failed', description: (err as Error).message, variant: 'destructive' });
     } finally {
       setIsZipExporting(false);

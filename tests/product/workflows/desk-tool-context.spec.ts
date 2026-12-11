@@ -423,7 +423,7 @@ for (const mobile of [false, true]) {
       await expect(page.getByRole('group', { name: 'Selected Template actions', exact: true })
         .getByRole('button', { name: 'Open in Design', exact: true })).toBeFocused();
 
-      const openTool = async (name: 'Generate' | 'Output') => {
+      const openTool = async (name: 'Generate' | 'Export') => {
         if (mobile) {
           await rail.getByRole('button', { name: 'More Set actions', exact: true }).click();
           await page.getByRole('menuitem', { name, exact: true }).click();
@@ -514,10 +514,10 @@ for (const mobile of [false, true]) {
       await editor.getByRole('button', { name: 'Save & Done', exact: true }).click();
       await expect(editor).toHaveCount(0);
       await page.getByRole('button', { name: 'Back to Set', exact: true }).click();
-      await openTool('Output');
-      const output = page.getByRole('region', { name: 'Output Creator loop Set', exact: true });
+      await openTool('Export');
+      const output = page.getByRole('region', { name: 'Export Creator loop Set', exact: true });
       await expect(output).toBeVisible();
-      await choosePngLayout(page, 'Individual images'); await expect(output.getByRole('button', { name: /^Download PNG set/ })).toBeVisible();
+      await choosePngLayout(page, 'Individual images'); await expect(output.getByRole('button', { name: /^Export PNG set/ })).toBeVisible();
       await page.reload({ waitUntil: 'domcontentloaded' });
       await expect(output).toBeVisible();
       await rail.getByRole('button', { name: 'Done', exact: true }).click();
@@ -591,9 +591,9 @@ for (const mobile of [false, true]) {
       } else await expect(page.getByRole('button', { name: 'Save & move', exact: true })).toBeVisible();
       if (mobile) {
         await page.getByRole('button', { name: 'More Set actions', exact: true }).click();
-        await page.getByRole('menuitem', { name: 'Output', exact: true }).click();
-      } else await page.getByRole('button', { name: 'Output', exact: true }).click();
-      await expect(page.getByRole('region', { name: 'Output 100 Card Scale Set', exact: true })).toBeVisible();
+        await page.getByRole('menuitem', { name: 'Export', exact: true }).click();
+      } else await page.getByRole('button', { name: 'Export', exact: true }).click();
+      await expect(page.getByRole('region', { name: 'Export 100 Card Scale Set', exact: true })).toBeVisible();
       await expect(page.getByRole('region', { name: 'Template canvas', exact: true })).toHaveCount(0);
       await expect(artwork).toHaveCount(0);
       await expect(page.getByRole('button', { name: 'Remove all cards', exact: true })).toHaveCount(0);
@@ -653,7 +653,7 @@ for (const mobile of [false, true]) {
       const activeActions = page.getByRole('dialog', { name: 'Quick actions menu' });
       await expect(activeActions).toContainText('Design actions');
       await expect(activeActions.getByRole('button', { name: 'Grid', exact: true })).toBeVisible();
-      await expect(activeActions.getByRole('region', { name: 'Touch quick actions' })).toHaveCount(0);
+      await expect(activeActions.getByRole('button', { name: 'How to move around', exact: true })).toHaveCount(0);
       await actionsTrigger.click();
       const spatialPlane = page.locator('[data-desk-plane]');
       await expect(spatialPlane).toBeVisible();
@@ -865,8 +865,7 @@ for (const mobile of [false, true]) {
       const quickActionsTrigger = page.getByRole('button', { name: 'Quick actions', exact: true });
       await quickActionsTrigger.click();
       const quickActions = page.getByRole('dialog', { name: 'Quick actions menu' });
-      await expect(quickActions.getByRole('region', { name: 'Touch quick actions' })).toBeVisible();
-      await expect(quickActions.getByRole('region', { name: 'Desktop quick actions' })).toBeVisible();
+      await expect(quickActions.getByRole('button', { name: 'How to move around', exact: true })).toBeVisible();
       await quickActionsTrigger.click();
       await expect(quickActions).toBeHidden();
 
@@ -975,13 +974,13 @@ test('@golden shared Actions follows Desk, Library, Design and Profile', async (
   const trigger = page.getByRole('button', { name: 'Quick actions', exact: true });
   const menu = page.getByRole('dialog', { name: 'Quick actions menu' });
   await trigger.click();
-  await expect(menu.getByRole('region', { name: 'Touch quick actions' })).toBeVisible();
+  await expect(menu.getByRole('button', { name: 'How to move around', exact: true })).toBeVisible();
   await trigger.click();
   await page.getByRole('button', { name: 'Design', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Design', exact: true })).toBeVisible();
   await trigger.click();
   await expect(menu).toContainText('Design actions');
-  await expect(menu.getByRole('region', { name: 'Touch quick actions' })).toHaveCount(0);
+  await expect(menu.getByRole('button', { name: 'How to move around', exact: true })).toHaveCount(0);
   const grid = menu.getByRole('button', { name: 'Grid', exact: true });
   const gridBefore = await grid.getAttribute('aria-pressed');
   await grid.click();
@@ -1023,11 +1022,11 @@ test('@golden shared Actions follows Desk, Library, Design and Profile', async (
   await trigger.click();
   await expect(menu).toContainText('Design actions');
   await expect(menu.getByRole('button', { name: 'Grid', exact: true })).toBeVisible();
-  await expect(menu.getByRole('region', { name: 'Touch quick actions' })).toHaveCount(0);
+  await expect(menu.getByRole('button', { name: 'How to move around', exact: true })).toHaveCount(0);
   await page.goto('/account?section=profile', { waitUntil: 'networkidle' });
   await trigger.click();
   await expect(menu).toContainText('Profile actions');
-  await expect(menu.getByRole('region', { name: 'Touch quick actions' })).toHaveCount(0);
+  await expect(menu.getByRole('button', { name: 'How to move around', exact: true })).toHaveCount(0);
 });
 
 test('@golden Desk and Library save and reset their own search views', async ({ page }) => {

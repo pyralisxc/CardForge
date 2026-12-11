@@ -70,11 +70,11 @@ export async function GET(
     }
     const outputRef = new URL(request.url).searchParams.get('outputRef');
     if (outputRef !== null && (!idSchema.safeParse(outputRef).success || requestedRevision === null)) {
-      return createApiErrorResponse(400, 'studio_document_invalid', 'A valid Output reference and exact revision are required.');
+      return createApiErrorResponse(400, 'studio_document_invalid', 'A valid Export reference and exact revision are required.');
     }
     const account = await getCurrentStudioDocumentAccount();
     const outputIntent = outputRef ? await readStudioOutputIntent(account.ownerUserId, documentId, outputRef) : undefined;
-    if (outputIntent && outputIntent.revision !== requestedRevision) return createApiErrorResponse(409, 'studio_document_conflict', 'The Output revision does not match.');
+    if (outputIntent && outputIntent.revision !== requestedRevision) return createApiErrorResponse(409, 'studio_document_conflict', 'The Export revision does not match.');
     const document = await getStudioDocument(account.ownerUserId, documentId, account.retentionHours, outputIntent ? (raw) => {
       try { validateOutputIntentDocument(outputIntent!, raw); }
       catch (error) { throw new StudioDocumentStoreError(error instanceof Error ? error.message : 'The output source is invalid.', 409); }

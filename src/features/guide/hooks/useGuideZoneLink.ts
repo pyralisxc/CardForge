@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 
 import { useGuide } from './useGuide';
-import { guideChipLabel } from '../model/guideProgress';
+import { guideChipCompactLabel, guideChipLabel } from '../model/guideProgress';
 
 export const GUIDE_OPEN_PARAM = 'guide';
 
@@ -14,5 +14,5 @@ export const GUIDE_OPEN_PARAM = 'guide';
 export function useGuideZoneLink(scope: string) {
   const router = useRouter();
   const guide = useGuide({ scope, canInvite: false });
-  return { label: guideChipLabel(guide.state), open: () => router.push(`/account?${GUIDE_OPEN_PARAM}=1`) };
+  return { label: guideChipLabel(guide.state), compactLabel: guideChipCompactLabel(guide.state), open: () => router.push(`/account?${GUIDE_OPEN_PARAM}=1`) };
 }

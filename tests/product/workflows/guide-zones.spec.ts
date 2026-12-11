@@ -3,7 +3,7 @@ import { seedGuestScaleWorkspace } from './helpers/projectScaleBrowser';
 
 // The Guide chip lives in the shared bottom rail on every zone; Library and Profile open the
 // checklist on the Desk.
-const chip = (page: Page) => page.locator('[data-environment-status-items]').getByRole('button', { name: /Guide · \d of 4/ });
+const chip = (page: Page) => page.locator('[data-environment-status-items]').getByRole('button', { name: /^(?:Quick Start · \d of 4|Learn)$/ });
 
 test.describe('Guide chip in every zone', () => {
   test.use({ viewport: { width: 1180, height: 757 } });

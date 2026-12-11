@@ -40,9 +40,9 @@ const expectOpenSet = async (page: Page) => {
 const openOutput = async (page: Page, mobile: boolean) => {
   if (mobile) {
     await page.getByRole('button', { name: 'More Set actions', exact: true }).click();
-    await page.getByRole('menuitem', { name: 'Output', exact: true }).click();
-  } else await page.getByRole('button', { name: 'Output', exact: true }).click();
-  await expect(page.getByRole('region', { name: 'Output Set', exact: true })).toBeVisible();
+    await page.getByRole('menuitem', { name: 'Export', exact: true }).click();
+  } else await page.getByRole('button', { name: 'Export', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Export Set', exact: true })).toBeVisible();
 };
 const choose = async (page: Page, label: 'File type' | 'Layout', option: string) => {
   const control = page.getByRole('combobox', { name: label, exact: true });
@@ -82,11 +82,11 @@ for (const { name, use, mobile } of viewports) {
 
       // Output surface
       await openOutput(page, mobile);
-      await expectNoHorizontalOverflow(page, 'Output');
-      await expect(page.getByRole('region', { name: 'Output Set', exact: true })).toMatchAriaSnapshot(`
-        - region "Output Set":
-          - heading "Output Set" [level=2]
-          - region "Output 100 Card Scale Set":
+      await expectNoHorizontalOverflow(page, 'Export');
+      await expect(page.getByRole('region', { name: 'Export Set', exact: true })).toMatchAriaSnapshot(`
+        - region "Export Set":
+          - heading "Export Set" [level=2]
+          - region "Export 100 Card Scale Set":
             - combobox "File type"
             - combobox "Layout"
       `);
@@ -95,13 +95,13 @@ for (const { name, use, mobile } of viewports) {
       await choose(page, 'File type', 'PNG');
       await choose(page, 'Layout', 'Individual images');
       const png = page.waitForEvent('download');
-      await page.getByRole('button', { name: /^Download PNG set/ }).click();
+      await page.getByRole('button', { name: /^Export PNG set/ }).click();
       expect(await pngCount(await png)).toBeGreaterThan(0);
 
       // Tabletop Simulator ZIP
       await choose(page, 'Layout', 'Tabletop Simulator');
       const tabletop = page.waitForEvent('download');
-      await page.getByRole('button', { name: 'Download Tabletop Simulator ZIP' }).click();
+      await page.getByRole('button', { name: 'Export Tabletop Simulator ZIP' }).click();
       expect(await pngCount(await tabletop)).toBeGreaterThan(0);
 
       // Print view

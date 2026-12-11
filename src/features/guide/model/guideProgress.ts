@@ -1,4 +1,5 @@
-import { DEFAULT_GUIDE_ID, GUIDE_IDS, GUIDE_STEP_IDS, getGuideStepIds, hasGuide, type GuideId, type GuideStepId } from './guideDefinition';
+import { DEFAULT_GUIDE_ID, GUIDE_IDS, GUIDE_STEP_IDS, getGuide, getGuideStepIds, hasGuide, type GuideId, type GuideStepId } from './guideDefinition';
+import { GUIDE_TIP_IDS, type GuideTipId, type GuideTipStatus } from './guideTips';
 
 export type GuideStepStatus = 'done' | 'skipped';
 /** pending: not asked yet. started: opted in. dismissed: declined the invitation (the rail chip still replays). */
@@ -13,18 +14,20 @@ export interface GuideState {
   returnTo: { guide: GuideId; step: GuideStepId } | null;
   /** The panel was open when the person last left it, so the Guide comes back the way it was left. */
   open: boolean;
+  /** Tips the person has dismissed or made unneeded by using the control. Part of the same record, not a second store. */
+  tips: Partial<Record<GuideTipId, GuideTipStatus>>;
   /** When this record last changed (ms). The newer of the device copy and the account copy wins. */
   updatedAt: number;
 }
 
-export const INITIAL_GUIDE_STATE: GuideState = { welcome: 'pending', current: DEFAULT_GUIDE_ID, steps: {}, returnTo: null, open: false, updatedAt: 0 };
+export const INITIAL_GUIDE_STATE: GuideState = { welcome: 'pending', current: DEFAULT_GUIDE_ID, steps: {}, returnTo: null, open: false, tips: {}, updatedAt: 0 };
 
 const isStatus = (value: unknown): value is GuideStepStatus => value === 'done' || value === 'skipped';
 
 /** Learning state only. Anything unreadable falls back to a fresh Guide, never to authored work. */
 export const parseGuideState = (raw: unknown): GuideState => {
   if (typeof raw !== 'object' || raw === null) return INITIAL_GUIDE_STATE;
-  const { welcome, current, steps, returnTo, open, updatedAt } = raw as { welcome?: unknown; current?: unknown; steps?: unknown; returnTo?: unknown; open?: unknown; updatedAt?: unknown };
+  const { welcome, current, steps, returnTo, open, tips, updatedAt } = raw as { welcome?: unknown; current?: unknown; steps?: unknown; returnTo?: unknown; open?: unknown; tips?: unknown; updatedAt?: unknown };
   const back = typeof returnTo === 'object' && returnTo !== null ? returnTo as { guide?: unknown; step?: unknown } : null;
   const parsedSteps: GuideState['steps'] = {};
   if (typeof steps === 'object' && steps !== null) {
@@ -33,12 +36,20 @@ export const parseGuideState = (raw: unknown): GuideState => {
       if (isStatus(status)) parsedSteps[id] = status;
     }
   }
+  const parsedTips: GuideState['tips'] = {};
+  if (typeof tips === 'object' && tips !== null) {
+    for (const id of GUIDE_TIP_IDS) {
+      const status = (tips as Record<string, unknown>)[id];
+      if (status === 'seen' || status === 'used') parsedTips[id] = status;
+    }
+  }
   return {
     welcome: welcome === 'started' || welcome === 'dismissed' ? welcome : 'pending',
     current: (GUIDE_IDS as readonly unknown[]).includes(current) ? current as GuideId : DEFAULT_GUIDE_ID,
     steps: parsedSteps,
     returnTo: back && typeof back.guide === 'string' && hasGuide(back.guide) && (GUIDE_STEP_IDS as readonly unknown[]).includes(back.step) ? { guide: back.guide, step: back.step as GuideStepId } : null,
     open: open === true,
+    tips: parsedTips,
     updatedAt: typeof updatedAt === 'number' && Number.isFinite(updatedAt) ? updatedAt : 0,
   };
 };
@@ -56,6 +67,12 @@ export const reopenStep = (state: GuideState, id: GuideStepId): GuideState => {
   return { ...state, steps };
 };
 
+/** Got it on a tip, or the person used its control. Used is final: Got it never turns it back to seen. */
+export const markTip = (state: GuideState, id: GuideTipId, status: GuideTipStatus): GuideState =>
+  state.tips[id] === status || state.tips[id] === 'used' ? state : { ...state, tips: { ...state.tips, [id]: status } };
+/** Replay tips: show every tip again, one at a time, as if new. */
+export const replayTips = (state: GuideState): GuideState => Object.keys(state.tips).length ? { ...state, tips: {} } : state;
+
 export const selectGuide = (state: GuideState, id: GuideId): GuideState => state.current === id ? state : { ...state, current: id, returnTo: null };
 /** Go deeper: open another guide and remember the step to come back to. */
 export const goDeeper = (state: GuideState, guide: GuideId, from: GuideStepId): GuideState => ({ ...state, returnTo: { guide: state.current, step: from }, current: guide });
@@ -67,7 +84,12 @@ export const doneCount = (state: GuideState, guide: GuideId = state.current): nu
 /** First step of the guide with no outcome yet, or null when every step is done or skipped. */
 export const nextStepId = (state: GuideState, guide: GuideId = state.current): GuideStepId | null => stepIdsOf(state, guide).find((id) => !state.steps[id]) ?? null;
 export const unfinishedStepIds = (state: GuideState, guide: GuideId = state.current): GuideStepId[] => stepIdsOf(state, guide).filter((id) => state.steps[id] !== 'done');
-export const guideChipLabel = (state: GuideState): string => `Guide · ${doneCount(state)} of ${stepIdsOf(state, state.current).length}`;
+/** "Quick Start · 1 of 4" while the current guide has steps left, then "Learn": the panel is where everything else lives. */
+export const guideChipLabel = (state: GuideState): string =>
+  guideFinished(state) ? 'Learn' : `${getGuide(state.current).short} · ${doneCount(state)} of ${stepIdsOf(state, state.current).length}`;
+/** The chip on a phone: just the count, or Learn. Always part of the full label, so screen readers hear the label once. */
+export const guideChipCompactLabel = (state: GuideState): string =>
+  guideFinished(state) ? 'Learn' : `${doneCount(state)} of ${stepIdsOf(state, state.current).length}`;
 /** "Back to Quick Guide, step 4 of 7": where Go deeper left, or null when there is nothing to return to. */
 export const backLabel = (state: GuideState, guideTitle: (id: GuideId) => string): string | null => {
   if (!state.returnTo) return null;
@@ -109,8 +131,14 @@ export const mergeGuestGuideState = (account: GuideState, guest: GuideState): Gu
     const theirs = guest.steps[id];
     if (theirs === 'done' || (theirs && !steps[id])) steps[id] = theirs;
   }
+  const tips = { ...account.tips };
+  for (const id of GUIDE_TIP_IDS) {
+    const theirs = guest.tips[id];
+    if (theirs === 'used' || (theirs && !tips[id])) tips[id] = theirs;
+  }
   return {
     ...account,
+    tips,
     welcome: WELCOME_RANK[guest.welcome] > WELCOME_RANK[account.welcome] ? guest.welcome : account.welcome,
     current: account.updatedAt ? account.current : guest.current,
     steps,
@@ -119,4 +147,4 @@ export const mergeGuestGuideState = (account: GuideState, guest: GuideState): Gu
 };
 
 /** Nothing has been recorded in this copy yet. */
-export const isBlankGuideState = (state: GuideState): boolean => state.welcome === 'pending' && !Object.keys(state.steps).length;
+export const isBlankGuideState = (state: GuideState): boolean => state.welcome === 'pending' && !Object.keys(state.steps).length && !Object.keys(state.tips).length;

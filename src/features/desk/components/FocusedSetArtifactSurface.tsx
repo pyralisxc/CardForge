@@ -33,6 +33,7 @@ import { getCardTitle } from '../model/desk';
 import { useSetSpatialCamera, type SetCameraSnapshot } from '../hooks/useSetSpatialCamera';
 import { FocusedArtifactNavigator } from './FocusedArtifactNavigator';
 import { FocusedArtifactWorkspace } from '@/features/artifact-edit/client';
+import { notifyGuideUse } from '@/features/guide/client';
 import styles from './Desk.module.css';
 
 interface FocusedSetArtifactSurfaceProps {
@@ -619,7 +620,7 @@ export function FocusedSetArtifactSurface({
   const browseFocusedArtifact = (direction: ArtifactBrowseDirection) => {
     if (!artifactFocusId) return;
     const neighbor = getDirectionalArtifactNeighbor({ entries: layout.entries, artifactId: artifactFocusId, direction });
-    if (neighbor) focusArtifact(neighbor.identity.artifactId, 'browse');
+    if (neighbor) { focusArtifact(neighbor.identity.artifactId, 'browse'); notifyGuideUse('card-browse'); }
   };
   const focusedArtifactDirections = useMemo(() => ({
     up: Boolean(artifactFocusId && getDirectionalArtifactNeighbor({ entries: layout.entries, artifactId: artifactFocusId, direction: 'up' })),
@@ -867,6 +868,7 @@ export function FocusedSetArtifactSurface({
     if (delta) {
       event.preventDefault();
       nudgeSelection(artifactId, delta);
+      notifyGuideUse('set-move');
     } else if (event.key === 'Enter') {
       event.preventDefault();
       focusArtifact(artifactId);

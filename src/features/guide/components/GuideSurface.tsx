@@ -1,33 +1,43 @@
 "use client";
 
-import { Check, Minus, X } from 'lucide-react';
+import { Check, ChevronUp, Minus, X } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 
 import { Button } from '@/components/ui/button';
-import { GuideOutline, readGuideAnchorLabel, useGuideAnchor, useGuideText, type Frame } from './GuideCoachMark';
+import { GuideOutline, readGuideAnchorLabel, useGuideAnchor, useGuideText, useOpenMenuElsewhere, type Frame } from './GuideCoachMark';
 import { targetCue, targetFallbackLabel, targetLead } from '../model/guideTargets';
 import { GUIDES, getGuide, getGuideStep, getGuideSteps, hasGuide, type GuideStep } from '../model/guideDefinition';
-import { backLabel, doneCount, nextStepId } from '../model/guideProgress';
+import { backLabel, doneCount, guideFinished, nextStepId } from '../model/guideProgress';
+import { GUIDE_CONTROLS, type GuidePlace } from '../model/guideTips';
 import type { GuideController } from '../hooks/useGuide';
 import styles from './GuideSurface.module.css';
+
+const COARSE_QUERY = '(pointer: coarse)';
+/** Touch or pointer: tips and controls are worded for the way the person works. */
+const useCoarsePointer = (): boolean => useSyncExternalStore(
+  (change) => { const query = window.matchMedia(COARSE_QUERY); query.addEventListener('change', change); return () => query.removeEventListener('change', change); },
+  () => window.matchMedia(COARSE_QUERY).matches,
+  () => false,
+);
 
 function GuideWelcome({ guide }: { guide: GuideController }) {
   return <aside className={styles.card} aria-label="Welcome to your Desk" data-guide="welcome">
     <strong className={styles.title}>Welcome to your Desk</strong>
     <p className={`${styles.text} ${styles.welcomeBody}`}>Make your first Set from a starter deck in about 5 minutes. No account needed.</p>
     <div className={styles.actions}>
-      <Button type="button" size="sm" onClick={guide.start}>Start the Guide</Button>
+      <Button type="button" size="sm" onClick={guide.start}>Start Quick Start</Button>
       <Button type="button" size="sm" variant="outline" onClick={guide.declineWelcome}>I&apos;ll explore</Button>
     </div>
   </aside>;
 }
 
 /**
- * Where the popover sits while a control is spotlighted: beside the first (main) frame, trying below,
- * above, right, then left, then the free top or bottom edge. The first place that fits the screen and
- * covers none of the lit frames wins. Null means dock it at the Desk corner.
+ * Where the card sits while a control is lit: beside the first (main) frame, trying below, above, right,
+ * then left, then the far screen edge and the corners. The first place that fits the screen and covers none of
+ * the lit frames wins. Null means there
+ * is no such place, and the card docks at the bottom of the surface instead (as a strip if even that covers one).
  */
 export const placePopover = (frames: readonly Frame[], size: { width: number; height: number }, view: { width: number; height: number }): { top: number; left: number } | null => {
   const [frame] = frames;
@@ -42,21 +52,58 @@ export const placePopover = (frames: readonly Frame[], size: { width: number; he
     { top: frame.top - gap - size.height, left: centeredLeft },
     { top: centeredTop, left: frame.left + frame.width + gap },
     { top: centeredTop, left: frame.left - gap - size.width },
-    // Nothing fits beside it (a phone, a tall control, another lit place in the way): the screen edge farthest from the control, then the corners.
+    // Nothing fits right beside it: the screen edge farthest from the control, then the corners, still clear of every lit place.
     { top: frame.top + frame.height / 2 < view.height / 2 ? view.height - size.height - margin : margin, left: centeredLeft },
     { top: view.height - size.height - margin, left: margin },
     { top: view.height - size.height - margin, left: view.width - size.width - margin },
     { top: margin, left: view.width - size.width - margin },
     { top: margin, left: margin },
   ];
-  const apart = (box: { top: number; left: number }, lit: Frame) =>
-    box.left + size.width + 8 <= lit.left || box.left >= lit.left + lit.width + 8 || box.top + size.height + 8 <= lit.top || box.top >= lit.top + lit.height + 8;
   const fits = (box: { top: number; left: number }) => box.top >= margin && box.left >= margin && box.top + size.height <= view.height - margin && box.left + size.width <= view.width - margin;
-  // Nowhere clear of every lit place (a phone with a lit sheet and a lit card): keep at least the control to press uncovered.
-  return candidates.find((box) => fits(box) && frames.every((lit) => apart(box, lit)))
-    ?? candidates.find((box) => fits(box) && apart(box, frame))
-    ?? null;
+  return candidates.find((box) => fits(box) && frames.every((lit) => !overlaps({ ...box, ...size }, lit))) ?? null;
 };
+
+/** Two boxes touch or come within 8px of each other. */
+export const overlaps = (box: Frame, lit: Frame): boolean =>
+  !(box.left + box.width + 8 <= lit.left || box.left >= lit.left + lit.width + 8 || box.top + box.height + 8 <= lit.top || box.top >= lit.top + lit.height + 8);
+
+/** The lowest point the card may reach: the top of the status row (and a phone's bottom bar under it), else the screen. */
+const usableBottom = (): number => {
+  const status = document.querySelector('[data-environment-status-items]')?.getBoundingClientRect();
+  return status && status.height > 0 && status.top > window.innerHeight / 2 ? status.top : window.innerHeight;
+};
+
+type Dock = { center: number; bottom: number };
+/**
+ * With no control to sit beside, a Guide card docks at the bottom centre of the surface it belongs to, kept above
+ * the status row and a phone's bottom bar. Cards are drawn at the page root so they are never clipped by, or stacked
+ * under, the surface they describe; the hidden host marks which surface that is.
+ */
+function useDock(hostRef: RefObject<HTMLSpanElement | null>): Dock | null {
+  const [dock, setDock] = useState<Dock | null>(null);
+  useEffect(() => {
+    const measure = () => {
+      const host = hostRef.current?.parentElement?.getBoundingClientRect();
+      if (!host) return;
+      const floor = Math.min(host.bottom, usableBottom());
+      const next = { center: Math.round(host.left + host.width / 2), bottom: Math.max(8, window.innerHeight - floor + 12) };
+      setDock((previous) => previous && previous.center === next.center && previous.bottom === next.bottom ? previous : next);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(document.body);
+    window.addEventListener('resize', measure);
+    return () => { observer.disconnect(); window.removeEventListener('resize', measure); };
+  }, [hostRef]);
+  return dock;
+}
+
+/** The docked box as it would sit on screen, for checking it against the lit control. */
+const dockedFrame = (dock: Dock, size: { width: number; height: number }): Frame => {
+  const left = Math.max(12, Math.min(dock.center - size.width / 2, window.innerWidth - size.width - 12));
+  return { left, top: window.innerHeight - dock.bottom - size.height, width: size.width, height: size.height };
+};
+const dockedStyle = (dock: Dock) => ({ left: `clamp(0.75rem, ${dock.center}px, 100vw - 0.75rem)`, bottom: dock.bottom, transform: 'translateX(-50%)' });
 
 function CoachStep({ step, anchor, done, onGoDeeper, onSkip, onList, onResume }: {
   step: GuideStep; anchor: ReturnType<typeof useGuideAnchor>; done: boolean;
@@ -79,21 +126,28 @@ function CoachStep({ step, anchor, done, onGoDeeper, onSkip, onList, onResume }:
     {step.href ? <p className={styles.note}><Link className={styles.link} href={step.href}>{step.hrefLabel ?? 'Open'}</Link></p> : null}
     <div className={styles.actions}>
       {onResume ? <Button type="button" size="sm" onClick={onResume}>Continue</Button> : null}
-      <Button type="button" size="sm" variant="ghost" onClick={onList}>All steps</Button>
+      <Button type="button" size="sm" variant="ghost" onClick={onList}>Learn</Button>
       {onSkip ? <Button type="button" size="sm" variant="ghost" onClick={onSkip}>Skip</Button> : null}
       {onGoDeeper ? <button type="button" className={styles.link} onClick={onGoDeeper}>Go deeper</button> : null}
     </div>
   </>;
 }
 
-/** Every step of the guide. Each row takes the person to that step, finished or not. */
-function StepList({ guide }: { guide: GuideController }) {
+const PLACE_HEADING: Record<GuidePlace, string> = { desk: 'Controls on the Desk', set: 'Controls in your Set', card: 'Controls on a card' };
+
+/**
+ * Learn: everything the Guide offers in one place. The current guide's steps (each row goes to that step),
+ * the controls for where the person is, the other guides, and Replay tips.
+ */
+function LearnPanel({ guide, coarse }: { guide: GuideController; coarse: boolean }) {
   const activeGuide = getGuide(guide.state.current);
   const steps = getGuideSteps(activeGuide.id);
   const currentId = nextStepId(guide.state);
   const others = GUIDES.filter((entry) => entry.id !== activeGuide.id);
+  const place = guide.place ?? 'desk';
   return <>
     {currentId === null ? <p className={styles.text} role="status">You finished {activeGuide.short}. Pick any step to see it again.</p> : null}
+    <p className={styles.section}>{activeGuide.title}</p>
     <ol className={styles.steps} aria-label={activeGuide.title}>
       {steps.map((step) => {
         const status = guide.state.steps[step.id];
@@ -109,19 +163,31 @@ function StepList({ guide }: { guide: GuideController }) {
       {currentId !== null ? <Button type="button" size="sm" onClick={guide.resume}>Continue</Button> : null}
       <Button type="button" size="sm" variant="ghost" onClick={guide.restart}>Restart Guide</Button>
     </div>
-    <div className={styles.picker} role="group" aria-label="Other guides">
-      {others.map((entry) => <button key={entry.id} type="button" onClick={() => guide.select(entry.id)}>{entry.title}</button>)}
+    <section aria-label={PLACE_HEADING[place]}>
+      <p className={styles.section}>{PLACE_HEADING[place]}</p>
+      <dl className={styles.controls}>
+        {GUIDE_CONTROLS[place].filter((control) => !coarse || control.touch).map((control) => {
+          const used = control.tip ? guide.state.tips[control.tip] === 'used' : false;
+          return <div key={control.label} data-used={used || undefined}>
+            <dt><span className={styles.mark} aria-hidden="true">{used ? <Check /> : null}</span>{control.label}{used ? <span className="sr-only"> (used)</span> : null}</dt>
+            <dd>{coarse ? control.touch : control.pointer}</dd>
+          </div>;
+        })}
+      </dl>
+    </section>
+    <div className={styles.picker} role="group" aria-label="More guides">
+      {others.map((entry) => <button key={entry.id} type="button" onClick={() => guide.select(entry.id)}>
+        {entry.title}{guideFinished(guide.state, entry.id) ? <span className="sr-only"> (finished)</span> : ` · ${doneCount(guide.state, entry.id)} of ${entry.stepIds.length}`}
+      </button>)}
+    </div>
+    <div className={styles.actions}>
+      <button type="button" className={styles.quiet} onClick={guide.replayTips}>Replay tips</button>
     </div>
   </>;
 }
 
-/** The lowest point the card may reach: the top of the status row (and a phone's bottom bar under it), else the screen. */
-const usableBottom = (): number => {
-  const status = document.querySelector('[data-environment-status-items]')?.getBoundingClientRect();
-  return status && status.height > 0 && status.top > window.innerHeight / 2 ? status.top : window.innerHeight;
-};
-
 function GuidePanel({ guide }: { guide: GuideController }) {
+  const coarse = useCoarsePointer();
   const activeGuide = getGuide(guide.state.current);
   const steps = getGuideSteps(activeGuide.id);
   const back = backLabel(guide.state, (id) => getGuide(id).short);
@@ -132,62 +198,94 @@ function GuidePanel({ guide }: { guide: GuideController }) {
   const spotlighting = !listing && current !== undefined;
   const anchor = useGuideAnchor(current?.path, spotlighting, current?.prefer, current?.also);
   const currentDone = current ? guide.state.steps[current.id] === 'done' : false;
+  const menuElsewhere = useOpenMenuElsewhere(spotlighting);
 
   const cardRef = useRef<HTMLElement>(null);
   const hostRef = useRef<HTMLSpanElement>(null);
+  const dock = useDock(hostRef);
   const [placement, setPlacement] = useState<{ top: number; left: number } | null>(null);
-  const [dock, setDock] = useState<{ left: number; bottom: number } | null>(null);
-  // With no control to sit beside, the card docks at the bottom corner of the surface it belongs to, kept above
-  // the status row and a phone's bottom bar. It is drawn at the page root (with its spotlight) so it is never
-  // clipped by, or stacked under, the surface it describes.
-  useEffect(() => {
-    const measure = () => {
-      const host = hostRef.current?.parentElement?.getBoundingClientRect();
-      if (!host) return;
-      const floor = Math.min(host.bottom, usableBottom());
-      const next = { left: Math.max(8, host.left + 12), bottom: Math.max(8, window.innerHeight - floor + 12) };
-      setDock((previous) => previous && previous.left === next.left && previous.bottom === next.bottom ? previous : next);
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(document.body);
-    window.addEventListener('resize', measure);
-    return () => { observer.disconnect(); window.removeEventListener('resize', measure); };
-  }, []);
+  // Docked over the lit control: the card folds to one line that opens on tap, so the control stays pressable.
+  // Where the folded strip goes: the bottom dock, the top of the screen if a lit control sits at the bottom, else out of sight.
+  const [overlapping, setOverlapping] = useState<false | 'bottom' | 'top' | 'hidden'>(false);
+  const [expandedFor, setExpandedFor] = useState<string | null>(null);
+  const fullSize = useRef<{ width: number; height: number } | null>(null);
   const frame = spotlighting ? anchor.frame : null;
   const settled = `${guide.stepId}:${listing}`;
+  const collapsed = overlapping !== false && expandedFor !== settled;
   useLayoutEffect(() => {
     const card = cardRef.current;
-    if (!frame || !card) { setPlacement(null); return; }
-    const next = placePopover([frame, ...anchor.extra], { width: card.offsetWidth, height: card.offsetHeight }, { width: window.innerWidth, height: usableBottom() });
+    if (!frame || !card) { setPlacement(null); setOverlapping(false); return; }
+    // Folded, the card is shorter than it would be open: keep checking with its open size.
+    const size = collapsed && fullSize.current ? fullSize.current : { width: card.offsetWidth, height: card.offsetHeight };
+    if (!collapsed) fullSize.current = size;
+    const lit = [frame, ...anchor.extra];
+    const next = placePopover(lit, size, { width: window.innerWidth, height: usableBottom() });
     setPlacement((previous) => previous && next && previous.top === next.top && previous.left === next.left ? previous : next);
-  }, [frame, anchor.extra, settled]);
+    if (next || !dock || !lit.some((box) => overlaps(dockedFrame(dock, size), box))) { setOverlapping(false); return; }
+    const strip = { width: size.width, height: 48 };
+    const bottom = dockedFrame(dock, strip);
+    const top = { ...bottom, top: 12 };
+    setOverlapping(!lit.some((box) => overlaps(bottom, box)) ? 'bottom' : !lit.some((box) => overlaps(top, box)) ? 'top' : 'hidden');
+  }, [frame, anchor.extra, settled, dock, collapsed]);
 
-  const position = placement ? { top: placement.top, left: placement.left, bottom: 'auto' } : dock ? { left: dock.left, bottom: dock.bottom } : { visibility: 'hidden' as const };
-  return <><span ref={hostRef} hidden />{createPortal(<aside ref={cardRef} className={`${styles.card} ${styles.floating}`} aria-label="CardForge Guide" data-guide="panel" data-anchored={placement ? 'true' : undefined}
-    style={position}>
+  const docked = dock ? dockedStyle(dock) : null;
+  const position = placement ? { top: placement.top, left: placement.left, bottom: 'auto' }
+    : !docked ? { visibility: 'hidden' as const }
+      : collapsed && overlapping === 'top' ? { ...docked, top: 12, bottom: 'auto' }
+        : collapsed && overlapping === 'hidden' ? { ...docked, visibility: 'hidden' as const }
+          : docked;
+  const stepNumber = current ? steps.indexOf(current) + 1 : 0;
+  return <><span ref={hostRef} hidden />{createPortal(<aside ref={cardRef} className={`${styles.card} ${styles.floating}`} aria-label="CardForge Guide" data-guide="panel"
+    data-anchored={placement ? 'true' : undefined} data-collapsed={collapsed ? 'true' : undefined}
+    style={menuElsewhere ? { ...position, visibility: 'hidden' } : position}>
     {frame ? <GuideOutline frame={frame} extra={anchor.extra} /> : null}
-    <div className={styles.header}>
-      <strong className={styles.title}>Guide · {doneCount(guide.state)} of {steps.length}</strong>
-      <Button type="button" size="icon" variant="ghost" aria-label="Minimize the Guide" onClick={guide.closePanel}><Minus aria-hidden="true" /></Button>
+    {collapsed && current
+      ? <button type="button" className={styles.strip} aria-expanded="false" onClick={() => setExpandedFor(settled)}>
+        <span>{activeGuide.short} {stepNumber} of {steps.length}: {current.title}</span><ChevronUp aria-hidden="true" />
+      </button>
+      : null}
+    {/* Folded, the body stays in the page (hidden), so it keeps its place and opens as it was. */}
+    <div hidden={collapsed && Boolean(current)}>
+        <div className={styles.header}>
+          <strong className={styles.title}>{listing ? 'Learn' : `${activeGuide.short} · ${doneCount(guide.state)} of ${steps.length}`}</strong>
+          <Button type="button" size="icon" variant="ghost" aria-label="Minimize the Guide" onClick={guide.closePanel}><Minus aria-hidden="true" /></Button>
+        </div>
+        {back ? <button type="button" className={styles.link} onClick={guide.backFromDeeper}>{back}</button> : null}
+        {finished && !listing ? <p className={styles.text} role="status"><Check aria-hidden="true" className={styles.doneIcon} /> <strong>Done: {finished.title}.</strong> <span className={styles.detail}>{finished.done}</span></p> : null}
+        {listing
+          ? <LearnPanel guide={guide} coarse={coarse} />
+          : current
+            ? <CoachStep step={current} anchor={anchor} done={currentDone}
+              onGoDeeper={current.deeper && hasGuide(current.deeper.guide) ? () => guide.goDeeper(current.deeper!.guide, current.id) : undefined}
+              onSkip={guide.state.steps[current.id] ? undefined : () => guide.skip(current.id)}
+              onList={guide.showList}
+              onResume={guide.chosen && nextStepId(guide.state) !== null && nextStepId(guide.state) !== current.id ? guide.resume : undefined} />
+            : null}
     </div>
-    {back ? <button type="button" className={styles.link} onClick={guide.backFromDeeper}>{back}</button> : null}
-    {finished && !listing ? <p className={styles.text} role="status"><Check aria-hidden="true" className={styles.doneIcon} /> <strong>Done: {finished.title}.</strong> <span className={styles.detail}>{finished.done}</span></p> : null}
-    {listing
-      ? <StepList guide={guide} />
-      : current
-        ? <CoachStep step={current} anchor={anchor} done={currentDone}
-          onGoDeeper={current.deeper && hasGuide(current.deeper.guide) ? () => guide.goDeeper(current.deeper!.guide, current.id) : undefined}
-          onSkip={guide.state.steps[current.id] ? undefined : () => guide.skip(current.id)}
-          onList={guide.showList}
-          onResume={guide.chosen && nextStepId(guide.state) !== null && nextStepId(guide.state) !== current.id ? guide.resume : undefined} />
-        : null}
   </aside>, document.body)}</>;
 }
 
-/** The Guide's single on-Desk presence: the invitation on an empty Desk, otherwise the panel when open. */
+/** One tip: a sentence about a control in this place, worded for touch or pointer. Got it retires it. */
+function GuideTipCard({ guide }: { guide: GuideController }) {
+  const coarse = useCoarsePointer();
+  const hostRef = useRef<HTMLSpanElement>(null);
+  const dock = useDock(hostRef);
+  const tip = guide.tip;
+  if (!tip) return null;
+  return <><span ref={hostRef} hidden />{createPortal(<aside className={`${styles.card} ${styles.floating} ${styles.tip}`} aria-label="Tip" data-guide="tip" data-tip={tip.id} role="status"
+    style={dock ? dockedStyle(dock) : { visibility: 'hidden' }}>
+    <p className={styles.tipText}>{coarse ? tip.touch : tip.pointer}</p>
+    <div className={styles.actions}>
+      <Button type="button" size="sm" onClick={guide.dismissTip}>Got it</Button>
+      <Button type="button" size="sm" variant="ghost" onClick={guide.openLearn}>More controls</Button>
+    </div>
+  </aside>, document.body)}</>;
+}
+
+/** The Guide's single on-Desk presence: the invitation on an empty Desk, else the panel when open, else at most one tip. */
 export function GuideSurface({ guide }: { guide: GuideController }) {
   if (guide.welcomeVisible) return <GuideWelcome guide={guide} />;
   if (guide.panelOpen) return <GuidePanel guide={guide} />;
+  if (guide.tip) return <GuideTipCard guide={guide} />;
   return null;
 }

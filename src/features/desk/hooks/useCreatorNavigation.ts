@@ -113,7 +113,7 @@ export function useCreatorNavigation({ initialFocusedWorkId, initialFocusedArtif
     const check = () => {
       if (!mountedRef.current || outputAttemptRef.current !== attempt || navigationEpochRef.current !== epoch
         || contextKey(currentRef.current) !== context) {
-        throw new Error('The selection changed while saving. Return to the Set and retry Output.');
+        throw new Error('The selection changed while saving. Return to the Set and retry Export.');
       }
       assertCurrent();
     };
@@ -121,7 +121,7 @@ export function useCreatorNavigation({ initialFocusedWorkId, initialFocusedArtif
     catch (error) {
       if (mountedRef.current && outputAttemptRef.current === attempt && navigationEpochRef.current === epoch) {
         const reason = error instanceof Error ? error.message : 'The browser could not confirm your save.';
-        toast({ title: 'Output not opened', description: `${reason} Your edits remain here; retry Output.`, variant: 'destructive' });
+        toast({ title: 'Export not opened', description: `${reason} Your edits remain here; retry Export.`, variant: 'destructive' });
       }
       return false;
     }

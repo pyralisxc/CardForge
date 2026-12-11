@@ -5,12 +5,16 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { readProjectPreferenceSafely, removeProjectPreference, updateProjectPreference, writeProjectPreference } from '@/features/project/client/persistence-preferences';
 import { isGuidePathOnScreen } from '../components/GuideCoachMark';
 import { guideAccountIdOf, readAccountGuide, writeAccountGuide } from '../lib/guideAccountStore';
-import { subscribeToGuideSteps } from '../lib/guideEvents';
+import { subscribeToGuideSteps, subscribeToGuideUse } from '../lib/guideEvents';
 import { getGuideStep, getGuideStepIds, hasGuide, type GuideId, type GuideStep, type GuideStepId } from '../model/guideDefinition';
 import {
-  INITIAL_GUIDE_STATE, backFromDeeper, completeStep, goDeeper, dismissWelcome, isBlankGuideState, mergeGuestGuideState, newerGuideState, nextStepId, parseGuideState, reconcileGuideState, reopenStep, restartGuide, selectGuide, setGuideOpen, skipStep, startGuide,
+  INITIAL_GUIDE_STATE, backFromDeeper, markTip, replayTips, completeStep, goDeeper, dismissWelcome, isBlankGuideState, mergeGuestGuideState, newerGuideState, nextStepId, parseGuideState, reconcileGuideState, reopenStep, restartGuide, selectGuide, setGuideOpen, skipStep, startGuide,
   type GuideState,
 } from '../model/guideProgress';
+import { getGuideTip, nextTipFor, type GuideTip, type GuidePlace } from '../model/guideTips';
+
+/** How long a place has to stay put before a tip shows, so it never lands on top of a move still settling. */
+const TIP_SETTLE_MS = 1500;
 
 type GuideView = { justDone: GuideStepId | null; focus: GuideStepId | null; list: boolean };
 const EMPTY_VIEW: GuideView = { justDone: null, focus: null, list: false };
@@ -29,9 +33,19 @@ export interface GuideController {
   stepId: GuideStepId | null;
   /** The person chose a step themselves (it may be done already: replaying it). */
   chosen: boolean;
-  /** The list of every step is showing instead of one step. */
+  /** The Learn panel (steps, controls for this place, other guides) is showing instead of one step. */
   listOpen: boolean;
   showList: () => void;
+  /** Open the panel straight on Learn, from Actions or a tip. */
+  openLearn: () => void;
+  /** Where the person is: the Desk, inside a Set, or on one card. Null inside a tool. */
+  place: GuidePlace | null;
+  /** The one tip showing now, or null. */
+  tip: GuideTip | null;
+  /** Got it: the tip is seen and never shows again. */
+  dismissTip: () => void;
+  /** Show every tip again, one at a time. */
+  replayTips: () => void;
   /** Go to a step, done or not: take the person to where it happens and spotlight it. */
   goTo: (id: GuideStepId) => void;
   /** Leave a chosen step and carry on from the first unfinished one. */
@@ -60,8 +74,12 @@ export interface GuideController {
  * `navigate` takes the person to where a step happens (back to the Desk, into a Set, a page) when its
  * control is not on screen. The host owns navigation; the Guide never presses anything itself.
  */
-export function useGuide({ scope, canInvite, hasSet = null, navigate }: {
+export function useGuide({ scope, canInvite, hasSet = null, navigate, place = null, itemCount = 0 }: {
   scope: string; canInvite: boolean; hasSet?: boolean | null; navigate?: (step: GuideStep) => void;
+  /** Where the person is, so tips and the Learn panel's controls fit the place. */
+  place?: GuidePlace | null;
+  /** How many items the Desk holds; some tips wait until there is enough to need them. */
+  itemCount?: number;
 }): GuideController {
   const key = guideStorageKey(scope);
   const [state, setState] = useState<GuideState>(INITIAL_GUIDE_STATE);
@@ -128,6 +146,28 @@ export function useGuide({ scope, canInvite, hasSet = null, navigate }: {
   }, [apply, setView]);
 
   useEffect(() => subscribeToGuideSteps(complete), [complete]);
+  // Using the control a tip points at retires the tip. Checked first so a run of key presses writes nothing.
+  useEffect(() => subscribeToGuideUse((id) => {
+    if (latest.current.tips[id] !== 'used') apply((current) => markTip(current, id, 'used'));
+  }), [apply]);
+
+  // Tips: one at a time, at most one per visit to a place, only while nothing else from the Guide is on screen.
+  const welcomeVisible = readable && canInvite && state.welcome === 'pending';
+  const panelOpen = readable && state.open;
+  const [tipShown, setTipShown] = useState<{ place: GuidePlace; id: GuideTip['id'] } | null>(null);
+  const shownIn = useRef<GuidePlace | null>(null);
+  useEffect(() => { if (shownIn.current !== place) { shownIn.current = null; setTipShown(null); } }, [place]);
+  // Tips wait until the person has answered the welcome (started or declined), so nobody gets tips they never opted into the Guide for.
+  const tipsWelcome = state.welcome !== 'pending';
+  const candidate = readable && tipsWelcome && !welcomeVisible && !panelOpen && shownIn.current !== place ? nextTipFor(state.tips, place, itemCount) : null;
+  useEffect(() => {
+    if (!candidate || !place) return;
+    const timer = window.setTimeout(() => { shownIn.current = place; setTipShown({ place, id: candidate.id }); }, TIP_SETTLE_MS);
+    return () => window.clearTimeout(timer);
+  }, [candidate, place]);
+  const tip = tipShown && tipShown.place === place && !welcomeVisible && !panelOpen && !state.tips[tipShown.id]
+    ? getGuideTip(tipShown.id)
+    : null;
 
   // Saved progress must agree with the Desk: a Set that exists finishes step 1.
   useEffect(() => {
@@ -148,8 +188,13 @@ export function useGuide({ scope, canInvite, hasSet = null, navigate }: {
 
   return useMemo(() => ({
     state,
-    welcomeVisible: readable && canInvite && state.welcome === 'pending',
-    panelOpen: readable && state.open,
+    welcomeVisible,
+    panelOpen,
+    place,
+    tip,
+    dismissTip: () => { if (tip) apply((current) => markTip(current, tip.id, 'seen')); setTipShown(null); },
+    replayTips: () => { shownIn.current = null; setTipShown(null); apply(replayTips); },
+    openLearn: () => { setTipShown(null); setView((current) => ({ ...current, list: true, justDone: null, focus: null })); apply((current) => setGuideOpen(current, true)); },
     stepId,
     chosen: focus !== null,
     listOpen: view.list,
@@ -168,5 +213,5 @@ export function useGuide({ scope, canInvite, hasSet = null, navigate }: {
     select: (id) => { setView(() => EMPTY_VIEW); apply((current) => selectGuide(current, id)); },
     skip: (id) => { setView((current) => ({ ...current, focus: null, justDone: null })); apply((current) => skipStep(current, id)); },
     reopen: (id) => apply((current) => reopenStep(current, id)),
-  }), [apply, canInvite, complete, focus, goTo, readable, setView, state, stepId, view]);
+  }), [apply, complete, focus, goTo, panelOpen, place, setView, state, stepId, tip, view, welcomeVisible]);
 }

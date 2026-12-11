@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 // The Roadmap has no bottom rail. A real vote or suggestion there announces its Guide step through
 // the Guide event bridge, and the Developer guide on the Desk reflects it.
-const chip = (page: Page) => page.locator('[data-environment-status-items]').getByRole('button', { name: /Guide · \d of \d/ });
+const chip = (page: Page) => page.locator('[data-environment-status-items]').getByRole('button', { name: /^(?:(?:Quick Start|Go further|Organize|Community) · \d of \d|Learn)$/ });
 
 test('@golden a roadmap step announced on the Roadmap shows in the Developer guide on the Desk', async ({ page }) => {
   await page.goto('/roadmap', { waitUntil: 'domcontentloaded' });
@@ -13,13 +13,13 @@ test('@golden a roadmap step announced on the Roadmap shows in the Developer gui
   await page.waitForTimeout(500);
   await page.goto('/account', { waitUntil: 'domcontentloaded' });
   // A fresh empty Desk shows the invitation first; starting it opens the checklist.
-  await page.getByRole('complementary', { name: 'Welcome to your Desk', exact: true }).getByRole('button', { name: 'Start the Guide', exact: true }).click();
+  await page.getByRole('complementary', { name: 'Welcome to your Desk', exact: true }).getByRole('button', { name: 'Start Quick Start', exact: true }).click();
   const panel = page.getByRole('complementary', { name: 'CardForge Guide', exact: true });
   await expect(panel).toBeVisible();
-  await panel.getByRole('button', { name: 'All steps', exact: true }).click();
-  await panel.getByRole('group', { name: 'Other guides' }).getByRole('button', { name: 'Talk with the developers', exact: true }).click();
-  await expect(panel).toContainText('Guide · 1 of 3');
-  await panel.getByRole('button', { name: 'All steps', exact: true }).click();
+  await panel.getByRole('button', { name: 'Learn', exact: true }).click();
+  await panel.getByRole('group', { name: 'More guides' }).getByRole('button', { name: /^Join the community/ }).click();
+  await expect(panel).toContainText('Community · 1 of 3');
+  await panel.getByRole('button', { name: 'Learn', exact: true }).click();
   await expect(panel.getByRole('button', { name: 'Vote on what comes next (done)' })).toHaveCount(1);
   // The step offers a way to the Roadmap, the place where the action happens.
   await panel.getByRole('button', { name: 'Continue', exact: true }).click();
@@ -27,5 +27,5 @@ test('@golden a roadmap step announced on the Roadmap shows in the Developer gui
   await expect(panel.getByRole('link', { name: 'Open the Roadmap', exact: true })).toHaveAttribute('href', '/roadmap');
   // The chip follows the guide that is showing, and the choice survives reload.
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await expect(chip(page)).toHaveText(/Guide · 1 of 3/);
+  await expect(chip(page)).toHaveText(/Community · 1 of 3/);
 });

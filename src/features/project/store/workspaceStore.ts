@@ -51,16 +51,16 @@ export const persistProjectWorkspaceNow = async (): Promise<void> => {
   }));
 };
 
-/** Save and confirm the exact selected Set's current browser workspace before Output. */
+/** Save and confirm the exact selected Set's current browser workspace before Export. */
 export const confirmSetWorkspaceForOutput = async (setId: string, assertCurrent: () => void = () => {}): Promise<'reused' | 'saved'> => {
   const scope = getProjectPersistenceScope();
   const options = useProjectStore.persist.getOptions();
   const serialize = () => JSON.stringify({ state: options.partialize ? options.partialize(useProjectStore.getState()) : useProjectStore.getState(), version: options.version });
-  if (!useProjectStore.getState().cardSets.some((set) => set.id === setId)) throw new Error('This Set is no longer available. Return to it and retry Output.');
+  if (!useProjectStore.getState().cardSets.some((set) => set.id === setId)) throw new Error('This Set is no longer available. Return to it and retry Export.');
   const value = serialize();
   const check = () => {
     if (getProjectPersistenceScope() !== scope || !useProjectStore.getState().cardSets.some((set) => set.id === setId) || serialize() !== value) {
-      throw new Error('The account or Set changed while saving. Your work is unchanged; retry Output.');
+      throw new Error('The account or Set changed while saving. Your work is unchanged; retry Export.');
     }
     assertCurrent();
   };

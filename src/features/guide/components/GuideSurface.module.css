@@ -184,22 +184,14 @@
   max-height: calc(100vh - 1.5rem);
 }
 
-/* The spotlight: one dimming mask with a cut-out per lit place, plus a ring on each. It never takes pointer events. */
-.dim {
-  position: fixed;
-  inset: 0;
-  z-index: 46;
-  width: 100vw;
-  height: 100vh;
-  pointer-events: none;
-}
-
+/* The spotlight: a ring with a soft glow around each lit place. The page is never dimmed, and it never takes pointer events. */
 .outline {
   position: fixed;
   z-index: 47;
   pointer-events: none;
   border: 2px solid var(--cf-accent-strong, currentColor);
   border-radius: 0.5rem;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--cf-accent-strong, currentColor) 22%, transparent), 0 0 18px color-mix(in srgb, var(--cf-accent-strong, currentColor) 35%, transparent);
 }
 
 .outline {
@@ -222,4 +214,93 @@
   height: 0.85rem;
   vertical-align: -0.1rem;
   color: var(--cf-accent-strong, currentColor);
+}
+
+/* Learn: small headings for its parts. */
+.section {
+  margin: 0.75rem 0 0;
+  color: var(--cf-text-muted);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* Controls for this place: what it does, then how, with a tick once the person has used it. */
+.controls {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0.4rem 0 0;
+}
+
+.controls > div {
+  display: grid;
+  grid-template-columns: minmax(6.5rem, auto) 1fr;
+  gap: 0.5rem;
+  align-items: baseline;
+}
+
+.controls dt {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--cf-text-strong);
+}
+
+.controls dd {
+  margin: 0;
+  color: var(--cf-text-muted);
+}
+
+.controls > div[data-used] dt {
+  color: var(--cf-text-muted);
+}
+
+.quiet {
+  border: 0;
+  background: none;
+  color: var(--cf-text-muted);
+  cursor: pointer;
+  font: inherit;
+  min-height: 2.75rem;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* Docked over the lit control: one line that opens the card on tap. */
+.card[data-collapsed='true'] {
+  padding: 0;
+}
+
+.strip {
+  display: flex;
+  width: 100%;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.35rem 0.85rem;
+  border: 0;
+  background: none;
+  color: var(--cf-text-strong);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.strip svg {
+  width: 1rem;
+  height: 1rem;
+  flex: 0 0 auto;
+}
+
+/* A tip is one sentence and two buttons, narrower than the Guide card. */
+.tip {
+  width: min(20rem, calc(100vw - 1.5rem));
+}
+
+.tipText {
+  margin: 0;
+  color: var(--cf-text-strong);
 }

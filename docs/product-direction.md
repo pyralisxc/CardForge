@@ -31,7 +31,7 @@ Creators keep control. A Set is independently owned, nothing changes it silently
 
 Orientation only. [architecture.md](architecture.md) owns behaviour and [revision-guide.md](revision-guide.md) owns journey evidence.
 
-Shipped: Desk, Library and Profile; the Studio workbench; Sets with cards and Set-owned working Templates; generation from structured input; Output as PDF, PNG, JPEG and ZIP, a print PNG set, and Tabletop Simulator spritesheets; free exports carry the CardForge watermark and paid plans remove it; storage across the browser workspace, device-bound local folders and Google Drive; Pipeline contribution with voting; Owner operations; and agent authoring of Google Drive projects.
+Shipped: Desk, Library and Profile; the Studio workbench; Sets with cards and Set-owned working Templates; generation from structured input; Export as PDF, PNG or JPEG, with ZIP bundles, a print PNG set and Tabletop Simulator spritesheets; free exports carry the CardForge watermark and paid plans remove it; storage across the browser workspace, device-bound local folders and Google Drive; Pipeline contribution with voting; Owner operations; and agent authoring of Google Drive projects.
 
 Deferred: press-grade production, meaning bleed, ICC/FOGRA and print preflight, which belongs to 0.4.0 or a downloadable release; Marketplace commerce; site credits; physical commerce; and extraction of a generic website core.
 

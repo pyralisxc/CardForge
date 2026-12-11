@@ -8,7 +8,7 @@ import { compatibleDuplexTemplateTrim } from '@/domain/rendering';
 import { useProjectLibraryWorkspace } from '@/features/project/client/libraryWorkspace';
 import { openTemplateTestSet } from '@/features/project/client/workspace';
 
-/** Opens a saved Template through the normal Set and Output lifecycle. */
+/** Opens a saved Template through the normal Set and Export lifecycle. */
 export function TemplateTestOutput({ card, face, label, disabled = false, onOpened }: {
   card: DisplayCard;
   face: CardFace;
@@ -41,10 +41,10 @@ export function TemplateTestOutput({ card, face, label, disabled = false, onOpen
     }
     if (controller.signal.aborted) return;
     try { opened.current(setId); }
-    catch { setMessage('The test Set was saved in this browser. Open it from Desk to use Output.'); setBusy(false); }
+    catch { setMessage('The test Set was saved in this browser. Open it from Desk to use Export.'); setBusy(false); }
   };
   return <div className="grid w-full max-w-xs gap-2 text-left">
-    <p className="text-xs text-muted-foreground">Copy the displayed saved Template into an independent test Set in this browser, then open normal Output. The source and your existing Sets stay unchanged.</p>
+    <p className="text-xs text-muted-foreground">Copy the displayed saved Template into an independent test Set in this browser, then open Export as usual. The source and your existing Sets stay unchanged.</p>
     {face === 'back' ? <div className="grid gap-1">
       <p className="text-xs font-medium">Choose a front for this back</p>
       <div role="group" aria-label="Front Template for this back" className="grid max-h-40 gap-1 overflow-y-auto">
@@ -52,7 +52,7 @@ export function TemplateTestOutput({ card, face, label, disabled = false, onOpen
       </div>
       {!fronts.length ? <p className="text-xs text-muted-foreground">Save a matching-size front Template in your browser workspace first.</p> : null}
     </div> : null}
-    <Button type="button" size="sm" variant="outline" disabled={disabled || busy || (face === 'back' && !front)} onClick={() => void open()}>{busy ? 'Saving test Set…' : 'Open test copy in Output'}</Button>
+    <Button type="button" size="sm" variant="outline" disabled={disabled || busy || (face === 'back' && !front)} onClick={() => void open()}>{busy ? 'Saving test Set…' : 'Export a test copy'}</Button>
     {message ? <p role="alert" className="text-xs">{message}</p> : null}
   </div>;
 }

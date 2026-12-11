@@ -1,6 +1,6 @@
 import { getProjectPersistenceScope } from '@/features/project/client/persistence-workspace';
 
-/** Output-owned temporary files. These are browser cache, never project storage. */
+/** Export-owned temporary files. These are browser cache, never project storage. */
 const DIRECTORY = 'cardforge-output-ready-v1';
 const MAX_READY_BYTES = Number.MAX_SAFE_INTEGER;
 const CAPACITY_CHECK_INTERVAL = 4 * 1024 * 1024;
@@ -113,7 +113,7 @@ export const removeReadyOutput = async (scope: string, selected: ReadyOutput, is
   if (!dir) throw new ReadyOutputUnavailableError();
   const key = await scopeKey(scope);
   await navigator.locks.request('cardforge-output-ready-writer', { ifAvailable: true }, async lock => {
-    if (!lock) throw new Error('Another tab is preparing an output. Wait for it to finish.');
+    if (!lock) throw new Error('Another tab is preparing an export. Wait for it to finish.');
     await navigator.locks.request(`cardforge-output-ready:${key}`, async () => {
       if (getProjectPersistenceScope() !== scope || !isCurrent()) throw new Error('The active workspace changed.');
       const manifest = await readManifest(dir, key);
@@ -172,11 +172,11 @@ export const createOutputStage = async (scope: string, name: string, fileName: s
     signalLock(Boolean(lock));
     if (lock) await held;
   });
-  if (!await Promise.race([acquired, lockTask.then(() => false)])) { await lockTask; throw new Error('Another tab is preparing an output. Wait for it to finish before preparing another.'); }
+  if (!await Promise.race([acquired, lockTask.then(() => false)])) { await lockTask; throw new Error('Another tab is preparing an export. Wait for it to finish before preparing another.'); }
   try {
     ensureScope();
-    if (await readManifest(dir, key)) throw new Error('Remove the previously prepared output before preparing another copy on this device.');
-    if (await findPartial(dir, key)) throw new Error('Reload Output, then remove the interrupted output from this device before preparing another.');
+    if (await readManifest(dir, key)) throw new Error('Remove the previously prepared export before preparing another copy on this device.');
+    if (await findPartial(dir, key)) throw new Error('Reload Export, then remove the interrupted export from this device before preparing another.');
     ensureScope();
   } catch (error) { releaseLock(); await lockTask; throw error; }
   const file = `${key}-${crypto.randomUUID()}.bin`;
@@ -188,7 +188,7 @@ export const createOutputStage = async (scope: string, name: string, fileName: s
     try { await dir.removeEntry(file); }
     catch (cleanup) { if (!(cleanup instanceof DOMException) || cleanup.name !== 'NotFoundError') cleanupError = cleanup; }
     releaseLock(); await lockTask;
-    if (cleanupError) throw new Error('The interrupted output could not be cleared. Reload Output to remove it; your Set is unchanged.');
+    if (cleanupError) throw new Error('The interrupted export could not be cleared. Reload Export to remove it; your Set is unchanged.');
     throw error;
   }
   const writer = fileStream.getWriter();

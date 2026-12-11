@@ -49,7 +49,7 @@ test.describe('persistent Artifact scene', () => {
       await expect(rail).toBeVisible();
       expect((await rail.boundingBox())!.height).toBeLessThanOrEqual(56);
       await rail.getByRole('button', { name: 'More Set actions', exact: true }).click();
-      for (const action of ['Generate', 'Output', 'Save & move']) await expect(page.getByRole('menuitem', { name: action, exact: true })).toBeVisible();
+      for (const action of ['Generate', 'Export', 'Save & move']) await expect(page.getByRole('menuitem', { name: action, exact: true })).toBeVisible();
       await page.keyboard.press('Escape');
     }
     await page.setViewportSize({ width: 1280, height: 585 });

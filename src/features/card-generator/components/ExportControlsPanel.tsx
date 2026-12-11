@@ -715,16 +715,16 @@ export function ExportControlsPanel({
                 >
                   <Download className="h-4 w-4" />
                   {isZipExporting
-                    ? 'Preparing download…'
+                    ? 'Preparing export…'
                     : fileType === 'jpeg'
-                      ? `Download JPEG ZIP (${exportFaceCount} faces)`
+                      ? `Export JPEG ZIP (${exportFaceCount} faces)`
                       : pngLayout === 'individual'
-                        ? `Download PNG set (${exportFaceCount} files)`
+                        ? `Export PNG set (${exportFaceCount} files)`
                         : pngLayout === 'print'
-                          ? `Download print PNG ZIP (${exportFaceCount} faces)`
+                          ? `Export print PNG ZIP (${exportFaceCount} faces)`
                           : pngLayout === 'spritesheet'
-                            ? 'Download PNG spritesheets'
-                            : 'Download Tabletop Simulator ZIP'}
+                            ? 'Export PNG spritesheets'
+                            : 'Export Tabletop Simulator ZIP'}
                 </Button>
               </>
             )}
@@ -756,8 +756,8 @@ export function ExportControlsPanel({
             {!isEntitlementPending ? (
               <p className="text-xs text-muted-foreground">
                 {canExportClean
-                  ? 'This output has no CardForge watermark.'
-                  : 'This output includes the CardForge watermark.'}
+                  ? 'This export has no CardForge watermark.'
+                  : 'This export includes the CardForge watermark.'}
               </p>
             ) : null}
             <p className="text-xs text-muted-foreground">

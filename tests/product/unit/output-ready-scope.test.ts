@@ -51,7 +51,7 @@ describe('device output publication', () => {
       storage: { estimate: async () => ({ quota: 8_000_000_000, usage: 0 }), getDirectory: async () => ({ getDirectoryHandle: async () => directory }) },
       locks: { request: async (_name: string, _options: unknown, callback: (lock: object) => Promise<unknown>) => callback({}) },
     });
-    await expect(createOutputStage('guest', 'PDF', 'new.pdf', false)).rejects.toThrow(/Remove the previously prepared output/i);
+    await expect(createOutputStage('guest', 'PDF', 'new.pdf', false)).rejects.toThrow(/Remove the previously prepared export/i);
     expect(removeEntry).not.toHaveBeenCalled();
   });
 

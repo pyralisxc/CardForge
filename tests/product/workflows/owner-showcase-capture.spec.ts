@@ -28,8 +28,8 @@ test('@golden @showcase-capture creates authentic Desk, Set, Template and Output
   await expect(page.locator('[data-desk-artifact-stage]')).toBeVisible();
   await shot('set');
 
-  await page.getByRole('button', { name: 'Output', exact: true }).click();
-  await expect(page.getByRole('region', { name: 'Output Set', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Export Set', exact: true })).toBeVisible();
   await shot('output');
 
   await page.goto('/account', { waitUntil: 'domcontentloaded' });

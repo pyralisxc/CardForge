@@ -15,6 +15,7 @@ import type { CardEditDraft } from '@/features/project/client/useCardEditLifecyc
 import type { TCGCardTemplate } from '@/domain/templates';
 import { setCreatorLens, useEnvironmentToolLifecycle, type CreatorInteractionSession } from '@/features/app-shell/client/environment';
 import { getArtifactWorkState } from '@/features/card-generator/client';
+import { notifyGuideUse } from '@/features/guide/client';
 import { CardRemovalUndo } from '@/features/project/client/ui';
 import type { AccountLibraryItem } from '@/features/storage-management/client';
 
@@ -167,7 +168,7 @@ export function FocusedWorkSurface(props: FocusedWorkSurfaceProps) {
               </PopoverContent>
             </Popover>
           </div> : null}
-            <Popover><PopoverTrigger asChild><Button type="button" size="sm" variant="ghost" data-set-organization-trigger>Organize · {props.visibleCards.length} card{props.visibleCards.length === 1 ? '' : 's'}</Button></PopoverTrigger>
+            <Popover><PopoverTrigger asChild><Button type="button" size="sm" variant="ghost" data-set-organization-trigger onClick={() => notifyGuideUse('set-arrange')}>Organize · {props.visibleCards.length} card{props.visibleCards.length === 1 ? '' : 's'}</Button></PopoverTrigger>
               <PopoverContent align="end" className={styles.organizationPanel}>
                 <div className={styles.organizationToolbar} aria-label="Set organization">
                   <Select value={props.organization.arrangement} onValueChange={(value) => props.onOrganizationChange({ arrangement: value as CardSetOrganization['arrangement'] })}><SelectTrigger aria-label="Arrange cards" className={styles.compactSelect}><LayoutGrid aria-hidden="true" /><span>Arrange: {props.organization.arrangement === 'manual' ? 'Freeform' : props.organization.arrangement === 'stack' ? 'Stacks' : 'Grid'}</span></SelectTrigger><SelectContent><SelectItem value="manual">Freeform positions</SelectItem><SelectItem value="grid">Arrange as grid</SelectItem><SelectItem value="stack">Arrange as stacks</SelectItem></SelectContent></Select>
