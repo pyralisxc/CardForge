@@ -1,5 +1,5 @@
 "use client";
-import { PipelineSourceDisclosure } from '@/features/pipeline/client/engagement';
+import { PipelineSourceHeart } from '@/features/pipeline/client/engagement';
 
 import { useRef, type ChangeEvent } from 'react';
 import type { CardAssetOption } from '@/features/pipeline/client/assets';
@@ -79,21 +79,21 @@ export function DividerStudioPanel({
         <Label className="mb-1 block text-[10px] uppercase tracking-[0.14em] text-[#8f95a3]">Reviewed Divider Recipes</Label>
         <div className="grid grid-cols-2 gap-1">
           {dividerPresets.map((preset) => (
-            <div key={preset.id} className="min-w-0">
+            <div key={preset.id} className="relative min-w-0">
             <Button
               type="button"
               variant="outline"
               size="sm"
               title={getPipelineRecipeTitle(preset)}
               aria-label={`Apply ${preset.label} divider recipe`}
-              className="h-auto min-h-9 flex-col items-start rounded-[4px] border-[#2d3340] bg-[var(--cf-editor-control)] px-2 py-1.5 text-left text-[10px] text-[#d8d1c4] hover:border-[#d5ad54]"
+              className={`h-auto w-full min-h-9 flex-col items-start rounded-[4px] border-[#2d3340] bg-[var(--cf-editor-control)] px-2 py-1.5 text-left text-[10px] text-[#d8d1c4] hover:border-[#d5ad54] ${preset.pipelineSource ? 'pr-11' : ''}`}
               onClick={() => onApplyPreset(preset)}
             >
               <span className="h-2 w-full rounded-full" style={{ background: preset.preview?.background || preset.updates?.backgroundImageUrl || preset.updates?.fillColor || '#d5ad54' }} aria-hidden="true" />
               <span className="mt-1 block w-full truncate text-[#f1dfb4]">{preset.label}</span>
               <PipelineRecipeMeta recipe={preset} />
             </Button>
-            <PipelineSourceDisclosure {...preset.pipelineSource} />
+            <PipelineSourceHeart {...preset.pipelineSource} name={preset.label} className="absolute right-1 top-1 z-[1]" />
           </div>
           ))}
         </div>

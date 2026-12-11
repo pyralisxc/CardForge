@@ -1,5 +1,5 @@
 "use client";
-import { PipelineSourceDisclosure } from '@/features/pipeline/client/engagement';
+import { PipelineSourceHeart } from '@/features/pipeline/client/engagement';
 
 import { useRef } from 'react';
 import type { ChangeEvent } from 'react';
@@ -129,14 +129,14 @@ export function IconInspectorPanel({
             <Label className="mb-1 block text-[10px] uppercase tracking-[0.14em] text-[#8f95a3]">Reviewed Icon Styles</Label>
             <div className="grid grid-cols-3 gap-1">
               {symbolStylePresets.map((preset) => (
-                <div key={preset.id} className="min-w-0">
+                <div key={preset.id} className="relative min-w-0">
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
                   title={getPipelineRecipeTitle(preset)}
                   aria-label={`Apply ${preset.label} icon recipe`}
-                  className="h-auto min-h-10 flex-col items-start rounded-[4px] border-[#2d3340] bg-[var(--cf-editor-control)] px-1.5 py-1 text-left text-[10px] text-[#d8d1c4] hover:border-[#d5ad54]"
+                  className={`h-auto w-full min-h-10 flex-col items-start rounded-[4px] border-[#2d3340] bg-[var(--cf-editor-control)] px-1.5 py-1 text-left text-[10px] text-[#d8d1c4] hover:border-[#d5ad54] ${preset.pipelineSource ? 'pt-7' : ''}`}
                   onClick={() => onApplyPreset(preset)}
                 >
                   <span className="flex w-full items-center gap-1.5">
@@ -149,7 +149,7 @@ export function IconInspectorPanel({
                   </span>
                   <PipelineRecipeMeta recipe={preset} />
                 </Button>
-            <PipelineSourceDisclosure {...preset.pipelineSource} />
+            <PipelineSourceHeart {...preset.pipelineSource} name={preset.label} className="absolute right-1 top-1 z-[1]" />
           </div>
               ))}
             </div>

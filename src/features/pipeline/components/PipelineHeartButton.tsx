@@ -20,14 +20,17 @@ export interface PipelineHeartButtonProps {
   busy?: boolean;
   title?: string;
   className?: string;
+  /** Compact suits dense editor pickers; the default suits Library tiles and starters. */
+  size?: 'default' | 'compact';
   onClick: () => void;
 }
 
 /** The one heart look for Pipeline work: a small pill that sits on the work's picture. */
-export function PipelineHeartButton({ name, hearted, count, unavailable, disabled, busy, title, className, onClick }: PipelineHeartButtonProps) {
+export function PipelineHeartButton({ name, hearted, count, unavailable, disabled, busy, title, className, size = 'default', onClick }: PipelineHeartButtonProps) {
+  const classes = [styles.heart, size === 'compact' ? styles.compact : null, className].filter(Boolean).join(' ');
   return <button
     type="button"
-    className={className ? `${styles.heart} ${className}` : styles.heart}
+    className={classes}
     aria-pressed={hearted}
     aria-busy={busy || undefined}
     aria-label={`${hearted ? 'Remove heart from' : 'Heart'} ${name}`}
@@ -50,7 +53,7 @@ type HeartRead = { id: string; value?: Pick<PipelineEngagement, 'lineageId' | 'h
  * reactions panel; an uncertain write is never replayed and blocks the heart
  * until an exact readback confirms the current state.
  */
-export function PipelineHeartToggle({ submissionId, name, className }: { submissionId: string; name: string; className?: string }) {
+export function PipelineHeartToggle({ submissionId, name, className, size }: { submissionId: string; name: string; className?: string; size?: 'default' | 'compact' }) {
   const { toast } = useToast();
   const currentId = useRef(submissionId);
   const readEpoch = useRef(0);
@@ -133,6 +136,7 @@ export function PipelineHeartToggle({ submissionId, name, className }: { submiss
     : value.heartIssue ?? (isUnconfirmed ? 'Checking the current heart. Select to check again.' : heart?.hearted ? 'Remove your heart' : 'Heart this');
   return <PipelineHeartButton
     name={name}
+    size={size}
     hearted={heart?.hearted ?? false}
     count={heart?.count}
     unavailable={!value && Boolean(issue)}

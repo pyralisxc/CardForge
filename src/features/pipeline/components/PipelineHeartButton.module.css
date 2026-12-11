@@ -30,6 +30,10 @@
 .heart:disabled { cursor: not-allowed; opacity: .6; }
 .heart[aria-busy="true"] { cursor: progress; }
 
+/* Dense editor pickers: a smaller pill that sits in the item's corner. */
+.compact { min-width: 0; height: 1.5rem; gap: .2rem; padding: 0 .4rem; font-size: .62rem; box-shadow: 0 2px 8px rgb(0 0 0 / 30%); }
+.compact svg { width: .8rem; height: .8rem; }
+
 @media (prefers-reduced-motion: reduce) {
   .heart, .heart svg { transition: none; }
 }

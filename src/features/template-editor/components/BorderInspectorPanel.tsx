@@ -1,5 +1,5 @@
 "use client";
-import { PipelineSourceDisclosure } from '@/features/pipeline/client/engagement';
+import { PipelineSourceHeart } from '@/features/pipeline/client/engagement';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -61,14 +61,14 @@ export function BorderInspectorPanel({
       <Label className="block text-[10px] uppercase tracking-[0.14em] text-[#8f95a3]">Reviewed Edge Recipes</Label>
       <div className="grid grid-cols-2 gap-1">
         {borderPresets.map((preset) => (
-          <div key={preset.id} className="min-w-0">
+          <div key={preset.id} className="relative min-w-0">
           <Button
             type="button"
             variant="outline"
             size="sm"
             title={getPipelineRecipeTitle(preset)}
             aria-label={`Apply ${preset.label} edge recipe`}
-            className="h-auto min-h-8 justify-start gap-1.5 rounded-[4px] border-[#2d3340] bg-[var(--cf-editor-control)] px-2 py-1.5 text-left text-[10px] text-[#d8d1c4] hover:border-[#d5ad54]"
+            className={`h-auto w-full min-h-8 justify-start gap-1.5 rounded-[4px] border-[#2d3340] bg-[var(--cf-editor-control)] px-2 py-1.5 text-left text-[10px] text-[#d8d1c4] hover:border-[#d5ad54] ${preset.pipelineSource ? 'pr-11' : ''}`}
             onClick={() => onApplyPreset(preset)}
           >
             <span
@@ -84,7 +84,7 @@ export function BorderInspectorPanel({
               <PipelineRecipeMeta recipe={preset} />
             </span>
           </Button>
-            <PipelineSourceDisclosure {...preset.pipelineSource} />
+            <PipelineSourceHeart {...preset.pipelineSource} name={preset.label} className="absolute right-1 top-1 z-[1]" />
           </div>
         ))}
       </div>

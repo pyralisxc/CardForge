@@ -7,6 +7,7 @@ import { loadCardForgeStudioAssets, loadCardForgeStudioBootstrap } from '../clie
 import { PROJECT_PERSISTENCE_SCOPE_CHANGE_EVENT } from '@/features/project/client/persistence-workspace';
 import type { TCGCardTemplate, AppearanceStylePreset, CardAssetOption } from '@/domain/templates';
 import type { PipelineEngagement } from '../lib/pipelineEngagement';
+import { PipelineHeartToggle } from './PipelineHeartButton';
 
 export function PipelineSourceFeedback({ submissionId }: { submissionId: string }) {
   const currentId = useRef(submissionId);
@@ -98,14 +99,17 @@ export function PipelineSourceFeedback({ submissionId }: { submissionId: string 
   </section>;
 }
 
+type PublishedSourceInput = { registryAssetId?: string; fontValue?: string; template?: TCGCardTemplate; style?: AppearanceStylePreset };
+type PublishedSourceResolution = { key: string; submissionId: string | null; error?: string };
+
 /** Resolve only the pointer captured with the Studio bootstrap, never today's latest revision. */
-export function PublishedSourceFeedback({ registryAssetId, fontValue, template, style }: { registryAssetId?: string; fontValue?: string; template?: TCGCardTemplate; style?: AppearanceStylePreset }) {
+function usePublishedSubmission({ registryAssetId, fontValue, template, style }: PublishedSourceInput): PublishedSourceResolution | null {
   const revisionId = template?.templateRevisionId;
   const revisionNumber = template?.templateRevision;
   const isTemplate = Boolean(template);
   const styleFingerprint = style ? JSON.stringify(style) : null;
   const sourceKey = JSON.stringify([registryAssetId, fontValue, isTemplate, revisionId, revisionNumber, styleFingerprint]);
-  const [source, setSource] = useState<{ key: string; submissionId: string | null; error?: string } | null>(null);
+  const [source, setSource] = useState<PublishedSourceResolution | null>(null);
   useEffect(() => {
     let cancelled = false;
     void loadCardForgeStudioBootstrap().then(bootstrap => {
@@ -121,7 +125,12 @@ export function PublishedSourceFeedback({ registryAssetId, fontValue, template, 
     }).catch(() => { if (!cancelled) setSource({ key: sourceKey, submissionId: null, error: 'Published source reactions are unavailable.' }); });
     return () => { cancelled = true; };
   }, [registryAssetId, fontValue, sourceKey, isTemplate, revisionId, revisionNumber, styleFingerprint]);
-  if (source?.key !== sourceKey) return <p className="text-xs">Loading Pipeline source…</p>;
+  return source?.key === sourceKey ? source : null;
+}
+
+export function PublishedSourceFeedback(props: PublishedSourceInput) {
+  const source = usePublishedSubmission(props);
+  if (!source) return <p className="text-xs">Loading Pipeline source…</p>;
   return source.submissionId ? <PipelineSourceFeedback key={source.submissionId} submissionId={source.submissionId} /> : <p className="text-xs">{source.error ?? 'No exact governed Pipeline source is available for this resource.'}</p>;
 }
 
@@ -141,11 +150,14 @@ export function DiscoveredAssetSourceFeedback({ asset }: { asset: CardAssetOptio
   return observation.submissionId ? <PipelineSourceFeedback key={observation.submissionId} submissionId={observation.submissionId} /> : <p className="text-xs">{observation.error ?? 'No exact governed Pipeline source is available for this resource.'}</p>;
 }
 
-export function PipelineSourceDisclosure({ registryAssetId, submissionId, template, style }: { registryAssetId?: string; submissionId?: string | null; template?: TCGCardTemplate; style?: AppearanceStylePreset }) {
-  const [open, setOpen] = useState(false);
-  if (!registryAssetId && !submissionId) return null;
-  return <div className="text-xs">
-    <button type="button" className="min-h-9 underline" aria-expanded={open} onClick={() => setOpen(value => !value)}>Pipeline source reactions</button>
-    {open ? submissionId ? <PipelineSourceFeedback key={submissionId} submissionId={submissionId} /> : <PublishedSourceFeedback registryAssetId={registryAssetId} template={template} style={style} /> : null}
-  </div>;
+function ResolvedSourceHeart({ registryAssetId, template, style, name, className, size }: { registryAssetId: string; template?: TCGCardTemplate; style?: AppearanceStylePreset; name: string; className?: string; size?: 'default' | 'compact' }) {
+  const source = usePublishedSubmission({ registryAssetId, template, style });
+  return source?.submissionId ? <PipelineHeartToggle key={source.submissionId} submissionId={source.submissionId} name={name} className={className} size={size} /> : null;
+}
+
+/** The lineage Heart for a picker item, shown only when the item resolves to one exact governed Pipeline source. */
+export function PipelineSourceHeart({ registryAssetId, submissionId, template, style, name, className, size = 'compact' }: { registryAssetId?: string; submissionId?: string | null; template?: TCGCardTemplate; style?: AppearanceStylePreset; name: string; className?: string; size?: 'default' | 'compact' }) {
+  if (submissionId) return <PipelineHeartToggle key={submissionId} submissionId={submissionId} name={name} className={className} size={size} />;
+  if (!registryAssetId) return null;
+  return <ResolvedSourceHeart registryAssetId={registryAssetId} template={template} style={style} name={name} className={className} size={size} />;
 }
