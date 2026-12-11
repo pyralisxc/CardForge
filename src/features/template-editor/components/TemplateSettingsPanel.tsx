@@ -1,5 +1,5 @@
 "use client";
-import { PipelineSourceDisclosure } from '@/features/pipeline/client/engagement';
+import { PipelineSourceHeart } from '@/features/pipeline/client/engagement';
 
 import type { ChangeEvent } from 'react';
 import { Image as ImageIcon, Sparkles } from 'lucide-react';
@@ -140,17 +140,17 @@ export function TemplateSettingsPanel({
           </div>
           <div className="grid gap-1.5">
             {matchingBacks.map((template) => (
-              <div key={template.id ?? template.name}><Button
+              <div key={template.id ?? template.name} className="relative"><Button
 
                 type="button"
                 variant="outline"
                 size="sm"
-                className={cn(buttonClassName, 'h-auto min-h-9 justify-between gap-2 px-2 py-1.5 text-left text-[10px]')}
+                className={cn(buttonClassName, 'h-auto min-h-9 w-full justify-between gap-2 px-2 py-1.5 text-left text-[10px]', template.templateSource === 'default' && 'pr-12')}
                 onClick={() => onOpenMatchingBack(template)}
               >
                 <span className="truncate text-[#f1dfb4]">{template.name}</span>
                 <span className="shrink-0 text-[#9a8f7c]">{getTemplateCardMeasurement(template, 'mm').label}</span>
-              </Button><PipelineSourceDisclosure registryAssetId={template.templateSource === 'default' ? template.id ?? undefined : undefined} template={template} /></div>
+              </Button><PipelineSourceHeart registryAssetId={template.templateSource === 'default' ? template.id ?? undefined : undefined} template={template} name={template.name} className="absolute right-1 top-1.5 z-[1]" /></div>
             ))}
           </div>
         </div>
@@ -261,7 +261,7 @@ export function TemplateSettingsPanel({
         </div>
         <div className="grid grid-cols-2 gap-1.5">
           {frameKitRecipes.map((recipe) => (
-            <div key={recipe.id} className="min-w-0"><Tooltip>
+            <div key={recipe.id} className="relative min-w-0"><Tooltip>
               <TooltipTrigger asChild>
                 <Button
                   type="button"
@@ -271,7 +271,8 @@ export function TemplateSettingsPanel({
                   aria-label={`Apply ${recipe.label} card treatment`}
                   className={cn(
                     buttonClassName,
-                    'h-16 justify-start gap-2 overflow-hidden px-2 text-left text-[10px]',
+                    'h-16 w-full justify-start gap-2 overflow-hidden px-2 text-left text-[10px]',
+                    recipe.pipelineSource && 'pr-11',
                     currentTemplate.cardBackgroundImageUrl === recipe.preview?.imageUrl && 'border-[#d5ad54] text-[var(--cf-accent-text)]'
                   )}
                   onClick={() => onApplyElementPresetRecipe(recipe)}
@@ -288,7 +289,7 @@ export function TemplateSettingsPanel({
                 </Button>
               </TooltipTrigger>
               <TooltipContent>{getPipelineRecipeTitle(recipe)}</TooltipContent>
-            </Tooltip><PipelineSourceDisclosure {...recipe.pipelineSource} /></div>
+            </Tooltip><PipelineSourceHeart {...recipe.pipelineSource} name={recipe.label} className="absolute right-1 top-1 z-[1]" /></div>
           ))}
         </div>
         </div>

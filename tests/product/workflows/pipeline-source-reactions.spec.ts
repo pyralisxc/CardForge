@@ -131,18 +131,21 @@ test('@golden actual governed font builder/picker retains raw identity and refus
 });
 test('@golden native material and starter reactions preserve apply and independent-copy controls', async ({ page }) => {
   const evidence = await mount(page); const material = page.getByLabel('Material chooser');
-  await material.getByRole('button', { name: 'Pipeline source reactions', exact: true }).click();
-  await expect(material.getByText(/Original revision one/)).toBeVisible(); await expect(page.getByLabel('Applied material')).toHaveText('none');
-  await material.getByRole('button', { name: 'Like 2', exact: true }).click();
+  await expect(material.getByRole('button', { name: 'Pipeline source reactions', exact: true })).toHaveCount(0);
+  const materialHeart = material.getByRole('button', { name: 'Heart Governed Material', exact: true });
+  await expect(materialHeart).toHaveAttribute('aria-pressed', 'false'); await expect(materialHeart).toContainText('4'); await expect(page.getByLabel('Applied material')).toHaveText('none');
+  await materialHeart.click();
+  await expect(material.getByRole('button', { name: 'Remove heart from Governed Material', exact: true })).toHaveAttribute('aria-pressed', 'true'); await expect(page.getByLabel('Applied material')).toHaveText('none');
   await material.getByRole('button', { name: 'Governed Material', exact: true }).click(); await expect(page.getByLabel('Applied material')).toHaveText('governed-material');
   await page.getByRole('button', { name: 'Open Set starters', exact: true }).click(); const dialog = page.getByRole('dialog', { name: 'Start a new Set' });
   await expect(dialog.getByRole('button', { name: 'Pipeline source reactions', exact: true })).toHaveCount(0);
+  const hearted = dialog.getByRole('button', { name: 'Remove heart from Governed starter', exact: true });
+  await expect(hearted).toHaveAttribute('aria-pressed', 'true'); await expect(hearted).toContainText('5'); await expect(page.getByLabel('Copied starter')).toHaveText('none');
+  await hearted.click();
   const starterHeart = dialog.getByRole('button', { name: 'Heart Governed starter', exact: true });
   await expect(starterHeart).toHaveAttribute('aria-pressed', 'false'); await expect(starterHeart).toContainText('4'); await expect(page.getByLabel('Copied starter')).toHaveText('none');
-  await starterHeart.click();
-  await expect(dialog.getByRole('button', { name: 'Remove heart from Governed starter', exact: true })).toHaveAttribute('aria-pressed', 'true'); await expect(page.getByLabel('Copied starter')).toHaveText('none');
   await dialog.getByRole('button', { name: /^Governed starter/ }).click(); await expect(page.getByLabel('Copied starter')).toHaveText('starter-one');
-  expect(evidence.mutations.map(item => item.path)).toEqual([`/api/pipeline/${first}/vote`, '/api/pipeline/hearts']);
+  expect(evidence.mutations).toEqual([{ path: '/api/pipeline/hearts', body: { lineageId, hearted: true } }, { path: '/api/pipeline/hearts', body: { lineageId, hearted: false } }]);
 });
 test('@golden native bulk picker keeps source feedback on the last deliberate selection while preserving mapping', async ({ page }) => {
   const evidence = await mount(page); await page.getByRole('button', { name: 'Choose Library pictures', exact: true }).click();

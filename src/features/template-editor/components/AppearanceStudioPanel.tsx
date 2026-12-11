@@ -16,7 +16,7 @@ import type { CardAssetOption } from '@/features/pipeline/client/assets';
 import type { PersonalLibraryItem, PersonalLibraryRole } from '@/features/personal-library/client';
 import type { AppearanceGradientType, AppearanceStylePreset, AppearanceTextureKind, FreeformAppearance, FreeformCardElement } from '@/domain/templates';
 import { ColorField } from '@/features/template-editor/components/ColorField';
-import { PipelineSourceDisclosure } from '@/features/pipeline/client/engagement';
+import { PipelineSourceHeart } from '@/features/pipeline/client/engagement';
 import { TemplateAssetLibraryPicker } from '@/features/template-editor/components/TemplateAssetLibraryPicker';
 
 type LocalFillPreset = {
@@ -201,13 +201,13 @@ export function AppearanceStudioPanel({
       )}
       <div className="grid grid-cols-2 gap-1.5">
         {visibleReviewedStyles.map((style) => (
-          <div key={style.id} className="min-w-0"><Tooltip>
+          <div key={style.id} className="relative min-w-0"><Tooltip>
             <TooltipTrigger asChild>
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-8 justify-start gap-2 rounded-[4px] border-[#2d3340] bg-[var(--cf-editor-control)] px-2 text-[10px] text-[#d8d1c4] hover:border-[#d5ad54]/80"
+                className={`h-8 w-full justify-start gap-2 rounded-[4px] border-[#2d3340] bg-[var(--cf-editor-control)] px-2 text-[10px] text-[#d8d1c4] hover:border-[#d5ad54]/80 ${style.librarySource !== 'local' && style.registryStatus === 'published' ? 'pr-11' : ''}`}
                 onClick={() => onApplyAppearancePreset(style)}
               >
                 <AppearanceSurface as="span" className="h-3.5 w-3.5 shrink-0 rounded-[2px] border border-[#2d3340]" style={{ borderWidth: 1, borderStyle: 'solid', borderColor: '#2d3340', borderRadius: 2, ...appearanceToStyle(style.appearance) }} />
@@ -215,7 +215,7 @@ export function AppearanceStudioPanel({
               </Button>
             </TooltipTrigger>
             <TooltipContent>Apply {style.name}</TooltipContent>
-          </Tooltip><PipelineSourceDisclosure registryAssetId={style.librarySource !== 'local' && style.registryStatus === 'published' ? style.id : undefined} style={style} /></div>
+          </Tooltip><PipelineSourceHeart registryAssetId={style.librarySource !== 'local' && style.registryStatus === 'published' ? style.id : undefined} style={style} name={style.name} className="absolute right-1 top-1 z-[1]" /></div>
         ))}
       </div>
       {hiddenStyleCount > 0 ? (
