@@ -35,7 +35,8 @@ function GuideWelcome({ guide }: { guide: GuideController }) {
 
 /**
  * Where the card sits while a control is lit: beside the first (main) frame, trying below, above, right,
- * then left. The first place that fits the screen and covers none of the lit frames wins. Null means there
+ * then left, then the far screen edge and the corners. The first place that fits the screen and covers none of
+ * the lit frames wins. Null means there
  * is no such place, and the card docks at the bottom of the surface instead (as a strip if even that covers one).
  */
 export const placePopover = (frames: readonly Frame[], size: { width: number; height: number }, view: { width: number; height: number }): { top: number; left: number } | null => {
@@ -51,6 +52,12 @@ export const placePopover = (frames: readonly Frame[], size: { width: number; he
     { top: frame.top - gap - size.height, left: centeredLeft },
     { top: centeredTop, left: frame.left + frame.width + gap },
     { top: centeredTop, left: frame.left - gap - size.width },
+    // Nothing fits right beside it: the screen edge farthest from the control, then the corners, still clear of every lit place.
+    { top: frame.top + frame.height / 2 < view.height / 2 ? view.height - size.height - margin : margin, left: centeredLeft },
+    { top: view.height - size.height - margin, left: margin },
+    { top: view.height - size.height - margin, left: view.width - size.width - margin },
+    { top: margin, left: view.width - size.width - margin },
+    { top: margin, left: margin },
   ];
   const fits = (box: { top: number; left: number }) => box.top >= margin && box.left >= margin && box.top + size.height <= view.height - margin && box.left + size.width <= view.width - margin;
   return candidates.find((box) => fits(box) && frames.every((lit) => !overlaps({ ...box, ...size }, lit))) ?? null;

@@ -134,7 +134,7 @@ for (const { name, touch, use } of viewports) {
       await page.evaluate(() => { window.print = () => undefined; });
       const make = lit(page).getByRole('button', { name: /Print or save PDF|Download/ });
       await (touch ? make.tap() : make.click());
-      await expect(chip(page)).toHaveText(/^Learn$/);
+      await expect(chip(page)).toHaveAccessibleName(/^Learn$/);
       await expect(panel).toContainText('You finished Quick Start');
       await expect(panel.getByRole('group', { name: 'More guides' }).getByRole('button', { name: /^Go further with your Set/ })).toBeVisible();
       journey.assertClean();

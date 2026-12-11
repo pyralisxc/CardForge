@@ -44,9 +44,9 @@ test.describe('Guide steps 2-3 on desktop', () => {
     await page.evaluate(() => {
       for (const detail of ['output', 'not-a-step']) window.dispatchEvent(new CustomEvent('cardforge:guide-step', { detail }));
     });
-    await expect(chip(page)).toHaveText(/^Learn$/);
+    await expect(chip(page)).toHaveAccessibleName(/^Learn$/);
     await page.reload({ waitUntil: 'domcontentloaded' });
-    await expect(chip(page)).toHaveText(/^Learn$/);
+    await expect(chip(page)).toHaveAccessibleName(/^Learn$/);
     journey.assertClean();
   });
 });
