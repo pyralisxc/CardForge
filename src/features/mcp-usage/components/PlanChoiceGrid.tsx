@@ -16,7 +16,7 @@ const formatStorage = (bytes: number): string => {
 };
 
 /** Plain-language capacity lines built from the plan's numbers, for the "More about" details. */
-export const describePlanCapacity = (plan: Pick<McpAllowance, 'planKey' | 'monthlyActionLimit' | 'onlineStorageLimitBytes' | 'draftRetentionHours'>): string[] => {
+const describePlanCapacity = (plan: Pick<McpAllowance, 'planKey' | 'monthlyActionLimit' | 'onlineStorageLimitBytes' | 'draftRetentionHours'>): string[] => {
   if (plan.planKey === 'enterprise') {
     return ['Actions from ChatGPT or Claude, online storage and how long drafts stay open are set up for your team.'];
   }
