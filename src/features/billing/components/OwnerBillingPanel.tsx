@@ -36,6 +36,19 @@ import { readApiErrorMessage } from '@/infrastructure/http/clientResponses';
 
 type OwnerBillingTab = typeof DEFAULT_OWNER_BILLING_TAB | 'history';
 
+const BILLING_ATTENTION_LABELS: Record<string, string> = {
+  failed: 'Webhook failed (Stripe retries)',
+  refund_access_ended: 'Refunded: access ended',
+  refund_earlier_period: 'Refunded earlier period',
+  refund_partial: 'Partial refund',
+  refund_recorded: 'Support refund',
+  dispute_open: 'Dispute open: respond in Stripe',
+  dispute_lost_access_ended: 'Dispute lost: access ended',
+  dispute_closed: 'Dispute closed',
+  paid_duplicate_plans: 'Two plans on one account',
+  account_missing: 'Event for a deleted account',
+};
+
 const formatMoney = (cents: number | null, currency: string | null): string => {
   if (typeof cents !== 'number' || !currency) return 'n/a';
   return new Intl.NumberFormat(undefined, {
@@ -240,7 +253,27 @@ export function OwnerBillingPanel() {
         <MetricTile label="Webhook" value={billingSnapshot?.status.webhookConfigured ? 'Ready' : 'Needs setup'} />
         <MetricTile label="Refunds (30 days)" value={`${billingSnapshot?.metrics.refundCount ?? 0} / ${formatMoney(billingSnapshot?.metrics.refundTotalCents ?? 0, billingCurrency)}`} />
         <MetricTile label="Unmatched / failed" value={`${billingSnapshot?.metrics.unmatchedRecords ?? 0} / ${billingSnapshot?.metrics.failedEvents ?? 0}`} />
+        <MetricTile label="Needs attention" value={String(billingSnapshot?.metrics.attentionEvents ?? 0)} />
+        <MetricTile label="Access ended by refund or dispute" value={String(billingSnapshot?.metrics.accessEndedEvents ?? 0)} />
       </div>
+
+      {billingSnapshot?.attentionEvents?.length ? (
+        <section aria-labelledby="owner-billing-attention" className="mt-5 border border-[var(--cf-warning-border)] p-4">
+          <h3 id="owner-billing-attention" className="text-sm font-semibold text-[var(--cf-warning)]">Billing events to review</h3>
+          <p className="mt-1 text-xs leading-5 text-[var(--cf-text-subtle)]">Refunds, disputes, duplicate plans, deleted accounts and failed webhook deliveries from the last {billingSnapshot.historySettings.retentionDays} days. Respond to open disputes in Stripe before their deadline.</p>
+          <ul className="mt-3 space-y-2">
+            {billingSnapshot.attentionEvents.map((item) => (
+              <li key={item.eventId} className="border-t border-[var(--cf-border-subtle)] pt-2 text-xs leading-5 text-[var(--cf-text-muted)]">
+                <span className="font-semibold text-[var(--cf-text-strong)]">{BILLING_ATTENTION_LABELS[item.outcome] ?? item.outcome}</span>
+                {' · '}{item.eventType}{' · '}{formatDateTime(item.createdAt)}
+                {item.amountCents !== null ? <>{' · '}{formatMoney(item.amountCents, item.currency)}</> : null}
+                {item.subscriptionId ? <>{' · '}{item.subscriptionId}</> : null}
+                {item.note ? <span className="block">{item.note}</span> : null}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       <Tabs value={activeTab} onValueChange={handleTabChange} className="mt-6">
         <TabsList className="grid h-auto w-full grid-cols-2 border border-[var(--cf-border-subtle)] bg-[var(--cf-canvas)] p-1">

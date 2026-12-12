@@ -6,7 +6,7 @@ vi.mock('@/features/account/server', async importOriginal => ({ ...(await import
   getCurrentAccountToolAccess: m.account, getAccountToolAccessForUserId: m.account }));
 vi.mock('@/infrastructure/database/supabaseServer', () => ({ getSupabaseServerClient: m.db, getSupabaseServerConfigStatus: () => ({ configured: true }) }));
 // Usage instrumentation is separate from the product-state read authority.
-vi.mock('@/features/mcp-usage/server', () => ({ observeMcpToolExecution: ({ execute }: { execute: () => unknown }) => execute() }));
+vi.mock('@/features/mcp-usage/server', async (o) => ({ ...await o<object>(), observeMcpToolExecution: ({ execute }: { execute: () => unknown }) => execute() }));
 import { readRevisionRecovery } from '@/features/pipeline/server/revisionRecovery';
 import { GET } from '@/app/api/pipeline/[submissionId]/lifecycle/route';
 import { getMcpStudioReadAccess } from '@/features/studio-documents/server/mcpStudioAccess';

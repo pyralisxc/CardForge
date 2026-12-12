@@ -126,7 +126,13 @@ export const discoverAccountBilling = async ({
     return { state: 'unknown', reason: 'provider_unavailable' };
   }
 
-  const prices = await getProductAccessPriceConfiguration();
+  let prices: Awaited<ReturnType<typeof getProductAccessPriceConfiguration>>;
+  try {
+    prices = await getProductAccessPriceConfiguration();
+  } catch (error) {
+    console.error('Plan prices could not be read to classify account billing:', error);
+    return { state: 'unknown', reason: 'mapping_unreadable' };
+  }
   const toSummary = (subscription: Stripe.Subscription): AccountBillingSubscription => {
     const { purpose, offering } = classifySubscriptionBillingPurpose({ subscription, prices });
     return {

@@ -243,7 +243,7 @@ function TimelineNodeCard({
           <span className="text-[var(--cf-accent-strong)]">{formatMonth(item.visibleMonth)}</span>
           <span className="border border-[#6f522f] px-1.5 py-0.5 text-[#d9c08c]">{statusLabels[item.status]}</span>
         </div>
-        <h4 className="mt-2 font-serif text-lg leading-5 text-[var(--cf-text-strong)]">{item.title}</h4>
+        <h4 className="mt-2 font-[var(--cf-font-display)] text-lg leading-5 text-[var(--cf-text-strong)]">{item.title}</h4>
         {item.expenseProvider && item.expensePlan ? (
           <p className="mt-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--cf-accent-strong)]">
             {item.expenseProvider} · {item.expensePlan}
@@ -436,7 +436,7 @@ export function FinancialMetric({
         {icon}
         {label}
       </div>
-      <div className="mt-2 font-serif text-2xl leading-none text-[var(--cf-text-strong)]">{value}</div>
+      <div className="mt-2 font-[var(--cf-font-display)] text-2xl leading-none text-[var(--cf-text-strong)]">{value}</div>
       <p className="mt-2 text-xs leading-5 text-[var(--cf-text-muted)]">{detail}</p>
     </div>
   );

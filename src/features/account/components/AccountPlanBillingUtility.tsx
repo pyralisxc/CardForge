@@ -19,6 +19,33 @@ interface PlatformStatusPayload {
   };
 }
 
+/** Waits between plan confirmations after checkout: about two minutes in all. */
+const PLAN_CONFIRM_DELAYS_MS = [1500, 2500, 4000, 6000, 9000, 13000, 20000, 30000, 35000] as const;
+
+type PlanConfirmState = 'confirmed' | 'none' | 'pending' | 'unavailable';
+
+const readReturnedCheckoutSessionId = (): string | null => {
+  if (typeof window === 'undefined') return null;
+  const value = new URLSearchParams(window.location.search).get('checkout_session');
+  return value && value.startsWith('cs_') ? value : null;
+};
+
+const confirmPlanAccess = async (): Promise<PlanConfirmState> => {
+  try {
+    const response = await fetch('/api/billing/confirm-access', {
+      method: 'POST',
+      cache: 'no-store',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ checkoutSessionId: readReturnedCheckoutSessionId() }),
+    });
+    if (!response.ok) return 'unavailable';
+    const body = await response.json() as { state?: unknown };
+    return body.state === 'confirmed' || body.state === 'none' || body.state === 'pending' ? body.state : 'unavailable';
+  } catch {
+    return 'unavailable';
+  }
+};
+
 type BillingEntitlement = Pick<AccountEntitlement,
   | 'authConfigured'
   | 'canExportClean'
@@ -55,21 +82,44 @@ export function AccountPlanBillingUtility({
   const [platformState, setPlatformState] = useState<BillingPlatformState>('loading');
   const signedIn = effectiveSignedIn ?? entitlement.isSignedIn;
 
-  // Stripe confirms payment to CardForge a moment after checkout returns. Keep
-  // asking for access so the customer sees the new plan without refreshing.
-  const waitingForPlan = checkoutStatus === 'success' && !entitlement.canExportClean;
+  // Stripe confirms payment to CardForge a moment after checkout returns, and
+  // that update can wait on another one for the same account. Until the plan
+  // shows, present it as being confirmed (never as Free), ask the server to
+  // project the account's current Stripe plan, and back off between attempts.
+  const [noPlanFound, setNoPlanFound] = useState(false);
+  const waitingForPlan = checkoutStatus === 'success' && !entitlement.canExportClean && !noPlanFound;
+  const [confirmAttempt, setConfirmAttempt] = useState(0);
+  const [confirmTimedOut, setConfirmTimedOut] = useState(false);
   const retryEntitlement = useRef(onRetryEntitlement);
   retryEntitlement.current = onRetryEntitlement;
   useEffect(() => {
     if (!waitingForPlan) return;
-    let attempts = 0;
-    const timer = window.setInterval(() => {
-      attempts += 1;
+    let cancelled = false;
+    let timer: number | undefined;
+    setConfirmTimedOut(false);
+    const run = async (attempt: number) => {
+      const confirmed = await confirmPlanAccess();
+      if (cancelled) return;
       retryEntitlement.current?.();
-      if (attempts >= 10) window.clearInterval(timer);
-    }, 3000);
-    return () => window.clearInterval(timer);
-  }, [waitingForPlan]);
+      // Stripe holds no plan for this account (an old or reused return link):
+      // show the account as it is.
+      if (confirmed === 'none') {
+        setNoPlanFound(true);
+        return;
+      }
+      if (attempt + 1 >= PLAN_CONFIRM_DELAYS_MS.length) {
+        setConfirmTimedOut(true);
+        return;
+      }
+      timer = window.setTimeout(() => { void run(attempt + 1); }, PLAN_CONFIRM_DELAYS_MS[attempt + 1]);
+    };
+    timer = window.setTimeout(() => { void run(0); }, PLAN_CONFIRM_DELAYS_MS[0]);
+    return () => {
+      cancelled = true;
+      if (timer !== undefined) window.clearTimeout(timer);
+    };
+  }, [waitingForPlan, confirmAttempt]);
+  const confirmingPlan = waitingForPlan && !confirmTimedOut;
 
   useEffect(() => {
     if (!entitlement.authConfigured || entitlementState !== 'ready') return;
@@ -147,20 +197,27 @@ export function AccountPlanBillingUtility({
           Stripe checkout availability could not be verified. Existing Stripe billing access remains available when connected; new checkout actions are withheld for now.
         </div>
       ) : null}
+      {waitingForPlan && confirmTimedOut ? (
+        <div role="status" className="mb-4 border border-[var(--cf-warning-border)] bg-[var(--cf-surface-raised)] px-4 py-3 text-sm leading-6 text-[var(--cf-warning)]">
+          <p>CardForge has not confirmed your new plan yet. Your payment is safe with Stripe and you will not be charged twice. Do not start another checkout.</p>
+          <Button type="button" variant="outline" className="mt-2" onClick={() => setConfirmAttempt((attempt) => attempt + 1)}>Check again</Button>
+        </div>
+      ) : null}
       <AccountPlanManagementPanel
         authConfigured={entitlement.authConfigured}
         canExportClean={entitlement.canExportClean}
         canManageBilling={projection.canManageBilling}
         checkoutStatus={checkoutStatus}
-        currentPlanKey={projection.currentPlanKey}
+        confirmingPlan={waitingForPlan}
+        currentPlanKey={waitingForPlan ? undefined : projection.currentPlanKey}
         downloadLabel={downloadLabel}
         effectiveSignedIn={signedIn}
         initialPlanIntent={initialPlanIntent}
         onPlanChanged={onRetryEntitlement}
-        planLabel={planLabel}
+        planLabel={confirmingPlan ? 'Confirming your plan' : planLabel}
         plans={plans}
-        showCheckout={projection.showCheckout}
-        showDesignerCheckout={projection.showDesignerCheckout}
+        showCheckout={projection.showCheckout && !waitingForPlan}
+        showDesignerCheckout={projection.showDesignerCheckout && !waitingForPlan}
       />
     </>
   );

@@ -33,7 +33,7 @@ export function RoadmapContributorControls({
     <form className="mt-6 border border-[var(--cf-warning-border)] bg-[var(--cf-surface-inset)] p-4" onSubmit={onSubmit}>
       <div className="flex items-center gap-3 text-[var(--cf-accent-strong)]">
         <Database className="h-5 w-5" />
-        <h3 className="font-serif text-xl text-[var(--cf-text-strong)]">Roadmap publishing controls</h3>
+        <h3 className="font-[var(--cf-font-display)] text-xl text-[var(--cf-text-strong)]">Roadmap publishing controls</h3>
       </div>
       <p className="mt-2 text-sm leading-6 text-[var(--cf-text-muted)]">
         {isOwner

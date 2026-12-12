@@ -48,6 +48,7 @@ export function AccountPlanManagementPanel({
   canExportClean,
   canManageBilling,
   checkoutStatus,
+  confirmingPlan = false,
   currentPlanKey,
   downloadLabel,
   effectiveSignedIn,
@@ -62,6 +63,8 @@ export function AccountPlanManagementPanel({
   canExportClean: boolean;
   canManageBilling: boolean;
   checkoutStatus: 'cancelled' | 'success' | null;
+  /** Checkout returned paid but the plan is not on the account yet: never present it as Free. */
+  confirmingPlan?: boolean;
   currentPlanKey?: McpUsagePlanKey;
   downloadLabel: string;
   effectiveSignedIn: boolean;
@@ -100,7 +103,9 @@ export function AccountPlanManagementPanel({
             </div>
             <h3 className="mt-3 font-serif text-2xl text-[var(--cf-text-strong)]">{planLabel}</h3>
             <p className="mt-2 max-w-3xl text-sm leading-6 text-[var(--cf-text-muted)]">
-              {canManageBilling
+              {confirmingPlan
+                ? 'Stripe has your payment. CardForge is adding your plan to this account and this page updates by itself. You will not be charged again.'
+                : canManageBilling
                 ? 'Your plan renews monthly. Change plan, update your card, see invoices, or cancel from here. You will go to a secure Stripe page and come straight back to CardForge.'
                 : canExportClean
                   ? 'Paid access is active for this account. Your plan capabilities and current beta capacity targets are shown below.'
@@ -110,7 +115,7 @@ export function AccountPlanManagementPanel({
                       : 'You are on Free. Compare Creator and Designer below before starting a subscription.'
                     : 'Free Studio access needs no account. Create one when you want to work with an agent, connected providers, or a paid plan.'}
             </p>
-            <p className="mt-2 text-xs leading-5 text-[var(--cf-text-subtle)]">{downloadLabel}.</p>
+            {confirmingPlan ? null : <p className="mt-2 text-xs leading-5 text-[var(--cf-text-subtle)]">{downloadLabel}.</p>}
           </div>
           <div id="account-actions" className="scroll-mt-24">
             {intendedPlanLabel && !canExportClean ? (

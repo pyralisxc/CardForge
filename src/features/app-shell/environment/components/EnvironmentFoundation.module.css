@@ -225,6 +225,11 @@
   place-items: center;
 }
 
+/* From tablet width up the zone rail carries the brand; the top bar's copy is for phones, where the rail is hidden. */
+@media (min-width: 768px) {
+  .mobileBrand { display: none; }
+}
+
 .commandActions {
   display: flex;
   align-items: center;

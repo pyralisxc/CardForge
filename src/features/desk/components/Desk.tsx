@@ -708,7 +708,7 @@ function DeskContent({
             onClick={resumeArtifactDraft}
           /> : null}
           <EnvironmentStatus label={storageStatusLabel} compactLabel={storageHasIssue ? 'Check storage' : storageNeedsAttention ? 'Checking storage' : 'Storage'} icon={HardDrive} tone={storageNeedsAttention ? 'warning' : 'success'} onClick={() => setStorageOpen(true)} title="Open Locations & connections" />
-          <EnvironmentStatus label={projection.isLoading ? 'Refreshing workspace' : `${visibleWork.length} visible work`} compactLabel={projection.isLoading ? 'Refreshing' : `${visibleWork.length} visible`} tone={projection.isLoading ? 'warning' : 'neutral'} />
+          <EnvironmentStatus label={projection.isLoading ? 'Refreshing workspace' : `Showing ${visibleWork.length} ${visibleWork.length === 1 ? 'item' : 'items'}`} compactLabel={projection.isLoading ? 'Refreshing' : `${visibleWork.length} shown`} tone={projection.isLoading ? 'warning' : 'neutral'} />
           {deskHydration.phase === 'loading' && deskHydration.total > 0 ? <EnvironmentStatus label={`Loading ${deskHydration.done} of ${deskHydration.total} Sets`} compactLabel={`${deskHydration.done}/${deskHydration.total} Sets`} tone="warning" title={deskHydration.name ? `Now loading ${deskHydration.name}` : 'Loading Sets from your connected sources'} /> : null}
           <OutputActivityStatus />
           {browserStoragePersistence.status === 'best-effort' ? (

@@ -11,6 +11,7 @@ import { EnvironmentNavigation } from './EnvironmentNavigation';
 import { EnvironmentQuickActions } from './EnvironmentQuickActions';
 import { QuickActionsContext, type QuickActionsContribution } from './quickActionsContext';
 import { hasBlockingKeyboardLayer, isEditableKeyboardTarget } from '../keyboard';
+import { useOverlayObstacle } from '@/shared/overlaySafeZones';
 import styles from './EnvironmentFoundation.module.css';
 
 interface EnvironmentShellProps {
@@ -57,6 +58,11 @@ export function EnvironmentShell({ ariaLabel, brand, viewer, zones, activeZone, 
   }, []);
   const ownedSurfaceRef = useRef<HTMLElement | null>(null);
   const resolvedSurfaceRef = surfaceRef ?? ownedSurfaceRef;
+  const commandStackRef = useRef<HTMLDivElement>(null);
+  const statusBarRef = useRef<HTMLElement>(null);
+  // The top controls and the status row are the shell's fixed edges: floating overlays keep clear of them.
+  useOverlayObstacle(commandStackRef, 'top');
+  useOverlayObstacle(statusBarRef, 'bottom');
   const containedMobileNavigation = viewportPolicy === 'desk';
   const activeDefinition = zones.find((zone) => zone.id === activeZone) ?? zones[0];
   const applicableContext = detail ?? actionContext;
@@ -106,12 +112,12 @@ export function EnvironmentShell({ ariaLabel, brand, viewer, zones, activeZone, 
         data-has-persistent-status
       >
         <EnvironmentNavigation zones={zones} activeZone={activeZone} brand={brand} onActiveZoneNavigate={onActiveZoneNavigate} onNavigateAway={onNavigateAway} pendingZoneHref={pendingZoneHref} mobilePersistent />
-        <div className={styles.commandStack}>
+        <div ref={commandStackRef} className={styles.commandStack}>
           <EnvironmentCommandBand zone={activeDefinition} brand={brand} primaryAction={primaryAction} primaryDisabledReason={primaryDisabledReason} search={search} accountControl={accountControl} accountControlLabel={accountControlLabel} context={contextBand} onAction={onAction} />
         </div>
         <main ref={resolvedSurfaceRef} className={styles.primarySurface} data-scene-viewport data-scroll={primaryScroll}>{children}</main>
         {detail && !mobileDetail ? <EnvironmentDesktopInspector record={detail} visual={detailVisual} content={detailContent} actions={visibleActions} onClose={onCloseDetail} onAction={onAction} /> : null}
-        <footer className={`${styles.statusBar} max-md:!flex max-md:!min-h-10 max-md:!gap-2 max-md:!overflow-hidden max-md:!px-2 max-md:!py-1`} aria-label="Environment status">
+        <footer ref={statusBarRef} className={`${styles.statusBar} max-md:!flex max-md:!min-h-10 max-md:!gap-2 max-md:!overflow-hidden max-md:!px-2 max-md:!py-1`} aria-label="Environment status">
           <EnvironmentRail slot="bottom" aria-label="Bottom controls" data-environment-status-items className={`${styles.statusItems} max-md:!gap-2 max-md:flex-1 max-md:whitespace-nowrap max-md:overflow-x-auto max-md:[scrollbar-width:none]`}>
             <EnvironmentQuickActions contribution={presentation.focusDepth === 'tool' ? contribution?.ref.current ?? null : quickActionsContent ? null : {
               title: `${activeDefinition.label} actions`,

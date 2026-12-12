@@ -440,6 +440,7 @@ export const registerAgentCardTools = ({
           document,
           setId: set.id,
           publicOrigin,
+          canExportClean: access.entitlement.capabilities.canExportClean,
         });
         return createRenderArtifactPreviewResult({
           artifacts: rendered.artifact ? [rendered.artifact] : [],

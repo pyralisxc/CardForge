@@ -641,7 +641,7 @@ for(const width of [390,1440]) test(`@golden Desk search reconciles published li
  await expect(bridge).toHaveCount(1);await expect(bridge).toContainText('Revision 2');
  const original=await bridge.getAttribute('style');
  for(let repeat=0;repeat<3;repeat++){
-  await page.getByPlaceholder('Search Desk work').fill('Synthetic material revision one');await expect(page.getByText('1 visible work',{exact:true})).toBeVisible();await expect(first).toBeVisible();await expect(bridge).toHaveCount(0);await expect(page.locator('[data-desk-set-object-id]')).toHaveCount(1);
+  await page.getByPlaceholder('Search Desk work').fill('Synthetic material revision one');await expect(page.getByText('Showing 1 item',{exact:true})).toBeVisible();await expect(first).toBeVisible();await expect(bridge).toHaveCount(0);await expect(page.locator('[data-desk-set-object-id]')).toHaveCount(1);
   await page.getByPlaceholder('Search Desk work').fill('');await expect(bridge).toHaveCount(1);await expect(page.locator('[data-desk-set-object-id]')).toHaveCount(2);expect(await bridge.getAttribute('style')).toBe(original);
  }
  if(width<900)await page.getByLabel('Open Desk filters',{exact:true}).click();

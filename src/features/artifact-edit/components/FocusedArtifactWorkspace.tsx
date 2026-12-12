@@ -22,6 +22,7 @@ import {
   type FocusedArtifactTap,
 } from '../model/focusedArtifactInteraction';
 
+import { useOverlayObstacle } from '@/shared/overlaySafeZones';
 import styles from './FocusedArtifactWorkspace.module.css';
 
 const CardActions = dynamic(() => import('@/features/card-generator/client/card-actions').then((module) => module.CardActions), { ssr: false });
@@ -118,6 +119,10 @@ export function FocusedArtifactWorkspace({
     return (text.find((target) => target.fields.some((field) => /title|name/i.test(field.key))) ?? text[0])?.element.id ?? null;
   }, [fieldMap]);
   const inspectorRef = useRef<HTMLElement>(null);
+  const controlsRef = useRef<HTMLDivElement>(null);
+  // The card's tools (Done, Cancel, All fields, zoom) and the field inspector are overlay edges while open.
+  useOverlayObstacle(controlsRef, 'bottom');
+  useOverlayObstacle(inspectorRef, 'auto', editing);
   const openedOnFieldRef = useRef<string | null>(null);
   const selectedTarget = selectedTargetId ? fieldMap.targets.find((target) => target.element.id === selectedTargetId) ?? null : null;
   const inspectorFields = showAllFields ? fieldMap.fields : selectedTarget?.fields ?? [];
@@ -479,7 +484,7 @@ export function FocusedArtifactWorkspace({
       </div>
     </aside> : null}
 
-    <div className={styles.artifactWorkspaceControls} aria-label="Focused Artifact tools">
+    <div ref={controlsRef} className={styles.artifactWorkspaceControls} aria-label="Focused Artifact tools">
       {hasCardBacking(card) ? <Button
         type="button"
         size="sm"

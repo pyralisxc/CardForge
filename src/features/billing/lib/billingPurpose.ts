@@ -1,4 +1,5 @@
 import {
+  getPastDueGraceEndsAt,
   normalizeSupportMonthlyAmountCents,
   normalizeSupportOneTimeAmountCents,
   shouldGrantAccessForStripeSubscriptionStatus,
@@ -35,12 +36,14 @@ export interface BillingSubscriptionSnapshot {
   items?: {
     data?: Array<{
       price?: { currency?: string | null; id?: string; unit_amount?: number | null } | null;
+      current_period_start?: number | null;
     }>;
   };
 }
 
 export type ProductEntitlementResolution =
-  | { action: 'paid'; subscription: BillingSubscriptionSnapshot }
+  /** graceEndsAt is set when the winning subscription is past_due and access is on a payment grace. */
+  | { action: 'paid'; subscription: BillingSubscriptionSnapshot; graceEndsAt: string | null }
   | { action: 'free'; subscription: BillingSubscriptionSnapshot }
   | { action: 'unchanged'; subscription: null };
 
@@ -146,32 +149,66 @@ export const resolveCurrentProductEntitlement = ({
   current,
   customerSubscriptions,
   prices,
+  now = new Date(),
 }: {
   current: BillingSubscriptionSnapshot;
   customerSubscriptions: BillingSubscriptionSnapshot[];
   prices: BillingPriceConfiguration;
+  now?: Date;
 }): ProductEntitlementResolution => {
   const currentClassification = classifySubscriptionBillingPurpose({ subscription: current, prices });
   const clerkUserId = current.metadata?.clerkUserId ?? null;
   if (currentClassification.purpose !== 'product_access' || !clerkUserId) {
     return { action: 'unchanged', subscription: null };
   }
+  // past_due keeps paid access only inside the explicit payment grace.
+  const graceEndsAt = (candidate: BillingSubscriptionSnapshot): Date | null => getPastDueGraceEndsAt(candidate);
+  const isInGrace = (candidate: BillingSubscriptionSnapshot): boolean => {
+    const ends = graceEndsAt(candidate);
+    return ends !== null && ends.getTime() > now.getTime();
+  };
   // Resolve the account, not the arrival order of subscription events. Designer
-  // wins over Creator; stable IDs settle equal plans without metadata churn.
+  // wins over Creator, a fully paid plan wins over one on grace, and stable IDs
+  // settle equal plans without metadata churn.
   const candidates = new Map(customerSubscriptions.map((candidate) => [candidate.id, candidate]));
   candidates.set(current.id, current);
   const active = [...candidates.values()].filter((candidate) => (
     candidate.metadata?.clerkUserId === clerkUserId
-    && shouldGrantAccessForStripeSubscriptionStatus(candidate.status)
+    && (shouldGrantAccessForStripeSubscriptionStatus(candidate.status) || isInGrace(candidate))
     && classifySubscriptionBillingPurpose({ subscription: candidate, prices }).purpose === 'product_access'
   )).sort((a, b) => {
     const rank = (candidate: BillingSubscriptionSnapshot) => (
       classifySubscriptionBillingPurpose({ subscription: candidate, prices }).offering === 'designer_pass' ? 2 : 1
     );
-    return rank(b) - rank(a) || a.id.localeCompare(b.id);
+    const paidInFull = (candidate: BillingSubscriptionSnapshot) => (isInGrace(candidate) ? 0 : 1);
+    return rank(b) - rank(a) || paidInFull(b) - paidInFull(a) || a.id.localeCompare(b.id);
   });
-  if (active[0]) return { action: 'paid', subscription: active[0] };
-  return shouldRevokeAccessForStripeSubscriptionStatus(current.status)
+  if (active[0]) {
+    const winner = active[0];
+    return { action: 'paid', subscription: winner, graceEndsAt: isInGrace(winner) ? graceEndsAt(winner)!.toISOString() : null };
+  }
+  // A past_due plan whose grace has run out ends paid access like unpaid does.
+  const graceExpired = current.status === 'past_due' && !isInGrace(current) && graceEndsAt(current) !== null;
+  return shouldRevokeAccessForStripeSubscriptionStatus(current.status) || graceExpired
     ? { action: 'free', subscription: current }
     : { action: 'unchanged', subscription: null };
 };
+
+/** Product subscriptions of one account that currently grant paid access, grace included. */
+export const listPaidProductSubscriptionIds = ({
+  clerkUserId,
+  subscriptions,
+  prices,
+  now = new Date(),
+}: {
+  clerkUserId: string;
+  subscriptions: BillingSubscriptionSnapshot[];
+  prices: BillingPriceConfiguration;
+  now?: Date;
+}): string[] => subscriptions.filter((candidate) => {
+  if (candidate.metadata?.clerkUserId !== clerkUserId) return false;
+  if (classifySubscriptionBillingPurpose({ subscription: candidate, prices }).purpose !== 'product_access') return false;
+  if (shouldGrantAccessForStripeSubscriptionStatus(candidate.status)) return true;
+  const ends = getPastDueGraceEndsAt(candidate);
+  return ends !== null && ends.getTime() > now.getTime();
+}).map((candidate) => candidate.id).sort();

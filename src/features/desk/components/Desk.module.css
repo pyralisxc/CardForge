@@ -66,6 +66,15 @@
   pointer-events: none;
 }
 
+/* A docked tool drawer (Generate, Output, Pipeline) sits over the right of the Desk on wider screens. The open
+   Set makes room for it, so its toolbar, selection actions and zoom strip stay visible beside the drawer instead
+   of being cut off under it. The width matches the drawer column in EnvironmentFoundation (.toolLayer). */
+@media (min-width: 768px) {
+  .spatialPlane:has(~ [data-desk-tool-surface]:is([data-presentation="sheet"], [data-presentation="inspector"])) .focusWorkspace:not([data-artifact-focused="true"]) {
+    padding-right: max(0.5rem, calc(max(24rem, 38vw) - 0.75rem));
+  }
+}
+
 .contextRail {
   display: flex;
   flex-wrap: wrap;
@@ -341,15 +350,6 @@
   display: none;
 }
 
-.deskRestrictionLabel {
-  max-width: 12rem;
-  overflow: hidden;
-  color: var(--cf-text-muted);
-  font-size: 0.68rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .deskSaveViewInput {
   width: 6.5rem;
   height: 2.2rem;
@@ -417,19 +417,6 @@
   }
 }
 
-@media (min-width: 1050px) and (max-width: 1400px) {
-
-
-  /* Keep filter wrapping enabled. Selected-work actions and saved views can
-     exceed the remaining laptop width; nowrap lets their hit targets overlap
-     the camera controls even when the document itself has no overflow. */
-
-  /* The active view is already named by the view trigger. Suppress the
-     duplicate prose at laptop widths to leave room for the controls. */
-  .deskRestrictionLabel {
-    display: none;
-  }
-}
 
 .workGrid {
   position: relative;
@@ -1085,28 +1072,29 @@
 .selectionBar {
   position: relative;
   z-index: 10;
-  flex: 1;
+  /* A zero basis: the bar takes the toolbar's free width, and its width (not its content) decides which
+     actions fit inline. The rest fold into More, so nothing scrolls sideways or clips. */
+  flex: 1 1 0;
+  min-width: 0;
   flex-wrap: nowrap;
   justify-content: flex-start;
   gap: 0.4rem;
-  overflow-x: auto;
-  overflow-y: hidden;
+  overflow: hidden;
   box-shadow: var(--cf-panel-shadow);
 }
 
 .selectionCount {
-  flex: 0 0 auto;
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--cf-accent-text);
   font-size: 0.68rem;
 }
 
-.selectionDesktopActions {
-  display: contents;
-}
-
 .selectionMore {
-  display: none;
+  flex: 0 0 auto;
 }
 
 .selectionActionPanel {
@@ -1844,8 +1832,7 @@
     display: none;
   }
 
-  .mobileDeskFilterPanel .sourceSelect,
-  .mobileDeskFilterPanel .deskRestrictionLabel {
+  .mobileDeskFilterPanel .sourceSelect {
     width: 100%;
   }
 
@@ -2010,22 +1997,6 @@
     gap: 0.25rem;
     padding-block: 0.3rem !important;
     overflow: hidden;
-  }
-
-  .selectionCount {
-    min-width: 0;
-    flex: 1 1 auto;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .selectionDesktopActions {
-    display: none;
-  }
-
-  .selectionMore {
-    display: inline-flex;
-    flex: 0 0 auto;
   }
 
   .selectionActionPanel .moveSelect {
