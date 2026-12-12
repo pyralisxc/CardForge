@@ -69,7 +69,7 @@ export default async function SignUpPage({
           <div className="max-w-2xl pt-2">
             <p className="text-sm font-semibold uppercase tracking-[0.16em] text-[var(--cf-accent)]">Account setup</p>
             <h1 className="mt-2 font-[var(--font-cardforge-spectral)] text-4xl font-semibold text-[var(--cf-text-strong)] md:text-5xl">Create in seconds. Add the plan that fits how you make.</h1>
-            <p className="mt-4 max-w-xl text-base leading-7 text-[var(--cf-text-muted)]">Your account keeps your plan, billing, ChatGPT plugin access, and private plugin workspace together. The Studio still opens instantly, and your everyday projects remain on this device unless you choose to export or share them.</p>
+            <p className="mt-4 max-w-xl text-base leading-7 text-[var(--cf-text-muted)]">Your account keeps your plan, billing, agent access from ChatGPT or Claude, and private agent workspace together. The Studio still opens instantly, and your everyday projects remain on this device unless you choose to export or share them.</p>
           </div>
           <div id="create-account" className="grid justify-items-center">
             {selectedPlan ? (
@@ -92,7 +92,7 @@ export default async function SignUpPage({
         <section aria-labelledby="signup-plans-heading" className="mt-12 border-t border-[var(--cf-border)] pt-10">
           <p className="text-sm font-semibold uppercase tracking-[0.16em] text-[var(--cf-accent)]">Plans</p>
           <h2 id="signup-plans-heading" className="mt-2 font-[var(--font-cardforge-spectral)] text-3xl font-semibold text-[var(--cf-text-strong)] md:text-4xl">See exactly what each plan gives you</h2>
-          <p className="mt-3 mb-6 max-w-3xl text-base leading-7 text-[var(--cf-text-muted)]">Compare clean finished exports and portable CardForge project files with monthly ChatGPT actions and private working space.</p>
+          <p className="mt-3 mb-6 max-w-3xl text-base leading-7 text-[var(--cf-text-muted)]">Compare clean finished exports and portable CardForge project files with monthly agent actions and private working space.</p>
           <PlanChoiceGrid
             plans={plans}
             creatorHref="/sign-up?redirect_url=%2Faccount%3Fintent%3Dcreator%23account-and-billing#create-account"

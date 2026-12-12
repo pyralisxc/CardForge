@@ -108,7 +108,7 @@ export function AccountPlanManagementPanel({
                     ? intendedPlanLabel
                       ? `You selected ${intendedPlanLabel}. Confirm the choice below, then continue through secure Stripe Checkout.`
                       : 'You are on Free. Compare Creator and Designer below before starting a subscription.'
-                    : 'Free Studio access needs no account. Create one when you want ChatGPT collaboration, connected providers, or a paid plan.'}
+                    : 'Free Studio access needs no account. Create one when you want to work with an agent, connected providers, or a paid plan.'}
             </p>
             <p className="mt-2 text-xs leading-5 text-[var(--cf-text-subtle)]">{downloadLabel}.</p>
           </div>
@@ -162,7 +162,7 @@ export function AccountPlanManagementPanel({
           <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-3 text-left [&::-webkit-details-marker]:hidden">
             <span>
               <span className="block text-sm font-semibold text-[var(--cf-text-strong)]">Compare available plans</span>
-              <span className="mt-0.5 block text-xs text-[var(--cf-text-muted)]">Prices, Studio benefits, ChatGPT capacity, and private workspace retention</span>
+              <span className="mt-0.5 block text-xs text-[var(--cf-text-muted)]">Prices, Studio benefits, agent capacity, and private workspace retention</span>
             </span>
             <span className="text-lg text-[var(--cf-accent-strong)] transition-transform group-open:rotate-45" aria-hidden="true">+</span>
           </summary>
@@ -183,7 +183,7 @@ export function AccountPlanManagementPanel({
         <details className="group border-b border-[var(--cf-border)]">
           <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-3 text-left [&::-webkit-details-marker]:hidden">
             <span>
-              <span className="block text-sm font-semibold text-[var(--cf-text-strong)]">CardForge for ChatGPT usage</span>
+              <span className="block text-sm font-semibold text-[var(--cf-text-strong)]">Agent usage</span>
               <span className="mt-0.5 block text-xs text-[var(--cf-text-muted)]">Review current assisted-action observations and plan capacity targets</span>
             </span>
             <span className="text-lg text-[var(--cf-accent-strong)] transition-transform group-open:rotate-45" aria-hidden="true">+</span>
