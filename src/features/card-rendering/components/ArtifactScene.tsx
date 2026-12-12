@@ -10,6 +10,7 @@ import { CardPreview } from './CardPreview';
 import { CardWatermarkOverlay } from './CardWatermarkOverlay';
 import { getTemplateAccent } from '../model/templateAccent';
 import { useMotionProfile } from '@/shared/useMotionProfile';
+import { onAnyCameraFrame } from '@/shared/liveCamera';
 import type { MotionProfile } from '@/shared/motion';
 
 type Depth = 'stack' | 'board' | 'focus' | 'edit';
@@ -440,8 +441,11 @@ export const ArtifactScene = forwardRef<ArtifactSceneHandle, { children: ReactNo
     window.addEventListener('pointerdown', onPointerDown, true);
     window.addEventListener('pointerup', onPointerUp, true);
     window.addEventListener('pointercancel', onPointerUp, true);
+    // Cameras move outside React; travelling frames follow them from here.
+    const stopCameraFrames = onAnyCameraFrame(refresh);
     refresh();
     return () => {
+      stopCameraFrames();
       observer.current?.disconnect();
       window.removeEventListener('scroll', onScroll, true);
       window.removeEventListener('wheel', onWheel);

@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type Dispatch, type KeyboardEvent as ReactKeyboardEvent, type MutableRefObject, type PointerEvent as ReactPointerEvent, type SetStateAction } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type KeyboardEvent as ReactKeyboardEvent, type MutableRefObject, type PointerEvent as ReactPointerEvent, type SetStateAction } from 'react';
 import { Minus, Plus, Redo2, RefreshCcw, Undo2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
@@ -35,6 +35,7 @@ import { FocusedArtifactNavigator } from './FocusedArtifactNavigator';
 import { FocusedArtifactWorkspace } from '@/features/artifact-edit/client';
 import { notifyGuideUse } from '@/features/guide/client';
 import { useOverlayObstacle } from '@/shared/overlaySafeZones';
+import { useLiveCameraFrame } from '@/shared/liveCamera';
 import styles from './Desk.module.css';
 
 interface FocusedSetArtifactSurfaceProps {
@@ -125,6 +126,8 @@ type SpatialHistoryEntry = {
 
 const MAX_SPATIAL_HISTORY = 50;
 const ARTIFACT_THUMBNAIL_IMAGE_SCREEN_WIDTH = 32;
+/** How far past each screen edge, in screens, cards keep their full preview. */
+const CULL_OVERSCAN = 0.5;
 const TOUCH_ACQUISITION_RADIUS = 24;
 const TOUCH_DIRECT_TARGET_MIN = 32;
 const TOUCH_AMBIGUITY_DISTANCE = 7;
@@ -186,6 +189,9 @@ export function FocusedSetArtifactSurface({
   const edgePanFrameRef = useRef<number | null>(null);
   const edgePanLastTimeRef = useRef<number | null>(null);
   const cameraControlsRef = useRef<HTMLDivElement | null>(null);
+  const artifactWorldRef = useRef<HTMLDivElement | null>(null);
+  const zoomLabelRef = useRef<HTMLSpanElement | null>(null);
+  const minimapViewportRef = useRef<HTMLSpanElement | null>(null);
   const [viewportSize, setViewportSize] = useState({ width: 900, height: 520 });
   const [dragPreview, setDragPreview] = useState<Record<string, ArtifactPosition>>({});
   const [templateDragPreview, setTemplateDragPreview] = useState<Record<string, ArtifactPosition>>({});
@@ -329,14 +335,14 @@ export function FocusedSetArtifactSurface({
     const drag = dragRef.current;
     if (drag) {
       if (drag.kind === 'template') suppressedTemplateClickRef.current = drag.objectId;
-      setSession((current) => setCreatorCamera(current, drag.startCamera.camera));
+      cameraApiRef.current?.restore(drag.startCamera);
     }
     dragRef.current = null;
     marqueeRef.current = null;
     setDragPreview({});
     setTemplateDragPreview({});
     setMarquee(null);
-  }, [setSession, stopEdgePan]);
+  }, [stopEdgePan]);
 
   useEffect(() => {
     const cancelOnEscape = (event: KeyboardEvent) => {
@@ -401,7 +407,7 @@ export function FocusedSetArtifactSurface({
           onTap: () => {
             touchTapRef.current = null;
             const cameraApi = cameraApiRef.current;
-            if (cameraApi) cameraApi.changeZoom(cameraApi.camera.zoom * multiplier, point);
+            if (cameraApi) cameraApi.changeZoom(cameraApi.live.read().zoom * multiplier, point);
           },
         };
       }
@@ -458,12 +464,55 @@ export function FocusedSetArtifactSurface({
   });
   cameraApiRef.current = camera;
 
-  const visibleEntries = useMemo(() => projectVisibleArtifacts(layout, {
-    x: camera.camera.x - viewportSize.width / camera.camera.zoom / 2,
-    y: camera.camera.y - viewportSize.height / camera.camera.zoom / 2,
-    width: viewportSize.width / camera.camera.zoom,
-    height: viewportSize.height / camera.camera.zoom,
-  }), [camera.camera, layout, viewportSize]);
+  // The settled camera decides which cards draw full previews. The window
+  // reaches half a screen past each edge so a pan reveals finished cards, and
+  // a pan or zoom that travels past it settles early (see the frame painter).
+  const visibleWindow = useMemo(() => {
+    const width = viewportSize.width / camera.camera.zoom;
+    const height = viewportSize.height / camera.camera.zoom;
+    return {
+      x: camera.camera.x - width * (0.5 + CULL_OVERSCAN),
+      y: camera.camera.y - height * (0.5 + CULL_OVERSCAN),
+      width: width * (1 + CULL_OVERSCAN * 2),
+      height: height * (1 + CULL_OVERSCAN * 2),
+    };
+  }, [camera.camera, viewportSize]);
+  const visibleEntries = useMemo(() => projectVisibleArtifacts(layout, visibleWindow), [layout, visibleWindow]);
+
+  // The camera paints itself on every frame; React re-renders once it rests.
+  const gridSizeMm = organization.gridSizeMm ?? DEFAULT_SET_GRID_SIZE_MM;
+  useLiveCameraFrame(camera.live, (at) => {
+    const frame = camera.describeFrame(at);
+    const stage = viewportRef.current;
+    if (stage) {
+      stage.dataset.zoom = at.zoom.toFixed(2);
+      stage.dataset.relativeZoom = frame.relativeZoom.toFixed(2);
+      stage.dataset.cameraX = at.x.toFixed(3);
+      stage.dataset.cameraY = at.y.toFixed(3);
+      stage.style.setProperty('--artifact-grid-step', `${gridSizeMm * at.zoom}px`);
+      stage.style.setProperty('--artifact-grid-origin-x', `${frame.offsetX}px`);
+      stage.style.setProperty('--artifact-grid-origin-y', `${frame.offsetY}px`);
+    }
+    const world = artifactWorldRef.current;
+    if (world) world.style.transform = `translate(${frame.offsetX}px, ${frame.offsetY}px) scale(${at.zoom})`;
+    const label = zoomLabelRef.current;
+    const percent = `${Math.round(frame.relativeZoom * 100)}%`;
+    if (label && label.textContent !== percent) label.textContent = percent;
+    const minimap = minimapViewportRef.current;
+    if (minimap) {
+      minimap.style.left = `${frame.minimapViewport.left * 100}%`;
+      minimap.style.top = `${frame.minimapViewport.top * 100}%`;
+      minimap.style.width = `${frame.minimapViewport.width * 100}%`;
+      minimap.style.height = `${frame.minimapViewport.height * 100}%`;
+    }
+    // A long pan or a deep zoom outruns the culled window: settle early so the
+    // cards coming into view draw before the gesture ends.
+    const rested = camera.live.readSettled();
+    const zoomRatio = at.zoom / Math.max(Number.EPSILON, rested.zoom);
+    const shiftX = Math.abs(at.x - rested.x) * at.zoom / Math.max(1, viewportSize.width);
+    const shiftY = Math.abs(at.y - rested.y) * at.zoom / Math.max(1, viewportSize.height);
+    if (zoomRatio > 1.6 || zoomRatio < 1 / 1.6 || shiftX > CULL_OVERSCAN * 0.8 || shiftY > CULL_OVERSCAN * 0.8) camera.live.settle();
+  });
   const visibleArtifactIds = useMemo(
     () => new Set(visibleEntries.map((entry) => entry.identity.artifactId)),
     [visibleEntries],
@@ -935,18 +984,9 @@ export function FocusedSetArtifactSurface({
         data-scene-viewport
         data-arrangement={organization.arrangement}
         data-density={layout.density}
-        data-zoom={camera.camera.zoom.toFixed(2)}
-        data-relative-zoom={camera.relativeZoom.toFixed(2)}
         data-camera-mode={camera.mode}
-        data-camera-x={camera.camera.x.toFixed(3)}
-        data-camera-y={camera.camera.y.toFixed(3)}
         data-at-fit={camera.mode !== 'custom'}
         data-grid={showGrid && organization.arrangement === 'manual'}
-        style={{
-          '--artifact-grid-step': `${(organization.gridSizeMm ?? DEFAULT_SET_GRID_SIZE_MM) * camera.camera.zoom}px`,
-          '--artifact-grid-origin-x': `${camera.offsetX}px`,
-          '--artifact-grid-origin-y': `${camera.offsetY}px`,
-        } as CSSProperties}
         data-artifact-focus-exclusive="false"
         aria-label={`${setName} spatial Card field`}
         aria-describedby={`artifact-field-instructions-${setId}`}
@@ -974,14 +1014,14 @@ export function FocusedSetArtifactSurface({
         }}
       >
         <div className={styles.artifactWorldSizer} style={{ width: viewportSize.width, height: viewportSize.height }}>
-          <div data-artifact-world className={styles.artifactWorld} style={{ left: 0, top: 0, width: 1, height: 1, transform: `translate(${camera.offsetX}px, ${camera.offsetY}px) scale(${camera.camera.zoom})` }}>
+          <div ref={artifactWorldRef} data-artifact-world className={styles.artifactWorld} style={{ left: 0, top: 0, width: 1, height: 1 }}>
             {templateLayout.map(({ entry, x, y, width, height, previewWidth }) => {
               const templateId = entry.template.id!;
               const position = templateDragPreview[templateId] ?? { x, y };
-              const visible = position.x + width >= camera.camera.x - viewportSize.width / camera.camera.zoom / 2
-                && position.x <= camera.camera.x + viewportSize.width / camera.camera.zoom / 2
-                && position.y + height >= camera.camera.y - viewportSize.height / camera.camera.zoom / 2
-                && position.y <= camera.camera.y + viewportSize.height / camera.camera.zoom / 2;
+              const visible = position.x + width >= visibleWindow.x
+                && position.x <= visibleWindow.x + visibleWindow.width
+                && position.y + height >= visibleWindow.y
+                && position.y <= visibleWindow.y + visibleWindow.height;
               return <SetTemplateObject key={entry.template.id} id={`set-template-field-${setId}-${entry.template.id}`} entry={entry}
                 className={styles.setTemplateObject} style={{ left: position.x, top: position.y, width, height }} tabIndex={visible ? 0 : -1}
                 interaction={{
@@ -1094,16 +1134,11 @@ export function FocusedSetArtifactSurface({
             y: (event.clientY - bounds.top) / Math.max(1, bounds.height),
           });
         }}
-      ><span style={{
-        left: `${camera.minimapViewport.left * 100}%`,
-        top: `${camera.minimapViewport.top * 100}%`,
-        width: `${camera.minimapViewport.width * 100}%`,
-        height: `${camera.minimapViewport.height * 100}%`,
-      }} /></button> : null}
+      ><span ref={minimapViewportRef} /></button> : null}
       <div ref={cameraControlsRef} className={styles.cameraControls} data-set-view-controls data-camera-mode={camera.mode} aria-label="Card view controls">
-        <Button type="button" size="icon" variant="ghost" disabled={camera.relativeZoom <= 1.0001} onClick={() => camera.changeZoom(camera.camera.zoom - camera.fitZoom * 0.15)} aria-label="Zoom out"><Minus aria-hidden="true" /></Button>
-        <span aria-live="polite">{Math.round(camera.relativeZoom * 100)}%</span>
-        <Button type="button" size="icon" variant="ghost" onClick={() => camera.changeZoom(camera.camera.zoom + camera.fitZoom * 0.15)} aria-label="Zoom in"><Plus aria-hidden="true" /></Button>
+        <Button type="button" size="icon" variant="ghost" disabled={camera.relativeZoom <= 1.0001} onClick={() => camera.stepZoom(-1)} aria-label="Zoom out"><Minus aria-hidden="true" /></Button>
+        <span ref={zoomLabelRef} aria-live="polite" />
+        <Button type="button" size="icon" variant="ghost" onClick={() => camera.stepZoom(1)} aria-label="Zoom in"><Plus aria-hidden="true" /></Button>
         <Button type="button" size="sm" variant="ghost" aria-pressed={camera.mode === 'fit-work'} onClick={camera.fit}>Fit Work</Button>
         <Button type="button" size="sm" variant="ghost" disabled={visibleSelectionEntries.length === 0} aria-pressed={camera.mode === 'fit-selection'} onClick={camera.fitSelection}>Selection</Button>
         <Button type="button" size="sm" variant="ghost" aria-pressed={camera.mode === 'whole'} onClick={camera.whole}>Whole Set</Button>

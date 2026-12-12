@@ -279,7 +279,8 @@ const originatesInsideViewport = (event: { currentTarget: HTMLElement; target: E
  */
 export function useSpatialGestures({ viewportRef, zoom, changeZoom, panByScreen, cancelDrag, resolvePointerTarget, onResolvedPointerDown, onEmptySpaceHold, disabled = false, allowHold = true }: {
   viewportRef: RefObject<HTMLDivElement | null>;
-  zoom: number;
+  /** The zoom gestures multiply from. Pass a reader when the camera moves outside React renders. */
+  zoom: number | (() => number);
   changeZoom: (zoom: number, point?: SpatialPoint, previousPoint?: SpatialPoint) => void;
   panByScreen?: (delta: { x: number; y: number }) => void;
   cancelDrag?: () => void;
@@ -291,6 +292,10 @@ export function useSpatialGestures({ viewportRef, zoom, changeZoom, panByScreen,
 }) {
   const current = useRef({ zoom, changeZoom, panByScreen, cancelDrag, resolvePointerTarget, onResolvedPointerDown, onEmptySpaceHold, disabled });
   current.current = { zoom, changeZoom, panByScreen, cancelDrag, resolvePointerTarget, onResolvedPointerDown, onEmptySpaceHold, disabled };
+  const readZoom = () => {
+    const value = current.current.zoom;
+    return typeof value === 'function' ? value() : value;
+  };
   const points = useRef(new Map<number, SpatialPoint>());
   const gesture = useRef<Gesture | null>(null);
   const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -319,7 +324,7 @@ export function useSpatialGestures({ viewportRef, zoom, changeZoom, panByScreen,
       if (current.current.disabled) return;
       if (shouldZoomSpatialWheel(event)) {
         event.preventDefault();
-        current.current.changeZoom(current.current.zoom * Math.exp(-event.deltaY * 0.006), event);
+        current.current.changeZoom(readZoom() * Math.exp(-event.deltaY * 0.006), event);
         return;
       }
       if (!current.current.panByScreen || (event.deltaX === 0 && event.deltaY === 0)) return;
@@ -371,7 +376,7 @@ export function useSpatialGestures({ viewportRef, zoom, changeZoom, panByScreen,
         if (gesture.current) gesture.current.mode = 'pinch';
         current.current.cancelDrag?.();
         const initial = pinch([...points.current.values()]);
-        initialPinch.current = { distance: initial.distance, zoom: current.current.zoom, previousCenter: initial.center };
+        initialPinch.current = { distance: initial.distance, zoom: readZoom(), previousCenter: initial.center };
         suppressClick.current = true;
         stop(event);
         return;

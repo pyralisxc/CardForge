@@ -26,6 +26,7 @@ import {
   type SpatialViewportSize,
 } from '@/domain/spatial';
 import type { CreatorCamera } from '@/features/app-shell/client/environment';
+import { useLiveCamera, useSettledCamera } from '@/shared/liveCamera';
 
 export type SetCameraMode = 'fit-work' | 'fit-selection' | 'whole' | 'custom';
 
@@ -79,8 +80,28 @@ export function useSetSpatialCamera({
   onResolvedPointerDown?: (target: HTMLElement, event: SpatialResolvedPointerStart) => void;
   onEmptySpaceHold?: (point: ClientSpatialPoint, pointerId: number, viewport: HTMLDivElement) => void;
 }) {
-  const cameraRef = useRef<SpatialCamera2D>(camera);
-  cameraRef.current = camera;
+  // The live camera owns every frame of a pan, zoom or fit. The Set's session
+  // camera (and the browser history entry written from it) hears only the
+  // settled camera, once motion rests.
+  const live = useLiveCamera(() => ({ x: camera.x, y: camera.y, zoom: camera.zoom }));
+  const settled = useSettledCamera(live);
+  const onCameraChangeRef = useRef(onCameraChange);
+  onCameraChangeRef.current = onCameraChange;
+  const publishedRef = useRef<SpatialCamera2D[]>([]);
+  // Subscribed before the fit below runs, so the first settled camera reaches the session.
+  useLayoutEffect(() => live.subscribeSettled(() => {
+    const next = live.readSettled();
+    publishedRef.current = [...publishedRef.current.slice(-3), next];
+    onCameraChangeRef.current(next);
+  }), [live]);
+  // A session camera this hook did not publish (a history restore, a cancelled
+  // drag) moves the live camera to it at once.
+  useLayoutEffect(() => {
+    const incoming = { x: camera.x, y: camera.y, zoom: camera.zoom };
+    if (sameCamera(incoming, live.readSettled())) return;
+    if (publishedRef.current.some((published) => sameCamera(published, incoming))) return;
+    live.move(incoming, { settle: true });
+  }, [camera.x, camera.y, camera.zoom, live]);
   const modeRef = useRef<SetCameraMode>('fit-work');
   const animationRef = useRef<number | null>(null);
   const resetRef = useRef<string | null>(null);
@@ -93,16 +114,13 @@ export function useSetSpatialCamera({
 
   useEffect(() => stopAnimation, [stopAnimation]);
 
-  const commitCamera = useCallback((next: SpatialCamera2D) => {
-    const normalized = {
+  const commitCamera = useCallback((next: SpatialCamera2D, settle = false) => {
+    live.move({
       x: finite(next.x),
       y: finite(next.y),
       zoom: clamp(finite(next.zoom, 1), MIN_ZOOM, MAX_ZOOM),
-    };
-    if (sameCamera(cameraRef.current, normalized)) return;
-    cameraRef.current = normalized;
-    onCameraChange(normalized);
-  }, [onCameraChange]);
+    }, { settle });
+  }, [live]);
 
   const setMode = useCallback((next: SetCameraMode) => {
     modeRef.current = next;
@@ -114,10 +132,10 @@ export function useSetSpatialCamera({
     setMode(nextMode);
     const motion = readActiveMotionProfile();
     if (!smooth || motion.reduced) {
-      commitCamera(target);
+      commitCamera(target, true);
       return;
     }
-    const start = { ...cameraRef.current };
+    const start = { ...live.read() };
     const travel = cameraTravel(motion, start.zoom, target.zoom);
     const startedAt = performance.now();
     const frame = (now: number) => {
@@ -127,12 +145,12 @@ export function useSetSpatialCamera({
         x: start.x + (target.x - start.x) * eased,
         y: start.y + (target.y - start.y) * eased,
         zoom: start.zoom + (target.zoom - start.zoom) * eased,
-      });
+      }, progress >= 1);
       if (progress < 1) animationRef.current = requestAnimationFrame(frame);
       else animationRef.current = null;
     };
     animationRef.current = requestAnimationFrame(frame);
-  }, [commitCamera, setMode, stopAnimation]);
+  }, [commitCamera, live, setMode, stopAnimation]);
 
   const semanticTarget = useCallback((requested: Exclude<SetCameraMode, 'custom'>) => {
     if (requested === 'fit-selection' && hasSelection) return { mode: 'fit-selection' as const, camera: selectionFrame };
@@ -154,13 +172,13 @@ export function useSetSpatialCamera({
       resetRef.current = resetKey;
       const target = semanticTarget('fit-work');
       setMode(target.mode);
-      commitCamera(target.camera);
+      commitCamera(target.camera, true);
       return;
     }
     if (modeRef.current === 'custom') return;
     const target = semanticTarget(modeRef.current);
     setMode(target.mode);
-    commitCamera(target.camera);
+    commitCamera(target.camera, true);
   }, [commitCamera, disabled, resetKey, semanticTarget, setMode, viewport.width, viewport.height]);
 
   const enterCustom = useCallback(() => {
@@ -170,20 +188,20 @@ export function useSetSpatialCamera({
 
   const projectClientPoint = useCallback((point: ClientSpatialPoint): SpatialPoint => {
     const node = viewportRef.current;
-    if (!node) return { x: cameraRef.current.x, y: cameraRef.current.y };
+    if (!node) return { x: live.read().x, y: live.read().y };
     const rect = node.getBoundingClientRect();
     return projectSpatialScreenToWorld(
       { x: point.clientX - rect.left, y: point.clientY - rect.top },
-      cameraRef.current,
+      live.read(),
       viewport,
     );
-  }, [viewport, viewportRef]);
+  }, [live, viewport, viewportRef]);
 
   const changeZoom = useCallback((nextZoom: number, focalPoint?: ClientSpatialPoint, previousPoint = focalPoint) => {
     const node = viewportRef.current;
     if (!node) return;
     stopAnimation();
-    const current = cameraRef.current;
+    const current = live.read();
     const next = clamp(nextZoom, MIN_ZOOM, MAX_ZOOM);
     const rect = node.getBoundingClientRect();
     const center = { x: viewport.width / 2, y: viewport.height / 2 };
@@ -200,19 +218,19 @@ export function useSetSpatialCamera({
       zoom: next,
     });
     setMode('custom');
-  }, [commitCamera, setMode, stopAnimation, viewport, viewportRef]);
+  }, [commitCamera, live, setMode, stopAnimation, viewport, viewportRef]);
 
   const panByScreen = useCallback((delta: SpatialPoint) => {
     if (delta.x === 0 && delta.y === 0) return;
     stopAnimation();
-    const current = cameraRef.current;
+    const current = live.read();
     commitCamera({
       x: current.x + finite(delta.x) / current.zoom,
       y: current.y + finite(delta.y) / current.zoom,
       zoom: current.zoom,
     });
     setMode('custom');
-  }, [commitCamera, setMode, stopAnimation]);
+  }, [commitCamera, live, setMode, stopAnimation]);
 
   const edgePan = useCallback((point: ClientSpatialPoint, elapsedMs: number) => {
     const node = viewportRef.current;
@@ -231,19 +249,20 @@ export function useSetSpatialCamera({
   }, [panByScreen, viewport, viewportRef]);
 
   const capture = useCallback((): SetCameraSnapshot => ({
-    camera: { ...cameraRef.current },
+    camera: { ...live.read() },
     mode: modeRef.current,
-  }), []);
+  }), [live]);
 
   const restore = useCallback((snapshot: SetCameraSnapshot) => {
     stopAnimation();
     setMode(snapshot.mode);
-    commitCamera(snapshot.camera);
+    commitCamera(snapshot.camera, true);
   }, [commitCamera, setMode, stopAnimation]);
 
+  const readZoom = useCallback(() => live.read().zoom, [live]);
   const gestures = useSpatialGestures({
     viewportRef,
-    zoom: camera.zoom,
+    zoom: readZoom,
     changeZoom,
     panByScreen,
     cancelDrag: onCancelDrag,
@@ -254,30 +273,43 @@ export function useSetSpatialCamera({
   });
 
   const fitZoom = workFrame.zoom;
-  const relativeZoom = camera.zoom / Math.max(Number.EPSILON, fitZoom);
-  const offsetX = viewport.width / 2 - camera.x * camera.zoom;
-  const offsetY = viewport.height / 2 - camera.y * camera.zoom;
-  const visibleWidth = viewport.width / Math.max(Number.EPSILON, camera.zoom);
-  const visibleHeight = viewport.height / Math.max(Number.EPSILON, camera.zoom);
-  const minimapViewport = {
-    left: clamp((camera.x - visibleWidth / 2 - wholeBounds.x) / Math.max(1, wholeBounds.width), 0, 1),
-    top: clamp((camera.y - visibleHeight / 2 - wholeBounds.y) / Math.max(1, wholeBounds.height), 0, 1),
-    width: Math.min(1, visibleWidth / Math.max(1, wholeBounds.width)),
-    height: Math.min(1, visibleHeight / Math.max(1, wholeBounds.height)),
-  };
+  const describeFrame = useCallback((at: SpatialCamera2D) => {
+    const visibleWidth = viewport.width / Math.max(Number.EPSILON, at.zoom);
+    const visibleHeight = viewport.height / Math.max(Number.EPSILON, at.zoom);
+    return {
+      offsetX: viewport.width / 2 - at.x * at.zoom,
+      offsetY: viewport.height / 2 - at.y * at.zoom,
+      relativeZoom: at.zoom / Math.max(Number.EPSILON, fitZoom),
+      minimapViewport: {
+        left: clamp((at.x - visibleWidth / 2 - wholeBounds.x) / Math.max(1, wholeBounds.width), 0, 1),
+        top: clamp((at.y - visibleHeight / 2 - wholeBounds.y) / Math.max(1, wholeBounds.height), 0, 1),
+        width: Math.min(1, visibleWidth / Math.max(1, wholeBounds.width)),
+        height: Math.min(1, visibleHeight / Math.max(1, wholeBounds.height)),
+      },
+    };
+  }, [fitZoom, viewport, wholeBounds]);
+  const { offsetX, offsetY, relativeZoom, minimapViewport } = describeFrame(settled);
+
+  const stepZoom = useCallback((direction: 1 | -1) => {
+    changeZoom(live.read().zoom + direction * fitZoom * 0.15);
+  }, [changeZoom, fitZoom, live]);
 
   const centerOnMinimapPoint = useCallback((point: SpatialPoint) => {
     enterCustom();
     commitCamera({
-      ...cameraRef.current,
+      ...live.read(),
       x: wholeBounds.x + clamp(point.x, 0, 1) * wholeBounds.width,
       y: wholeBounds.y + clamp(point.y, 0, 1) * wholeBounds.height,
-    });
-  }, [commitCamera, enterCustom, wholeBounds]);
+    }, true);
+  }, [commitCamera, enterCustom, live, wholeBounds]);
 
   return {
     mode,
-    camera,
+    /** The settled camera: React renders with this once motion rests. */
+    camera: settled,
+    live,
+    describeFrame,
+    stepZoom,
     fitZoom,
     relativeZoom,
     offsetX,
@@ -295,6 +327,6 @@ export function useSetSpatialCamera({
     fit: () => applyMode('fit-work'),
     fitSelection: () => applyMode('fit-selection'),
     whole: () => applyMode('whole'),
-    canZoomOut: camera.zoom > MIN_ZOOM * 1.001,
+    canZoomOut: settled.zoom > MIN_ZOOM * 1.001,
   };
 }
