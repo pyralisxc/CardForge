@@ -3,18 +3,17 @@
 import { notifyGuideStep } from '@/features/guide/client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
+import Link from 'next/link';
 import {
   CalendarDays,
   DollarSign,
-  History,
-  Mail,
+  LogIn,
   Send,
   Target,
 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/use-toast';
-import { createRoadmapFeedbackMailto } from '@/features/contact/client/links';
 import { RoadmapContributorControls } from '@/features/roadmap/components/RoadmapContributorControls';
 import {
   createRoadmapContributorFormState,
@@ -48,11 +47,11 @@ interface RoadmapPanelProps {
   isOwner: boolean;
   canEditRoadmap: boolean;
   isSignedIn: boolean;
-  accountEmail: string | null;
-  supportEmail?: string | null;
+  /** Present only once the visitor is known to be signed out and sign-in is available. */
+  signInHref?: string | null;
 }
 
-export function RoadmapPanel({ isContributor, isOwner, canEditRoadmap, isSignedIn, accountEmail, supportEmail }: RoadmapPanelProps) {
+export function RoadmapPanel({ isContributor, isOwner, canEditRoadmap, isSignedIn, signInHref = null }: RoadmapPanelProps) {
   const { toast } = useToast();
   const [payload, setPayload] = useState<RoadmapPayload | null>(null);
   const [suggestion, setSuggestion] = useState('');
@@ -62,10 +61,7 @@ export function RoadmapPanel({ isContributor, isOwner, canEditRoadmap, isSignedI
   const [devForm, setDevForm] = useState<RoadmapContributorFormState>(() => (
     createRoadmapContributorFormState(isOwner)
   ));
-  const roadmapFeedbackMailto = useMemo(
-    () => createRoadmapFeedbackMailto({ accountEmail, supportEmail }),
-    [accountEmail, supportEmail]
-  );
+  const showSignInPrompt = !isSignedIn && Boolean(signInHref);
 
   const chronicleItems = useMemo(() => payload?.items.filter(isChronicleTimelineItem) ?? [], [payload]);
   const featureBoardItems = useMemo(() => payload?.items.filter((item) => (
@@ -322,32 +318,13 @@ export function RoadmapPanel({ isContributor, isOwner, canEditRoadmap, isSignedI
   return (
     <section className="mx-auto max-w-7xl px-4 pb-10 md:px-6">
       <div className="border border-[var(--cf-border-strong)] bg-[var(--cf-surface)] p-4 shadow-[0_24px_80px_rgba(0,0,0,0.24)] md:p-5">
-        <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-          <div>
-            <div className="flex items-center gap-3 text-[var(--cf-accent-strong)]">
-              <History className="h-5 w-5" />
-              <span className="text-xs font-semibold uppercase tracking-[0.18em]">Roadmap</span>
-            </div>
-            <h2 className="mt-3 font-[var(--cf-font-display)] text-3xl text-[var(--cf-text-strong)] md:text-4xl">Help choose what CardForge improves next</h2>
-            <p className="mt-2 max-w-3xl text-sm leading-6 text-[var(--cf-text-muted)]">
-              Vote on focused improvements and follow the real service upgrades CardForge can plan around as Creator Pass grows.
-            </p>
-          </div>
-          <Button asChild variant="outline" className="border-[var(--cf-accent)]/70 bg-transparent text-[var(--cf-accent-text)] hover:bg-[var(--cf-surface-hover)] hover:text-[var(--cf-text-strong)]">
-            <a href={roadmapFeedbackMailto}>
-              <Mail className="mr-2 h-4 w-4" />
-              Share detailed feedback
-            </a>
-          </Button>
-        </div>
-
         {!payload?.configured && !isLoading ? (
-          <div className="mt-6 border border-[var(--cf-warning-border)] bg-[var(--cf-surface-inset)] p-4 text-sm leading-6 text-[#f0c27a]">
+          <div className="mb-6 border border-[var(--cf-warning-border)] bg-[var(--cf-surface-inset)] p-4 text-sm leading-6 text-[#f0c27a]">
             The public roadmap is temporarily unavailable. Please try again later.
           </div>
         ) : null}
 
-        <div className="mt-6 border border-[var(--cf-border)] bg-[var(--cf-surface-inset)] p-4 md:p-5">
+        <div className="border border-[var(--cf-border)] bg-[var(--cf-surface-inset)] p-4 md:p-5">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
             <div>
               <h3 className="font-[var(--cf-font-display)] text-2xl text-[var(--cf-text-strong)]">Feature requests</h3>
@@ -355,17 +332,17 @@ export function RoadmapPanel({ isContributor, isOwner, canEditRoadmap, isSignedI
                 Signed-in creators can suggest one focused improvement at a time and vote on the requests that matter most. Select your vote again to withdraw it, or select the other option to change it.
               </p>
             </div>
-            <div className="grid grid-cols-3 border border-[var(--cf-border-strong)] bg-[var(--cf-canvas)] text-center">
+            <div className="grid grid-cols-3 border border-[var(--cf-border-strong)] bg-[var(--cf-canvas)] text-center" aria-busy={isLoading}>
               <div className="border-r border-[var(--cf-border)] px-3 py-2">
-                <span className="block text-lg font-semibold text-[var(--cf-accent-text)]">{featureItems.length}</span>
+                <span className="block text-lg font-semibold text-[var(--cf-accent-text)]">{isLoading ? '–' : featureItems.length}</span>
                 <span className="text-[10px] uppercase tracking-[0.16em] text-[var(--cf-text-subtle)]">ideas</span>
               </div>
               <div className="border-r border-[var(--cf-border)] px-3 py-2">
-                <span className="block text-lg font-semibold text-[var(--cf-accent-text)]">{featureVoteCount}</span>
+                <span className="block text-lg font-semibold text-[var(--cf-accent-text)]">{isLoading ? '–' : featureVoteCount}</span>
                 <span className="text-[10px] uppercase tracking-[0.16em] text-[var(--cf-text-subtle)]">votes</span>
               </div>
               <div className="px-3 py-2">
-                <span className="block text-lg font-semibold text-[var(--cf-accent-text)]">{remainingSuggestionSlots}</span>
+                <span className="block text-lg font-semibold text-[var(--cf-accent-text)]">{isLoading ? '–' : remainingSuggestionSlots}</span>
                 <span className="text-[10px] uppercase tracking-[0.16em] text-[var(--cf-text-subtle)]">slots</span>
               </div>
             </div>
@@ -381,9 +358,18 @@ export function RoadmapPanel({ isContributor, isOwner, canEditRoadmap, isSignedI
                 </p>
               </div>
               <span className="text-sm text-[var(--cf-text-muted)]">
-                {activeUserSuggestionCount}/{maxActiveUserSuggestions}
+                {isLoading ? '–' : `${activeUserSuggestionCount}/${maxActiveUserSuggestions}`}
               </span>
             </div>
+            {showSignInPrompt ? (
+              <p className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 border border-[var(--cf-border)] bg-[var(--cf-surface-inset)] p-3 text-sm text-[var(--cf-text-muted)]">
+                <span>Sign in to suggest or vote.</span>
+                <Link href={signInHref!} prefetch={false} className="inline-flex items-center gap-1 font-semibold text-[var(--cf-accent-text)] underline underline-offset-4 hover:text-[var(--cf-text-strong)]">
+                  <LogIn className="h-4 w-4" aria-hidden="true" />
+                  Sign in
+                </Link>
+              </p>
+            ) : null}
             <form className="mt-4 space-y-3" onSubmit={submitSuggestion}>
               <label className="sr-only" htmlFor="roadmap-suggestion">Suggest a feature</label>
               <textarea
@@ -391,8 +377,8 @@ export function RoadmapPanel({ isContributor, isOwner, canEditRoadmap, isSignedI
                 className="min-h-20 w-full resize-none border border-[var(--cf-border)] bg-[var(--cf-canvas)] p-3 text-sm text-[var(--cf-accent-text)] outline-none transition placeholder:text-[#8c7651] focus:border-[var(--cf-accent)]"
                 maxLength={maxSuggestionLength}
                 value={suggestion}
-                placeholder={boardHasSpace ? 'Example: easier foil border controls' : 'Feature board is full. Send detailed feedback by email.'}
-                disabled={!boardHasSpace || isSaving}
+                placeholder={showSignInPrompt ? 'Sign in to add a request' : boardHasSpace ? 'Example: easier foil border controls' : 'Feature board is full. Send detailed feedback by email.'}
+                disabled={showSignInPrompt || !boardHasSpace || isSaving}
                 onChange={(event) => setSuggestion(event.target.value)}
               />
               <div className="flex items-center justify-between gap-3">
@@ -469,10 +455,20 @@ export function RoadmapPanel({ isContributor, isOwner, canEditRoadmap, isSignedI
               </div>
             </div>
             <span className="border border-[var(--cf-border)] bg-[var(--cf-surface-inset)] px-3 py-2 text-xs uppercase tracking-[0.16em] text-[#d9c08c]">
-              {sortedOfficialItems.length} checkpoints
+              {isLoading ? 'Loading checkpoints' : `${sortedOfficialItems.length} checkpoints`}
             </span>
           </div>
-          <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {isLoading ? (
+            <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-busy="true" aria-label="Loading funding checkpoints">
+              {[0, 1, 2, 3].map((index) => (
+                <div key={index} className="h-[7.5rem] animate-pulse border border-[var(--cf-border)] bg-[var(--cf-canvas)] p-3" aria-hidden="true">
+                  <div className="h-2.5 w-24 bg-[var(--cf-surface-inset)]" />
+                  <div className="mt-3 h-6 w-20 bg-[var(--cf-surface-inset)]" />
+                  <div className="mt-3 h-2.5 w-full bg-[var(--cf-surface-inset)]" />
+                </div>
+              ))}
+            </div>
+          ) : <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <FinancialMetric
               label="Est. roadmap income"
               value={revenueAvailable ? formatMonthlyCurrency(roadmapIncomeCents) ?? '$0/mo' : 'Unavailable'}
@@ -508,8 +504,8 @@ export function RoadmapPanel({ isContributor, isOwner, canEditRoadmap, isSignedI
                 : 'Waiting for the verified expense roadmap.'}
               icon={<DollarSign className="h-3.5 w-3.5" />}
             />
-          </div>
-          <p className="mb-4 text-xs leading-5 text-[var(--cf-text-subtle)]">
+          </div>}
+          <p className="mb-4 text-xs leading-5 text-[var(--cf-text-subtle)]" hidden={isLoading}>
             {roadmapAvailable ? `Recorded current recurring costs: ${formatMonthlyCurrency(currentCostCents) ?? '$0/mo'}; planned costs: ${formatMonthlyCurrency(plannedCostCents) ?? '$0/mo'}. ${unclassifiedCosts} cost checkpoint${unclassifiedCosts === 1 ? ' is' : 's are'} not classified and excluded from both totals.` : 'Recorded cost classifications are temporarily unavailable.'}
           </p>
           <p className="mb-4 text-xs leading-5 text-[var(--cf-text-subtle)]">

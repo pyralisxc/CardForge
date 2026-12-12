@@ -437,7 +437,11 @@ export function UnifiedAccountLibrary({ persistenceScope, experience, businessId
   if (setPreparationContext.current.key !== setOpenContext.current || setPreparationContext.current.selection !== selection) {
     setPreparationContext.current = { key: setOpenContext.current, selection };
   }
-  const contentHealth = useMemo(() => buildPipelineContentHealth({ catalog: shared.catalog, program: shared.program }), [shared.catalog, shared.program]);
+  // Content Health is internal Pipeline telemetry. Visibility follows the server-resolved
+  // account experience (Owner or the assets.review scope), the same boundary the Pipeline API
+  // and agent health tool enforce; guests and creators without that scope never compute it.
+  const canSeeContentHealth = experience.owner || experience.contributor.canReview;
+  const contentHealth = useMemo(() => canSeeContentHealth ? buildPipelineContentHealth({ catalog: shared.catalog, program: shared.program }) : null, [canSeeContentHealth, shared.catalog, shared.program]);
   const publishedRevisionByLineage = useMemo(() => new Map(
     shared.pipelineItems.flatMap((item) => item.currentPublishedSubmission?.lineageId
       ? [[item.currentPublishedSubmission.lineageId, item.currentPublishedSubmission] as const]
@@ -955,7 +959,7 @@ export function UnifiedAccountLibrary({ persistenceScope, experience, businessId
         reviewReturn.current = { focus: document.activeElement as HTMLElement, scroll: surfaceRef.current?.scrollTop ?? 0 };
         openTool('pipeline-operations');
       }}>Pipeline operations</button> : null}
-      {activeScope === 'pipeline' ? <PipelineContentHealthPanel catalog={shared.catalog} onClassified={shared.refresh} health={contentHealth} canRepair={experience.owner} canOpenObject={experience.owner || experience.contributor.canReview} onOpenObject={openHealthObject} /> : null}
+      {activeScope === 'pipeline' && contentHealth ? <PipelineContentHealthPanel catalog={shared.catalog} onClassified={shared.refresh} health={contentHealth} canRepair={experience.owner} canOpenObject={experience.owner || experience.contributor.canReview} onOpenObject={openHealthObject} /> : null}
       {storageCallback && activeTool !== 'locations' ? <EnvironmentBoundaryNotice title={storageCallback.title} message={storageCallback.message} /> : null}
       {activeScope === 'pipeline' && experience.owner && isSignedIn ? <LibraryRevisionQueueControls disabled={Boolean(activeTool)} revisions={revisionsEnabled} queue={revisionQueue} onModeChange={value => { setRevisionMode(value); setSelection(closeEnvironmentDetail); }} /> : null}
       <NewSetDialog renderPublishedSetHeart={(set, className) => set.submissionId ? <PipelineHeartToggle submissionId={set.submissionId} name={set.name} className={className} /> : null} createOpen={setStarters.createOpen} onCreateOpenChange={setStarters.setCreateOpen} onCreateWork={createSet} onSetFileOpened={focusCreatedSet} onCreatePublishedSet={set => { void setStarters.createFromPublishedSet(set); }} onRetryPublishedSets={setStarters.openCreateMenu} publishedSets={setStarters.publishedSets} publishedSetsLoading={setStarters.publishedSetsLoading} publishedSetsFailure={setStarters.publishedSetsFailure} creatingPublishedSetId={setStarters.creatingPublishedSetId} />

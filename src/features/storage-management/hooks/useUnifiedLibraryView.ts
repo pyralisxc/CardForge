@@ -39,6 +39,24 @@ export const toPipelineLibraryViewItem = (item: ReturnType<typeof useLibraryShar
 
 const NO_UPDATE_SETS: ReadonlySet<string> = new Set();
 
+/**
+ * Flagship shared work that leads the default shared ordering, in this order. The catalog has
+ * no featured flag for Sets, so this short list is the owner of that choice until one exists.
+ * An explicit Name sort stays strictly alphabetical.
+ */
+export const FEATURED_LIBRARY_ASSET_IDS: readonly string[] = ['standard-playing-card-deck'];
+const featuredRank = (item: LibraryViewItem): number => {
+  if (item.scope === 'personal') return -1;
+  return FEATURED_LIBRARY_ASSET_IDS.indexOf(item.id.slice(item.id.lastIndexOf(':') + 1));
+};
+const compareFeatured = (left: LibraryViewItem, right: LibraryViewItem): number => {
+  const leftRank = featuredRank(left); const rightRank = featuredRank(right);
+  if (leftRank === rightRank) return 0;
+  if (leftRank < 0) return 1;
+  if (rightRank < 0) return -1;
+  return leftRank - rightRank;
+};
+
 const personalViewItem = (item: AccountLibraryItem): LibraryViewItem => {
   const status = getPersonalLibraryStatus(item);
   return {
@@ -130,6 +148,10 @@ export function useUnifiedLibraryView({
       const attention = Number(right.scope === 'personal' && updateSetIds.has(right.personal.references.localSetId ?? ''))
         - Number(left.scope === 'personal' && updateSetIds.has(left.personal.references.localSetId ?? ''));
       if (attention) return attention;
+    }
+    if (activeScope !== 'personal' && projection.sort !== 'name') {
+      const featured = compareFeatured(left, right);
+      if (featured) return featured;
     }
     return projection.sort === 'name'
     ? left.name.localeCompare(right.name)
