@@ -17,7 +17,8 @@ export async function POST(request:Request,{params}:{params:Promise<{submissionI
    summary:'Owner-confirmed permanent deletion of one trashed Pipeline revision.'});
   return createNoStoreJsonResponse({deleted:true,submissionId:id});
  }catch(error){
+  if(!(error instanceof SyntaxError)&&!(error instanceof RevisionDeleteError))console.error('Pipeline revision delete failed:',error);
   return createApiErrorResponse(error instanceof SyntaxError?400:error instanceof RevisionDeleteError?error.status:503,'pipeline_request_invalid',
-   error instanceof Error?error.message:'Selected revision could not be deleted');
+   error instanceof RevisionDeleteError?error.message:error instanceof SyntaxError?'Request body must be JSON':'Selected revision could not be deleted');
  }
 }

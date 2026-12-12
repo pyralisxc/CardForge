@@ -6,10 +6,12 @@ import { getCurrentPipelineRequestAccess, PipelineRegistryCommandError, Pipeline
 
 export const dynamic = 'force-dynamic';
 const failure = (error: unknown) => {
-  const status = error instanceof PipelineRegistryCommandError || error instanceof PipelineStoreError || error instanceof AccountToolAccessError ? error.status : 503;
+  const typed = error instanceof PipelineRegistryCommandError || error instanceof PipelineStoreError || error instanceof AccountToolAccessError;
+  const status = typed ? error.status : 503;
+  if (!typed) console.error('Pipeline revision recovery failed:', error);
   return createApiErrorResponse(status, status === 401 ? 'sign_in_required' : status === 403 ? 'revision_recovery_not_permitted'
     : status === 404 ? 'revision_recovery_not_found' : status === 409 ? 'revision_recovery_conflict' : status === 400 ? 'revision_recovery_invalid' : 'revision_recovery_unavailable',
-  error instanceof Error ? error.message : 'Revision recovery is unavailable. Read its state before another action.',
+  typed ? error.message : 'Revision recovery is unavailable. Read its state before another action.',
   status === 409 || status >= 500 ? { retryable: false, nextAction: REVISION_RECOVERY_NEXT_ACTION } : undefined);
 };
 

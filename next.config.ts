@@ -10,6 +10,21 @@ const nextConfig: NextConfig = {
   // Next 16.5 otherwise appends an upgrade-reminder block to AGENTS.md on every dev/build.
   // AGENTS.md stays the single source of agent rules; set back to 'security' to re-enable.
   experimental: {agentUpgrade: false},
+  async headers() {
+    // Baseline browser protections for every page and API response. Framing is
+    // limited to CardForge itself: the Owner site-draft preview is a same-origin
+    // srcDoc frame, and server renders use a headless browser, not a frame.
+    return [{
+      source: '/:path*',
+      headers: [
+        { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+        { key: 'Content-Security-Policy', value: "frame-ancestors 'self'" },
+        { key: 'X-Content-Type-Options', value: 'nosniff' },
+        { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+        { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+      ],
+    }];
+  },
   async rewrites() {
     return [{
       // Retain the retired landing share-image URL as a compatibility alias.
