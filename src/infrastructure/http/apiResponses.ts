@@ -7,6 +7,7 @@ import {
   type BoundaryLimit,
 } from '@/shared/boundaryFailure';
 import type { MutationReceipt } from '@/shared/mutationReceipt';
+import { scheduleOperationalErrorReport } from '@/infrastructure/observability/operationalAlerts';
 
 export type ApiErrorCode =
   | 'revision_recovery_invalid'
@@ -222,6 +223,7 @@ export const createApiErrorResponse = (
   if (status >= 500) {
     // The correlation id goes to the client; log it so a reported id can be found in runtime logs.
     console.error(`API error ${status} ${code} correlationId=${correlationId}: ${message}`);
+    scheduleOperationalErrorReport({ source: 'api', code, status, message, correlationId });
   }
 
   const headers = new Headers(options.headers);
@@ -274,6 +276,8 @@ export const createMutationReceiptResponse = <Body extends Record<string, unknow
     return createNoStoreJsonResponse({ ok: true, ...body, receipt });
   }
   const correlationId = createCorrelationId();
+  console.error(`API uncertain outcome 503 ${uncertain.code} correlationId=${correlationId}: ${uncertain.message}`);
+  scheduleOperationalErrorReport({ source: 'api', code: uncertain.code, status: 503, message: uncertain.message, correlationId });
   return NextResponse.json({
     ok: false,
     error: {

@@ -6,6 +6,8 @@ vi.mock('stripe', () => ({ default: class { subscriptions = f.sub; } }));
 vi.mock('@/features/billing/server', () => ({ discoverAccountBilling: f.billing }));
 vi.mock('@/features/contributor-access/server', () => ({ fetchContributorProfileRows: f.profiles, updateContributorProfileControl: f.update }));
 vi.mock('@/features/owner/server/ownerActivityStore', () => ({ recordOwnerActivity: f.activity }));
+const alerts = vi.hoisted(() => ({ schedule: vi.fn() }));
+vi.mock('@/infrastructure/observability/operationalAlerts', () => ({ scheduleOperationalErrorReport: alerts.schedule }));
 import { processClerkWebhook } from '@/features/owner/server/clerkUserDeletedWebhook';
 
 const req = () => new Request('https://x.invalid/api/clerk/webhook', { method: 'POST', body: '{}' });
@@ -23,11 +25,13 @@ it('rejects a bad signature without touching Stripe or Supabase', async () => {
   f.verify.mockRejectedValue(new Error('bad sig'));
   expect((await processClerkWebhook(req())).status).toBe(400);
   expect(f.billing).not.toHaveBeenCalled(); expect(f.update).not.toHaveBeenCalled();
+  expect(alerts.schedule).toHaveBeenCalledWith(expect.objectContaining({ source: 'webhook', code: 'clerk_webhook_signature_invalid', status: 400 }));
 });
 it('is unavailable when the signing secret is missing', async () => {
   delete process.env.CLERK_WEBHOOK_SIGNING_SECRET;
   expect((await processClerkWebhook(req())).status).toBe(503);
   expect(f.verify).not.toHaveBeenCalled();
+  expect(alerts.schedule).toHaveBeenCalledWith(expect.objectContaining({ code: 'clerk_webhook_unconfigured', status: 503 }));
 });
 it('acknowledges and ignores other event types', async () => {
   f.verify.mockResolvedValue({ type: 'user.created', data: { id: 'user_1' } });

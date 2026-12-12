@@ -7,6 +7,23 @@ import type { OwnerConnectedService } from '@/features/owner/lib/ownerOperations
 import { getMetaConfiguration } from '@/features/marketing-distribution/server';
 import { resolveOwnerPublicationEnvironment } from '@/features/public-site/server';
 import { getCanonicalOwnerAccountEmail } from '@/domain/entitlements';
+import { getGoogleDriveProjectStorageConfiguration } from '@/features/project/server';
+
+const missingEnvironment = (names: string[]): string[] => names.filter((name) => !process.env[name]?.trim());
+
+/** Server settings each provider path reads at request time but the base readiness flags do not cover. */
+const getRequiredRuntimeConfiguration = () => {
+  const meta = getMetaConfiguration();
+  const drive = getGoogleDriveProjectStorageConfiguration();
+  return {
+    clerkWebhook: missingEnvironment(['CLERK_WEBHOOK_SIGNING_SECRET']),
+    googleDrive: [...drive.missing, ...missingEnvironment(['CARDFORGE_GOOGLE_PICKER_API_KEY'])],
+    marketingDispatch: meta.publishingEnabled ? missingEnvironment(['CARDFORGE_MARKETING_DISPATCH_SECRET']) : [],
+    errorAlerts: missingEnvironment(['CARDFORGE_ERROR_ALERT_EMAIL']),
+  };
+};
+
+const describeMissing = (missing: string[]): string => `Missing ${missing.join(', ')}`;
 
 const buildConnectedServices = ({
   analytics,
@@ -16,6 +33,7 @@ const buildConnectedServices = ({
   configuredPublicAppUrl,
   emailDeliveryReady,
   emailProviderConfigured,
+  required,
   supabaseConfigured,
 }: {
   analytics: ReturnType<typeof getAnalyticsConfigurationStatus>;
@@ -25,6 +43,7 @@ const buildConnectedServices = ({
   configuredPublicAppUrl: string | null;
   emailDeliveryReady: boolean;
   emailProviderConfigured: boolean;
+  required: ReturnType<typeof getRequiredRuntimeConfiguration>;
   supabaseConfigured: boolean;
 }): OwnerConnectedService[] => {
   let supabaseProjectRef: string | null = null;
@@ -57,8 +76,10 @@ const buildConnectedServices = ({
       name: 'Clerk',
       category: 'Authentication',
       identifier: 'CardForge configured authentication instance',
-      status: authConfigured ? 'ready' : 'attention',
-      statusLabel: authConfigured ? 'Authentication ready' : 'Needs configuration',
+      status: authConfigured && required.clerkWebhook.length === 0 ? 'ready' : 'attention',
+      statusLabel: !authConfigured
+        ? 'Needs configuration'
+        : (required.clerkWebhook.length > 0 ? `Account-deletion webhook: ${describeMissing(required.clerkWebhook)}` : 'Authentication ready'),
       purpose: 'Owns user identity, sessions, linked Google accounts, and trusted private access metadata.',
       ownership: 'Clerk owns identity records; CardForge interprets private role and entitlement metadata.',
       removalImpact: 'Sign-in and protected account, contributor, and owner access stop working.',
@@ -111,6 +132,32 @@ const buildConnectedServices = ({
       ownership: 'Resend owns delivery; CardForge owns message intent, recipients, and support history.',
       removalImpact: 'Server-delivered email falls back or fails; saved contact requests remain in CardForge.',
       dashboardUrl: 'https://resend.com/domains',
+    },
+    {
+      id: 'google-drive-storage',
+      name: 'Google Drive — Connected storage',
+      category: 'Creator storage',
+      identifier: 'CardForge Connected Storage OAuth client',
+      status: required.googleDrive.length === 0 ? 'ready' : 'attention',
+      statusLabel: required.googleDrive.length === 0 ? 'Connection ready' : describeMissing(required.googleDrive),
+      purpose: 'Lets creators connect their own Google Drive to open, save and pick folders for CardForge Sets.',
+      ownership: 'Google owns the files, sharing and OAuth consent; CardForge keeps only an encrypted refresh token per connection.',
+      removalImpact: 'Creators cannot connect, open or save Drive Sets; browser and local-folder work is unaffected.',
+      dashboardUrl: 'https://console.cloud.google.com/apis/credentials',
+    },
+    {
+      id: 'error-alerts',
+      name: 'Server error alerts',
+      category: 'Operations',
+      identifier: 'Resend email to the Owner',
+      status: required.errorAlerts.length > 0 ? 'disabled' : (emailProviderConfigured && Boolean(process.env.CARDFORGE_EMAIL_FROM?.trim()) ? 'ready' : 'attention'),
+      statusLabel: required.errorAlerts.length > 0
+        ? 'Off until CARDFORGE_ERROR_ALERT_EMAIL is set'
+        : (emailProviderConfigured && Boolean(process.env.CARDFORGE_EMAIL_FROM?.trim()) ? 'Alerts on' : 'Needs RESEND_API_KEY and CARDFORGE_EMAIL_FROM'),
+      purpose: 'Emails the Owner about server failures (5xx responses, webhook and scheduled-job failures, render crashes, unexpected MCP tool errors).',
+      ownership: 'CardForge records de-duplicated failure signatures in Supabase; Vercel runtime logs keep the full detail.',
+      removalImpact: 'Failures are still logged in Vercel but nobody is told.',
+      dashboardUrl: 'https://vercel.com/pyralis-projects/card-forge/logs',
     },
     {
       id: 'google-analytics-cloud',
@@ -169,8 +216,12 @@ const buildConnectedServices = ({
       name: 'Meta',
       category: 'Social publishing',
       identifier: meta.appId || 'Not configured',
-      status: meta.configured ? (meta.publishingEnabled ? 'ready' : 'disabled') : 'attention',
-      statusLabel: meta.configured ? (meta.publishingEnabled ? 'Native publishing enabled' : 'Configured, publishing disabled') : 'Needs app configuration',
+      status: meta.configured ? (meta.publishingEnabled ? (required.marketingDispatch.length === 0 ? 'ready' : 'attention') : 'disabled') : 'attention',
+      statusLabel: meta.configured
+        ? (meta.publishingEnabled
+          ? (required.marketingDispatch.length === 0 ? 'Native publishing enabled' : `Scheduled dispatch: ${describeMissing(required.marketingDispatch)}`)
+          : 'Configured, publishing disabled')
+        : 'Needs app configuration',
       purpose: 'Owns Facebook Page and Instagram professional-account authorization and final publication APIs.',
       ownership: 'CardForge owns strategy, approval, scheduling, retries, and history; Meta owns the connected accounts and posts.',
       removalImpact: 'New Facebook and Instagram publication stops; CardForge campaigns, media, schedules, and history remain intact.',
@@ -204,6 +255,7 @@ export const getOwnerIntegrationStatus = () => {
     && Boolean(process.env.CARDFORGE_EMAIL_REPLY_TO);
   const analyticsProjectIdentityVerified = (process.env.CARDFORGE_GOOGLE_SERVICE_ACCOUNT_EMAIL?.trim().toLowerCase() ?? '')
     .endsWith('@cardforge-analytics.iam.gserviceaccount.com');
+  const required = getRequiredRuntimeConfiguration();
   return {
     publicationEnvironment: resolveOwnerPublicationEnvironment(process.env.VERCEL_ENV),
     site: { publicAppUrl, configuredPublicAppUrl, usingLocalFallback: !configuredPublicAppUrl, sitemapUrl: `${publicAppUrl}/sitemap.xml`, robotsUrl: `${publicAppUrl}/robots.txt` },
@@ -219,6 +271,7 @@ export const getOwnerIntegrationStatus = () => {
       replyToConfigured: Boolean(process.env.CARDFORGE_EMAIL_REPLY_TO),
       missing: [!process.env.RESEND_API_KEY ? 'RESEND_API_KEY' : null, !process.env.CARDFORGE_EMAIL_FROM ? 'CARDFORGE_EMAIL_FROM' : null, !process.env.CARDFORGE_EMAIL_REPLY_TO ? 'CARDFORGE_EMAIL_REPLY_TO' : null].filter((value): value is string => Boolean(value)),
     },
+    requiredConfiguration: required,
     connectedServices: buildConnectedServices({
       analytics,
       analyticsProjectIdentityVerified,
@@ -227,6 +280,7 @@ export const getOwnerIntegrationStatus = () => {
       configuredPublicAppUrl,
       emailDeliveryReady,
       emailProviderConfigured,
+      required,
       supabaseConfigured: supabase.configured,
     }),
   };
