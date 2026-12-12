@@ -13,6 +13,13 @@ export {
 export { composeCanonicalContactSheet } from './server/contactSheet';
 export { renderCanonicalBrowserImages } from './server/canonicalBrowserRenderer';
 export {
+  applyServerWatermark,
+  getServerWatermarkPlacement,
+  requiresServerWatermark,
+  SERVER_WATERMARK_OPACITY,
+  SERVER_WATERMARK_WIDTH_PERCENT,
+} from './server/serverWatermark';
+export {
   getRenderArtifactId,
   readRenderArtifact,
   removeRenderArtifactsForStudioDocument,
