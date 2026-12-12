@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react';
-import { FolderPlus, LayoutGrid, Loader2, Maximize2, Minus, Plus, SlidersHorizontal } from 'lucide-react';
+import { FolderPlus, LayoutGrid, Maximize2, Minus, Plus, SlidersHorizontal } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -335,7 +335,7 @@ export function DeskOverviewSurface(props: DeskOverviewSurfaceProps) {
         <summary>{sourceStatusSummary}</summary>
         <ul>{sourceStatusDetails.map((source) => <li key={source.id}><strong>{source.label}</strong><span>{source.failure?.message ?? sourcePhaseLabel[source.phase] ?? 'Status unavailable'}</span></li>)}</ul>
       </details> : null}
-      {props.isLoading && !props.workItemsCount ? <div className={styles.emptyDesk}><div className={styles.emptyDeskInner}><Loader2 className="animate-spin" aria-hidden="true" /><strong>Preparing your desk</strong></div></div> : props.workItemsCount ? <><div
+      {props.isLoading && !props.workItemsCount ? null : props.workItemsCount ? <><div
         id="desk-world-viewport"
         ref={props.workGridRef}
         className={styles.workGrid}

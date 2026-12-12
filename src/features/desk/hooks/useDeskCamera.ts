@@ -310,6 +310,19 @@ export function useDeskCamera({
     setCameraMode('custom');
   }, [cancelCameraAnimation, commitCamera, live, setCameraMode]);
 
+  // The camera owns where the Desk looks. The viewport clips overflow, but the
+  // browser still scrolls it to show a focused element (keyboard focus, find
+  // in page), which would shift the world under the camera. Fold any such
+  // scroll into the camera instead and keep the viewport at its origin.
+  const onScroll = useCallback((event: ReactUIEvent<HTMLDivElement>) => {
+    const node = event.currentTarget;
+    const delta = { x: node.scrollLeft, y: node.scrollTop };
+    if (delta.x === 0 && delta.y === 0) return;
+    node.scrollLeft = 0;
+    node.scrollTop = 0;
+    panByScreen(delta);
+  }, [panByScreen]);
+
   const edgePan = useCallback((point: ClientSpatialPoint, elapsedMs: number) => {
     const node = viewportRef.current;
     if (!node) return false;
@@ -423,6 +436,6 @@ export function useDeskCamera({
     edgePan,
     capture,
     restore,
-    onScroll: () => undefined,
+    onScroll,
   };
 }

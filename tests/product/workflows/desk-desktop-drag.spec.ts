@@ -515,8 +515,7 @@ for (const width of [390, 1280]) test(`returns to the same Desk after a Library 
     target.deskReturnWaits = [];
     new MutationObserver((records) => {
       for (const record of records) for (const node of record.addedNodes) {
-        if (node.nodeType === 1 && ((node as Element).tagName === 'MAIN' || Boolean((node as Element).querySelector('main')))
-          && node.textContent?.includes('Restoring the workspace saved for this account')) target.deskReturnWaits.push('restore');
+        if (node.nodeType === 1 && ((node as Element).matches('[data-workspace-restoring]') || Boolean((node as Element).querySelector('[data-workspace-restoring]')))) target.deskReturnWaits.push('restore');
       }
     }).observe(document.body, { childList: true, subtree: true });
   });

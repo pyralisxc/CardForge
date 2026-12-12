@@ -13,6 +13,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
+import { EnvironmentArrivalSkeleton, WORKSPACE_ARRIVAL_COPY } from '@/features/app-shell/client/environment';
 import { CardForgeWorkspaceState } from '@/components/ui/cardforge-presentation';
 import { useToast } from '@/components/ui/use-toast';
 
@@ -179,14 +180,22 @@ export function AccountProjectWorkspaceBoundary({
     }
   };
 
+  if (readyScope !== persistenceScope && !error) {
+    // The same frame the route fallback and the Desk arrival show, so opening
+    // the account reads as one loading screen rather than three in a row.
+    return (
+      <main data-workspace-restoring aria-busy="true" role="status" aria-label="Preparing CardForge Desk" className="relative min-h-screen bg-[var(--cf-canvas)] text-[var(--cf-text)]">
+        <EnvironmentArrivalSkeleton {...WORKSPACE_ARRIVAL_COPY} />
+      </main>
+    );
+  }
+
   if (readyScope !== persistenceScope) {
     return (
       <main className="grid min-h-screen place-items-center bg-[var(--cf-canvas)] px-5 py-12 text-[var(--cf-text)]">
         <CardForgeWorkspaceState
-          state={error ? 'error' : 'loading'}
-          message={error
-            ? 'CardForge could not finish preparing this account workspace. Try again before editing.'
-            : 'Restoring the workspace saved for this account before opening your Desk and Library.'}
+          state="error"
+          message="CardForge could not finish preparing this account workspace. Try again before editing."
           className="grid min-h-0 w-full max-w-md place-items-center text-center"
         />
         {error ? (

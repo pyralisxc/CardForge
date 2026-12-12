@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 
-import { EnvironmentArrivalSkeleton } from '@/features/app-shell/client/environment';
+import { EnvironmentArrivalSkeleton, WORKSPACE_ARRIVAL_COPY } from '@/features/app-shell/client/environment';
 import { readActiveMotionProfile } from '@/shared/motion';
 import type { DeskArrivalPhase } from '../model/deskArrival';
 import styles from './Desk.module.css';
@@ -32,7 +32,7 @@ export function DeskArrivalOverlay({ phase }: { phase: DeskArrivalPhase }) {
       aria-hidden={ready || undefined}
     >
       <div className={styles.environmentArrivalFrame}>
-        <EnvironmentArrivalSkeleton label="Opening your Desk" detail="Gathering your work and workspace settings." />
+        <EnvironmentArrivalSkeleton {...WORKSPACE_ARRIVAL_COPY} />
       </div>
       <span className={styles.environmentArrivalChip}>Arranging your Desk</span>
     </div>

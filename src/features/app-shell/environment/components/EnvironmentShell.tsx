@@ -110,6 +110,10 @@ export function EnvironmentShell({ ariaLabel, brand, viewer, zones, activeZone, 
         data-focus-depth={presentation.focusDepth}
         data-presentation-mode={presentation.mode}
         data-has-persistent-status
+        // The shell is a fixed frame: its columns never scroll sideways. The
+        // browser still scrolls a clipped box to reveal a focused control,
+        // which shifts the whole header; undo that so layout stays the owner.
+        onScroll={(event) => { if (event.currentTarget.scrollLeft !== 0) event.currentTarget.scrollLeft = 0; }}
       >
         <EnvironmentNavigation zones={zones} activeZone={activeZone} brand={brand} onActiveZoneNavigate={onActiveZoneNavigate} onNavigateAway={onNavigateAway} pendingZoneHref={pendingZoneHref} mobilePersistent />
         <div ref={commandStackRef} className={styles.commandStack}>

@@ -166,3 +166,24 @@ test.describe('Desk motion smoothness', () => {
     }
   });
 });
+
+test('@golden keyboard focus on an off-screen Set moves the Desk camera, not a hidden scroll', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await seedGuestScaleWorkspace(page, 100, { additionalSets: 24 });
+  await page.goto('/account', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('[data-desk-arrival-phase="ready"]')).toBeVisible();
+  const viewport = page.locator('[data-desk-viewport]');
+  await expect(viewport).toHaveAttribute('data-ready', 'true');
+  for (let step = 0; step < 25; step += 1) await viewport.dispatchEvent('wheel', { deltaY: -40, ctrlKey: true });
+  await page.waitForTimeout(400);
+  const sets = page.getByRole('button', { name: /^(Select|Selected) / });
+  const last = sets.last();
+  await last.evaluate((node) => (node as HTMLElement).focus());
+  await page.waitForTimeout(300);
+  // The camera stays the only owner of where the Desk looks.
+  expect(await viewport.evaluate((node) => ({ left: node.scrollLeft, top: node.scrollTop }))).toEqual({ left: 0, top: 0 });
+  const tile = await last.boundingBox();
+  const frame = await viewport.boundingBox();
+  expect(tile && frame && tile.x + tile.width > frame.x && tile.x < frame.x + frame.width
+    && tile.y + tile.height > frame.y && tile.y < frame.y + frame.height).toBe(true);
+});
