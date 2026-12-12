@@ -28,6 +28,7 @@ import { getDeskSelectionLabel, type DeskOrganizationFacet, type DeskSourceFacet
 import type { DeskSavedView, DeskTagMatch, DeskViewId } from '../hooks/useDeskViewPreferences';
 import type { DeskWorldSize } from '../model/deskSpatialGeometry';
 import { DeskWorkObject } from './DeskWorkObject';
+import { useOverlayObstacle } from '@/shared/overlaySafeZones';
 import styles from './Desk.module.css';
 
 const sourcePhaseLabel: Record<string, string> = {
@@ -130,6 +131,9 @@ export function DeskOverviewSurface(props: DeskOverviewSurfaceProps) {
   const [renameFrom, setRenameFrom] = useState('');
   const [renameTo, setRenameTo] = useState('');
   const mobileFiltersRef = useRef<HTMLDetailsElement>(null);
+  const deskToolbarRef = useRef<HTMLDivElement>(null);
+  // The Desk's view and filter bar is the top edge of the Desk: Guide cards and toasts keep below it.
+  useOverlayObstacle(deskToolbarRef, 'top', !props.focusedItemId);
   const selectedWorkKey = props.selectedWorkItems.map((item) => item.id).toSorted().join('|');
   useEffect(() => {
     setIsOrganizingSelection(false);
@@ -198,7 +202,7 @@ export function DeskOverviewSurface(props: DeskOverviewSurfaceProps) {
     {props.tagFacets.length ? <MultiSelectionFilterMenu allLabel="All tags" ariaLabel="Filter Desk by tag" compactLabel="Tags" className={styles.sourceSelect} values={props.tagFilters} onChange={props.onTagFiltersChange} options={props.tagFacets.map((facet) => ({ value: facet.id, label: `${facet.label} · ${facet.count}` }))} /> : null}
     {props.tagFilters.length > 1 ? <SelectionFilterMenu allLabel="Any tag" ariaLabel="Choose tag matching" compactLabel="Tags" value={props.tagMatch} onChange={(value) => props.onTagMatchChange(value === 'all' ? 'all' : 'any')} options={[{ value: 'any', label: 'Any tag' }, { value: 'all', label: 'All tags' }]} /> : null}
     {props.savedViews.length ? <SelectionFilterMenu allLabel="Saved views" ariaLabel="Apply a saved Desk view" compactLabel="Saved" value="all" onChange={(value) => { if (value !== 'all') props.onApplySavedView(value); }} options={props.savedViews.map((view) => ({ value: view.id, label: view.name }))} /> : null}
-    <span className={styles.deskRestrictionLabel} aria-live="polite">{props.activeRestrictionsLabel}{props.updatesOnly ? ' · Updates to review' : ''}</span>
+    <span className="sr-only" aria-live="polite">{props.activeRestrictionsLabel}{props.updatesOnly ? ' · Updates to review' : ''}</span>
     {isSavingView ? <>
       <Input value={viewName} disabled={savingView} onChange={(event) => setViewName(event.target.value)} onKeyDown={(event) => {
         if (event.key === 'Enter') {
@@ -282,7 +286,7 @@ export function DeskOverviewSurface(props: DeskOverviewSurfaceProps) {
         <span>{props.preparationStatus.phase === 'preparing' ? props.preparationStatus.operation === 'remove' ? `Removing “${props.preparationStatus.name}” from Desk…` : `Preparing “${props.preparationStatus.name}” for Desk…` : props.preparationStatus.phase === 'ready' ? props.preparationStatus.operation === 'remove' ? `“${props.preparationStatus.name}” was removed from Desk. Your saved work stays in Library.` : `“${props.preparationStatus.name}” is ready on Desk.` : `Could not ${props.preparationStatus.operation === 'remove' ? 'remove' : 'prepare'} “${props.preparationStatus.name}”. ${props.preparationStatus.message ?? 'Your saved work is unchanged.'}`}</span>
         {props.preparationStatus.phase === 'preparing' ? <progress aria-label={`${props.preparationStatus.operation === 'remove' ? 'Removing' : 'Preparing'} ${props.preparationStatus.name}`} /> : <button type="button" onClick={props.onDismissPreparationStatus} aria-label="Dismiss Desk status">Dismiss</button>}
       </div> : null}
-      <div className={styles.deskToolbar} data-desk-toolbar>
+      <div ref={deskToolbarRef} className={styles.deskToolbar} data-desk-toolbar>
         <div className={styles.deskFilterRow} aria-label="Desk views and filters">{renderDeskFilters()}</div>
         <details ref={mobileFiltersRef} className={styles.mobileDeskFilters} data-mobile-desk-filters>
           <summary aria-label="Open Desk filters"><SlidersHorizontal aria-hidden="true" /><span>Filters</span><span className={styles.mobileDeskFilterSummary}>{props.activeRestrictionsLabel}{props.updatesOnly ? ' · Updates to review' : ''}</span></summary>
