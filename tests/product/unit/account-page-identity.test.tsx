@@ -16,7 +16,7 @@ vi.mock('@/features/account/server', async () => {
     resolveAccountSection: ({ requestedSection }: { requestedSection?: string }) => requestedSection ?? 'desk',
   };
 });
-vi.mock('@/features/app-shell/server', () => ({ CardForgeAppProviders: 'app-providers' }));
+vi.mock('@/features/app-shell/server', () => ({ CardForgeAppProviders: 'app-providers', EnvironmentArrivalSkeleton: 'arrival-skeleton', WORKSPACE_ARRIVAL_COPY: { label: 'Opening your Desk' } }));
 vi.mock('@/features/billing/server/productAccessPricePresentation', () => ({ getCurrentProductAccessPricePresentation: vi.fn() }));
 vi.mock('@/features/business-identity/server', () => ({ DEFAULT_BUSINESS_IDENTITY: {}, getCachedBusinessIdentity: async () => ({ brandName: 'CardForge', copyrightHolder: 'CardForge' }) }));
 vi.mock('@/features/contributor-access/server', () => ({ EMPTY_CONTRIBUTOR_ACCESS_SESSION_STATE: { projection: { active: false, scopes: [] } }, getCurrentContributorAccessSessionState: vi.fn(), hasContributionScope: () => false }));

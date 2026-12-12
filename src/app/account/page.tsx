@@ -12,7 +12,7 @@ import {
   resolveCardforgeEntitlementForAccess,
   resolveAccountSection,
 } from '@/features/account/server';
-import { CardForgeAppProviders } from '@/features/app-shell/server';
+import { CardForgeAppProviders, EnvironmentArrivalSkeleton, WORKSPACE_ARRIVAL_COPY } from '@/features/app-shell/server';
 import { getCurrentProductAccessPricePresentation } from '@/features/billing/server/productAccessPricePresentation';
 import { DEFAULT_BUSINESS_IDENTITY, getCachedBusinessIdentity } from '@/features/business-identity/server';
 import {
@@ -212,7 +212,7 @@ export default async function AccountPage({
 
   return (
     <CardForgeAppProviders scope="shell">
-      <AccountProjectWorkspaceBoundary persistenceScope={persistenceScope} canUseProjectFiles={entitlement.capabilities.canUseProjectFiles}>
+      <AccountProjectWorkspaceBoundary persistenceScope={persistenceScope} canUseProjectFiles={entitlement.capabilities.canUseProjectFiles} loadingFallback={<EnvironmentArrivalSkeleton {...WORKSPACE_ARRIVAL_COPY} />}>
           <WorkspaceUpdatesBoundary scope={persistenceScope}>
           <GoogleDrivePreviewWarmupBoundary enabled={entitlement.isSignedIn}>
             {/* Desk, Library and Profile are siblings: switching slides across

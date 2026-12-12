@@ -13,7 +13,6 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
-import { EnvironmentArrivalSkeleton, WORKSPACE_ARRIVAL_COPY } from '@/features/app-shell/client/environment';
 import { CardForgeWorkspaceState } from '@/components/ui/cardforge-presentation';
 import { useToast } from '@/components/ui/use-toast';
 
@@ -53,6 +52,7 @@ export function AccountProjectWorkspaceBoundary({
   children,
   persistenceScope,
   canUseProjectFiles,
+  loadingFallback = null,
 }: AccountProjectWorkspaceBoundaryProps) {
   const { toast } = useToast();
   const [readyScope, setReadyScope] = useState<string | null>(null);
@@ -185,7 +185,7 @@ export function AccountProjectWorkspaceBoundary({
     // the account reads as one loading screen rather than three in a row.
     return (
       <main data-workspace-restoring aria-busy="true" role="status" aria-label="Preparing CardForge Desk" className="relative min-h-screen bg-[var(--cf-canvas)] text-[var(--cf-text)]">
-        <EnvironmentArrivalSkeleton {...WORKSPACE_ARRIVAL_COPY} />
+        {loadingFallback}
       </main>
     );
   }
