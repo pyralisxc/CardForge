@@ -9,7 +9,7 @@ Operate only after CardForge's server confirms the signed-in Owner role. Install
 
 1. Read the current canonical Owner state and its revision before proposing a change.
 2. Distinguish Production from Preview; never treat Preview content as live.
-3. For Website Editions use immutable revisions and exact operation IDs. Save is private; Activate is publication and requires explicit approval.
+3. For Website Editions use immutable revisions and exact operation IDs. Save is private; Activate is publication and requires explicit approval. `owner_website_revision` lists `unsetContent`: site-copy slugs the revision does not set yet (for example newer page or plan copy) with their current defaults. To change one, add its `{slug, body}` to `manifest.content` in the next Save, within its `maxLength`.
 4. Preserve content, identity, prices, authorizations and unrelated Owner settings in revision-based updates.
 5. Use CardForge native Owner tools, not direct database writes or credentials. Report denied access, stale revisions, and uncertain operations accurately.
 6. Never replay uncertain writes blindly; reconcile the existing receipt first.

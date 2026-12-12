@@ -1,5 +1,6 @@
 import { SignUp } from '@clerk/nextjs';
 import Link from 'next/link';
+import { unstable_rethrow } from 'next/navigation';
 
 import { PlanChoiceGrid } from '@/features/mcp-usage/client/plans';
 import {
@@ -12,6 +13,10 @@ import {
   getSafeLocalReturnPath,
   isClerkServerConfigPresent,
 } from '@/infrastructure/auth/clerk';
+import {
+  createSiteContentMap,
+  getCachedAllSiteContentBlocks,
+} from '@/features/public-site/server';
 import { createPageMetadata } from '@/shared/siteMetadata';
 import { cardforgeClerkAppearance } from '@/features/account/client/appearance';
 
@@ -48,10 +53,17 @@ export default async function SignUpPage({
 
   const params = await searchParams;
   const fallbackRedirectUrl = getSafeLocalReturnPath(params.redirect_url);
-  const [basePlans, productAccessPrices] = await Promise.all([
+  const [basePlans, productAccessPrices, contentBlocks] = await Promise.all([
     getMcpAllowances(),
     getCurrentProductAccessPricePresentation(),
+    // Sign-up must stay usable when Owner copy cannot be read, so fall back to the compiled defaults.
+    getCachedAllSiteContentBlocks().catch((error: unknown) => {
+      unstable_rethrow(error);
+      console.error('Unable to load sign-up page copy; using compiled defaults.', error);
+      return [];
+    }),
   ]);
+  const content = createSiteContentMap(contentBlocks);
   const plans = applyProductAccessPricePresentation(basePlans, productAccessPrices);
   const selectedPlanKey = (() => {
     const intent = new URL(fallbackRedirectUrl, 'https://cardforge.local').searchParams.get('intent');
@@ -64,13 +76,13 @@ export default async function SignUpPage({
       <div className="mx-auto max-w-7xl">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <Link href="/" className="font-[var(--font-cardforge-spectral)] text-2xl font-semibold text-[var(--cf-text)]">CardForge Studio</Link>
-          <Link href="/account" prefetch={false} className="inline-flex min-h-11 items-center border border-[var(--cf-border-strong)] px-5 font-bold text-[var(--cf-accent-text)] hover:border-[var(--cf-accent)]">Open Desk without an account</Link>
+          <Link href="/account" prefetch={false} className="inline-flex min-h-11 items-center border border-[var(--cf-border-strong)] px-5 font-bold text-[var(--cf-accent-text)] hover:border-[var(--cf-accent)]" data-site-content-slug="auth.sign-up.guest-action">{content['auth.sign-up.guest-action']}</Link>
         </div>
         <div className="mt-8 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,28rem)]">
           <div className="max-w-2xl pt-2">
-            <p className="text-sm font-semibold uppercase tracking-[0.16em] text-[var(--cf-accent)]">Account setup</p>
-            <h1 className="mt-2 font-[var(--font-cardforge-spectral)] text-4xl font-semibold text-[var(--cf-text-strong)] md:text-5xl">Create in seconds. Add the plan that fits how you make.</h1>
-            <p className="mt-4 max-w-xl text-base leading-7 text-[var(--cf-text-muted)]">Your account keeps your plan, billing, agent access from ChatGPT or Claude, and private agent workspace together. The Studio still opens instantly, and your everyday projects remain on this device unless you choose to export or share them.</p>
+            <p data-site-content-slug="auth.sign-up.eyebrow" className="text-sm font-semibold uppercase tracking-[0.16em] text-[var(--cf-accent)]">{content['auth.sign-up.eyebrow']}</p>
+            <h1 data-site-content-slug="auth.sign-up.heading" className="mt-2 font-[var(--font-cardforge-spectral)] text-4xl font-semibold text-[var(--cf-text-strong)] md:text-5xl">{content['auth.sign-up.heading']}</h1>
+            <p data-site-content-slug="auth.sign-up.body" className="mt-4 max-w-xl text-base leading-7 text-[var(--cf-text-muted)]">{content['auth.sign-up.body']}</p>
           </div>
           <div id="create-account" className="grid justify-items-center">
             {selectedPlan ? (
@@ -80,7 +92,7 @@ export default async function SignUpPage({
                   <p className="font-[var(--font-cardforge-spectral)] text-2xl font-semibold text-[var(--cf-text-strong)]">{selectedPlan.displayName}</p>
                   <p className="font-semibold text-[var(--cf-accent-text)]">{selectedPlan.priceLabel} <span className="text-xs font-normal text-[var(--cf-text-subtle)]">{selectedPlan.priceNote}</span></p>
                 </div>
-                <p className="mt-2 text-sm leading-6 text-[var(--cf-text-muted)]">Create the account first. You will return directly to Plan &amp; billing to confirm the choice before Stripe Checkout opens.</p>
+                <p data-site-content-slug="auth.sign-up.selected-plan-note" className="mt-2 text-sm leading-6 text-[var(--cf-text-muted)]">{content['auth.sign-up.selected-plan-note']}</p>
               </div>
             ) : null}
             <SignUp
@@ -92,14 +104,15 @@ export default async function SignUpPage({
           </div>
         </div>
         <section aria-labelledby="signup-plans-heading" className="mt-12 border-t border-[var(--cf-border)] pt-10">
-          <p className="text-sm font-semibold uppercase tracking-[0.16em] text-[var(--cf-accent)]">Plans</p>
-          <h2 id="signup-plans-heading" className="mt-2 font-[var(--font-cardforge-spectral)] text-3xl font-semibold text-[var(--cf-text-strong)] md:text-4xl">See exactly what each plan gives you</h2>
-          <p className="mt-3 mb-6 max-w-3xl text-base leading-7 text-[var(--cf-text-muted)]">Compare clean finished exports and portable CardForge project files with monthly agent actions and private working space.</p>
+          <p data-site-content-slug="auth.sign-up.plans.eyebrow" className="text-sm font-semibold uppercase tracking-[0.16em] text-[var(--cf-accent)]">{content['auth.sign-up.plans.eyebrow']}</p>
+          <h2 data-site-content-slug="auth.sign-up.plans.heading" id="signup-plans-heading" className="mt-2 font-[var(--font-cardforge-spectral)] text-3xl font-semibold text-[var(--cf-text-strong)] md:text-4xl">{content['auth.sign-up.plans.heading']}</h2>
+          <p data-site-content-slug="auth.sign-up.plans.body" className="mt-3 mb-6 max-w-3xl text-base leading-7 text-[var(--cf-text-muted)]">{content['auth.sign-up.plans.body']}</p>
           <PlanChoiceGrid
             plans={plans}
             creatorHref="/sign-up?redirect_url=%2Faccount%3Fintent%3Dcreator%23account-and-billing#create-account"
             designerHref="/sign-up?redirect_url=%2Faccount%3Fintent%3Ddesigner%23account-and-billing#create-account"
             featuredPlanKey={selectedPlanKey ?? undefined}
+            limitsNote={{ text: content['plans.beta.limits-note'], siteContentSlug: 'plans.beta.limits-note' }}
           />
         </section>
       </div>

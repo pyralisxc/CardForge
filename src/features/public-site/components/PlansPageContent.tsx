@@ -40,10 +40,10 @@ export function PlansPageContent({ plans }: { plans: McpAllowance[] }) {
           </p>
           <div className="mt-7 flex flex-wrap gap-3">
             <Link href="/account" prefetch={false} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--public-radius)] bg-[var(--public-brass)] px-5 font-bold text-[var(--public-obsidian)] hover:bg-[#f0bd58]">
-              Open Desk free <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              <span data-site-content-slug="plans.hero.primary-action">{siteContent['plans.hero.primary-action']}</span> <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
-            <Link href="/account?section=profile&utility=billing#account-and-billing" prefetch={false} className="inline-flex min-h-11 items-center justify-center border border-[var(--public-border)] px-5 font-bold text-[var(--public-ivory)] hover:border-[var(--public-brass)]">
-              View your plan
+            <Link data-site-content-slug="plans.hero.secondary-action" href="/account?section=profile&utility=billing#account-and-billing" prefetch={false} className="inline-flex min-h-11 items-center justify-center border border-[var(--public-border)] px-5 font-bold text-[var(--public-ivory)] hover:border-[var(--public-brass)]">
+              {siteContent['plans.hero.secondary-action']}
             </Link>
           </div>
         </div>
@@ -53,7 +53,7 @@ export function PlansPageContent({ plans }: { plans: McpAllowance[] }) {
         <div className="mx-auto max-w-7xl">
           <h2 data-site-content-slug="plans.compare.heading" id="plans-comparison-heading" className="font-[var(--public-font-display)] text-3xl font-semibold md:text-4xl">{siteContent['plans.compare.heading']}</h2>
           <p data-site-content-slug="plans.compare.body" className="mt-3 mb-7 max-w-3xl text-base leading-7 text-[var(--public-muted-text)]">{siteContent['plans.compare.body']}</p>
-          <AccountAwarePlanGrid plans={plans} />
+          <AccountAwarePlanGrid plans={plans} limitsNote={{ text: siteContent['plans.beta.limits-note'], siteContentSlug: 'plans.beta.limits-note' }} />
           <p data-site-content-slug="plans.beta.note" className="mt-5 max-w-4xl border-l-2 border-[var(--public-brass)] pl-4 text-sm leading-6 text-[var(--public-muted-text)]">{siteContent['plans.beta.note']}</p>
         </div>
       </section>

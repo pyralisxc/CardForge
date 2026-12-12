@@ -34,6 +34,15 @@ const defaultPlanHref = (planKey: McpUsagePlanKey): string => {
   return '/contact?kind=business';
 };
 
+/** Shown wherever public site copy is unavailable, such as inside the account area. */
+export const DEFAULT_PLAN_LIMITS_NOTE = "During the beta, the ChatGPT and Claude action and online storage figures in each plan's details are guides, not hard limits. You are never charged extra for going over them.";
+
+/** Public pages pass Owner-edited copy and its site-content slug so the Owner editor can target it. */
+export interface PlanLimitsNote {
+  text: string;
+  siteContentSlug?: string;
+}
+
 export function PlanChoiceGrid({
   plans,
   currentPlanKey,
@@ -42,6 +51,7 @@ export function PlanChoiceGrid({
   accessAlreadyActive = false,
   hasSubscription = false,
   featuredPlanKey = 'creator',
+  limitsNote,
 }: {
   plans: McpAllowance[];
   currentPlanKey?: McpUsagePlanKey;
@@ -52,6 +62,7 @@ export function PlanChoiceGrid({
   /** Signed-in account pays for a plan: other paid cards offer Upgrade or Switch instead of a new checkout. */
   hasSubscription?: boolean;
   featuredPlanKey?: McpUsagePlanKey;
+  limitsNote?: PlanLimitsNote;
 }) {
   return (
     <>
@@ -112,8 +123,8 @@ export function PlanChoiceGrid({
         );
       })}
       </div>
-      <p className="mt-3 text-xs leading-5 text-[var(--cf-text-subtle)]">
-        During the beta, the ChatGPT and Claude action and online storage figures in each plan's details are guides, not hard limits. You are never charged extra for going over them.
+      <p data-site-content-slug={limitsNote?.siteContentSlug} className="mt-3 text-xs leading-5 text-[var(--cf-text-subtle)]">
+        {limitsNote?.text ?? DEFAULT_PLAN_LIMITS_NOTE}
       </p>
     </>
   );
