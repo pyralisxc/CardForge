@@ -19,6 +19,7 @@ import {
 import { ExperienceSettingsStoreError } from '@/features/experience-settings/server';
 import { RoadmapStoreError } from '@/features/roadmap/server';
 import { WebsiteEditionStoreError } from '@/features/public-site/server/websiteEditionStore';
+import { RateLimitExceededError, RateLimitUnavailableError } from '@/infrastructure/security/abuseProtection';
 import { describeAgentBoundaryFailure } from '@/shared/boundaryFailure';
 
 const isSafeOwnerMcpError = (error: unknown): error is Error => (
@@ -39,6 +40,8 @@ const isSafeOwnerMcpError = (error: unknown): error is Error => (
   || error instanceof WebsiteEditionStoreError
   || error instanceof ExperienceSettingsStoreError
   || error instanceof RoadmapStoreError
+  || error instanceof RateLimitExceededError
+  || error instanceof RateLimitUnavailableError
 );
 
 export const createOwnerMcpToolError = (error: unknown) => {

@@ -2,6 +2,7 @@ import { verifyClerkToken } from '@clerk/mcp-tools/next';
 import { auth } from '@clerk/nextjs/server';
 import { withMcpAuth } from 'mcp-handler';
 
+import { rejectUnlistedOwnerOAuthClient } from '@/features/owner/server/mcpOwnerClientPolicy';
 import { cardForgeOwnerMcpHandler } from '@/features/owner/server/mcpOwnerServer';
 
 export const dynamic = 'force-dynamic';
@@ -20,4 +21,8 @@ const authenticatedHandler = withMcpAuth(
   },
 );
 
-export { authenticatedHandler as GET, authenticatedHandler as POST };
+const ownerHandler = async (request: Request): Promise<Response> => (
+  await rejectUnlistedOwnerOAuthClient() ?? authenticatedHandler(request)
+);
+
+export { ownerHandler as GET, ownerHandler as POST };

@@ -1,3 +1,5 @@
+import { withRenderCapacity, type RenderCapacityRequest } from './renderCapacity';
+
 interface CanonicalBrowserImage {
   subjectId: string;
   bytes: Buffer;
@@ -47,11 +49,14 @@ export const renderCanonicalBrowserImages = async ({
   renderUrl,
   selector,
   expectedCount,
+  capacity,
 }: {
   publicOrigin: string;
   renderUrl: string;
   selector: string;
   expectedCount: number;
+  /** Who the render is for and how many may run at once; a full renderer refuses rather than queues. */
+  capacity: RenderCapacityRequest;
 }): Promise<CanonicalBrowserImage[]> => {
   if (!Number.isInteger(expectedCount) || expectedCount < 1 || expectedCount > 12) {
     throw new Error('CardForge canonical browser rendering requires between 1 and 12 expected images.');
@@ -60,37 +65,39 @@ export const renderCanonicalBrowserImages = async ({
     throw new Error('CardForge refused to render an untrusted preview URL.');
   }
 
-  const browser = await launchCanonicalBrowser();
-  try {
-    const page = await browser.newPage();
-    await page.goto(renderUrl, {
-      waitUntil: 'domcontentloaded',
-      timeout: RENDER_TIMEOUT_MS,
-    });
-    await page.waitForFunction(
-      ({ targetSelector, count }) => {
-        const elements = Array.from(document.querySelectorAll<HTMLImageElement>(targetSelector));
-        return elements.length >= count && elements.slice(0, count).every((element) => (
-          element.src.startsWith('data:image/png;base64,')
-        ));
-      },
-      { timeout: RENDER_TIMEOUT_MS },
-      { targetSelector: selector, count: expectedCount },
-    );
-    const images = await page.$$eval(selector, (elements, count) => (
-      elements.slice(0, count as number).map((element, index) => {
-        const image = element as HTMLImageElement;
-        return {
-          subjectId: image.dataset.cardId || image.dataset.templateId || String(index),
-          dataUrl: image.src,
-        };
-      })
-    ), expectedCount);
-    return images.map((image) => ({
-      subjectId: image.subjectId,
-      bytes: decodePngDataUrl(image.dataUrl),
-    }));
-  } finally {
-    await browser.close();
-  }
+  return withRenderCapacity(capacity, async () => {
+    const browser = await launchCanonicalBrowser();
+    try {
+      const page = await browser.newPage();
+      await page.goto(renderUrl, {
+        waitUntil: 'domcontentloaded',
+        timeout: RENDER_TIMEOUT_MS,
+      });
+      await page.waitForFunction(
+        ({ targetSelector, count }) => {
+          const elements = Array.from(document.querySelectorAll<HTMLImageElement>(targetSelector));
+          return elements.length >= count && elements.slice(0, count).every((element) => (
+            element.src.startsWith('data:image/png;base64,')
+          ));
+        },
+        { timeout: RENDER_TIMEOUT_MS },
+        { targetSelector: selector, count: expectedCount },
+      );
+      const images = await page.$$eval(selector, (elements, count) => (
+        elements.slice(0, count as number).map((element, index) => {
+          const image = element as HTMLImageElement;
+          return {
+            subjectId: image.dataset.cardId || image.dataset.templateId || String(index),
+            dataUrl: image.src,
+          };
+        })
+      ), expectedCount);
+      return images.map((image) => ({
+        subjectId: image.subjectId,
+        bytes: decodePngDataUrl(image.dataUrl),
+      }));
+    } finally {
+      await browser.close();
+    }
+  });
 };

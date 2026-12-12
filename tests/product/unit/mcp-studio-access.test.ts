@@ -21,7 +21,8 @@ vi.mock('@/features/studio-documents/server/studioDocumentStore', () => ({
   getStudioDocument: vi.fn(),
   listStudioDocuments: vi.fn(),
 }));
-vi.mock('@/features/mcp-usage/server', () => ({
+vi.mock('@/features/mcp-usage/server', async (original) => ({
+  ...await original<object>(),
   observeMcpToolExecution: ({ execute }: { execute: () => Promise<unknown> }) => execute(),
 }));
 
