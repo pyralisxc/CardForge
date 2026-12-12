@@ -5,6 +5,8 @@ const h = vi.hoisted(() => ({
   discover: vi.fn(),
   collect: vi.fn(),
   checkoutCreate: vi.fn(),
+  checkoutList: vi.fn(),
+  checkoutExpire: vi.fn(),
   customerCreate: vi.fn(),
   customerUpdate: vi.fn(),
   portalCreate: vi.fn(),
@@ -13,7 +15,7 @@ const h = vi.hoisted(() => ({
 vi.mock('@clerk/nextjs/server', () => ({ currentUser: async () => h.user, auth: async () => ({ userId: h.user?.id ?? null }) }));
 vi.mock('@/features/account/server', () => ({ isClerkAuthConfigured: () => true }));
 vi.mock('stripe', () => ({
-  default: class { customers = { create: h.customerCreate, update: h.customerUpdate }; checkout = { sessions: { create: h.checkoutCreate } }; billingPortal = { sessions: { create: h.portalCreate } }; },
+  default: class { customers = { create: h.customerCreate, update: h.customerUpdate }; checkout = { sessions: { create: h.checkoutCreate, list: h.checkoutList, expire: h.checkoutExpire } }; billingPortal = { sessions: { create: h.portalCreate } }; },
 }));
 vi.mock('@/features/billing/server', async () => ({
   ...await vi.importActual<object>('@/features/billing/lib/billing'),
@@ -43,7 +45,9 @@ beforeEach(() => {
   process.env.NEXT_PUBLIC_APP_URL = 'https://cardforge.example';
   h.user = { id: 'user_1', emailAddresses: [{ emailAddress: 'ada@example.test' }], primaryEmailAddress: { emailAddress: 'ada@example.test' }, privateMetadata: {} };
   h.discover.mockResolvedValue(facts([], []));
-  h.checkoutCreate.mockResolvedValue({ url: 'https://checkout.stripe.test/s' });
+  h.checkoutCreate.mockResolvedValue({ id: 'cs_new', status: 'open', url: 'https://checkout.stripe.test/s' });
+  h.checkoutList.mockResolvedValue({ data: [{ id: 'cs_new', status: 'open', metadata: { billingPurpose: 'product_access' } }] });
+  h.checkoutExpire.mockResolvedValue({});
   h.customerCreate.mockResolvedValue({ id: 'cus_new' });
   h.customerUpdate.mockResolvedValue({ id: 'cus_new' });
   h.portalCreate.mockResolvedValue({ url: 'https://billing.stripe.test/p' });
@@ -66,6 +70,34 @@ describe('product checkout for an account with existing billing', () => {
     const keys = h.customerCreate.mock.calls.map((call) => call[1].idempotencyKey);
     expect(new Set(keys).size).toBe(1);
     expect(h.checkoutCreate.mock.calls.map((call) => call[0].customer)).toEqual(['cus_new', 'cus_new']);
+  });
+
+  it('expires any other open plan checkout for the account so only the newest can be paid', async () => {
+    h.checkoutList.mockResolvedValue({ data: [
+      { id: 'cs_new', status: 'open', metadata: { billingPurpose: 'product_access' } },
+      { id: 'cs_other_tab', status: 'open', metadata: { billingPurpose: 'product_access' } },
+      { id: 'cs_support', status: 'open', metadata: { billingPurpose: 'creator_support' } },
+    ] });
+    const response = await post(checkout, { offering: 'designer_pass' });
+    expect(response.status).toBe(200);
+    expect(h.checkoutList).toHaveBeenCalledWith({ customer: 'cus_new', status: 'open', limit: 20 });
+    expect(h.checkoutExpire.mock.calls).toEqual([['cs_other_tab']]);
+  });
+
+  it('recreates a replayed session that a later checkout already expired', async () => {
+    h.checkoutCreate
+      .mockResolvedValueOnce({ id: 'cs_replayed_old', status: 'open', url: 'https://checkout.stripe.test/old' })
+      .mockResolvedValueOnce({ id: 'cs_fresh', status: 'open', url: 'https://checkout.stripe.test/fresh' });
+    h.checkoutList.mockResolvedValue({ data: [{ id: 'cs_newer_tab', status: 'open', metadata: { billingPurpose: 'product_access' } }] });
+    const body = await json(await post(checkout, { offering: 'creator_pass' }));
+    expect(body.url).toBe('https://checkout.stripe.test/fresh');
+    expect(h.checkoutCreate.mock.calls[1][1].idempotencyKey).toMatch(/-after-/);
+    expect(h.checkoutExpire.mock.calls).toEqual([['cs_newer_tab']]);
+  });
+
+  it('still returns the new checkout when open sessions cannot be listed', async () => {
+    h.checkoutList.mockRejectedValue(new Error('Stripe unavailable'));
+    expect((await post(checkout, { offering: 'creator_pass' })).status).toBe(200);
   });
 
   it('reuses a known customer without creating another', async () => {

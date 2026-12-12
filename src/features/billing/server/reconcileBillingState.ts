@@ -169,7 +169,7 @@ export async function reconcileBillingState() {
     // still-unmapped active subscription could be missed while processing an old cancellation.
     for (const subscriptionId of mappedSubscriptionIds) {
       const outcome = await syncSubscriptionAccess(subscriptionId, stripe);
-      if (outcome === 'unchanged') unchanged += 1;
+      if (outcome === 'unchanged' || outcome === 'account_missing') unchanged += 1;
       else repaired += 1;
     }
 

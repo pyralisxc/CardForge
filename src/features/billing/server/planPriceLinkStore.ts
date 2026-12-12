@@ -10,10 +10,15 @@ type LinkRow = {
 };
 
 /**
- * Reads owner-chosen plan links. Never throws: a missing table or database
- * returns no links, so billing falls back to the env price IDs it uses today.
+ * Reads owner-chosen plan links. A missing table or database returns no links,
+ * so billing falls back to the env price IDs. Any other read failure returns no
+ * links for presentation, but throws when `strict`: deciding what a paid
+ * subscription is worth must never treat an unreadable catalog as "no plan".
  */
-export const getPlanPriceLinks = async (mode: StripeMode | null): Promise<PlanPriceLink[]> => {
+export const getPlanPriceLinks = async (
+  mode: StripeMode | null,
+  { strict = false }: { strict?: boolean } = {},
+): Promise<PlanPriceLink[]> => {
   if (!mode) return [];
   const supabase = getSupabaseServerClient();
   if (!supabase) return [];
@@ -22,7 +27,9 @@ export const getPlanPriceLinks = async (mode: StripeMode | null): Promise<PlanPr
     .select('plan_key,stripe_mode,stripe_price_id,is_active,sort_order')
     .eq('stripe_mode', mode);
   if (error) {
-    if ((error as { code?: string }).code !== 'PGRST205') console.error('Failed to load plan price links:', error);
+    if ((error as { code?: string }).code === 'PGRST205') return [];
+    console.error('Failed to load plan price links:', error);
+    if (strict) throw new Error('The plan price catalog could not be read.');
     return [];
   }
   return ((data ?? []) as LinkRow[]).map((row) => ({

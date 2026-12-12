@@ -99,6 +99,33 @@ describe('accountEntitlement', () => {
     });
   });
 
+  it('keeps a past_due Stripe plan only until its payment grace ends, then shows Free', () => {
+    const privateMetadata = {
+      cardforgeAccess: 'paid',
+      cardforgeCommercialPlan: 'designer',
+      cardforgeOwnerCommercialPlan: 'free',
+      cardforgePaidPlan: 'designer',
+      cardforgeStripeCustomerId: 'cus_due',
+      cardforgeStripeSubscriptionId: 'sub_due',
+      cardforgeStripeGraceEndsAt: '2026-12-15T00:00:00.000Z',
+    };
+    const read = (now: string) => resolveAccountEntitlement({
+      authConfigured: true, isSignedIn: true, emailAddresses: ['due@example.com'], privateMetadata, env: {}, now,
+    });
+    expect(read('2026-12-14T23:59:59.000Z')).toMatchObject({ accessMode: 'paid', commercialPlan: 'designer', canExportClean: true });
+    expect(read('2026-12-15T00:00:00.000Z')).toMatchObject({ accessMode: 'free', commercialPlan: 'free', paidPlan: null, canExportClean: false });
+  });
+
+  it('keeps an owner grant when the Stripe grace ends', () => {
+    expect(resolveAccountEntitlement({
+      authConfigured: true, isSignedIn: true, emailAddresses: ['due@example.com'], env: {}, now: '2026-12-20T00:00:00.000Z',
+      privateMetadata: {
+        cardforgeAccess: 'paid', cardforgeCommercialPlan: 'designer', cardforgeOwnerCommercialPlan: 'creator',
+        cardforgePaidPlan: 'designer', cardforgeStripeGraceEndsAt: '2026-12-15T00:00:00.000Z',
+      },
+    })).toMatchObject({ accessMode: 'paid', commercialPlan: 'creator' });
+  });
+
   it('keeps beta paid metadata active until the private metadata expiration date', () => {
     expect(resolveAccountAccessMode({
       authConfigured: true,
