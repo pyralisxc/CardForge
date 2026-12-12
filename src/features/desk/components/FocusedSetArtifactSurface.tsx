@@ -34,6 +34,7 @@ import { useSetSpatialCamera, type SetCameraSnapshot } from '../hooks/useSetSpat
 import { FocusedArtifactNavigator } from './FocusedArtifactNavigator';
 import { FocusedArtifactWorkspace } from '@/features/artifact-edit/client';
 import { notifyGuideUse } from '@/features/guide/client';
+import { useOverlayObstacle } from '@/shared/overlaySafeZones';
 import styles from './Desk.module.css';
 
 interface FocusedSetArtifactSurfaceProps {
@@ -130,6 +131,8 @@ const TOUCH_AMBIGUITY_DISTANCE = 7;
 const TOUCH_CLARITY_SEPARATION = 44;
 const DOUBLE_TAP_INTERVAL = 360;
 const DOUBLE_TAP_DISTANCE = 28;
+// Fit Work never shrinks cards below a readable thumbnail; larger Sets scroll instead.
+const FIT_WORK_MINIMUM_CARD_SCREEN_WIDTH = 64;
 
 const identityFor = (setId: string, card: DisplayCard): ArtifactIdentity => ({
   artifactId: card.uniqueId,
@@ -182,6 +185,7 @@ export function FocusedSetArtifactSurface({
   const redoStackRef = useRef<SpatialHistoryEntry[]>([]);
   const edgePanFrameRef = useRef<number | null>(null);
   const edgePanLastTimeRef = useRef<number | null>(null);
+  const cameraControlsRef = useRef<HTMLDivElement | null>(null);
   const [viewportSize, setViewportSize] = useState({ width: 900, height: 520 });
   const [dragPreview, setDragPreview] = useState<Record<string, ArtifactPosition>>({});
   const [templateDragPreview, setTemplateDragPreview] = useState<Record<string, ArtifactPosition>>({});
@@ -290,6 +294,7 @@ export function FocusedSetArtifactSurface({
     viewportWidth: viewportSize.width,
     viewportHeight: viewportSize.height,
     includeGroupLabels: organization.arrangement !== 'manual' && organization.groupBy !== 'none',
+    minimumEntryScreenWidth: FIT_WORK_MINIMUM_CARD_SCREEN_WIDTH,
   }), [layout, sceneLayout, templateLayout, organization.arrangement, organization.groupBy, viewportSize.height, viewportSize.width]);
   const wholeFrame = useMemo(() => getFocusedArtifactFrame({
     layout: sceneLayout,
@@ -309,6 +314,8 @@ export function FocusedSetArtifactSurface({
   }), [layout, viewportSize.height, viewportSize.width, visibleSelectionEntries]);
   const artifactFocusId = session.focusPath.artifactId;
   const focusedEntry = artifactFocusId ? entryById.get(artifactFocusId) ?? null : null;
+  // The zoom / Fit / Selection / Whole Set / Cards strip is the Set's bottom edge while the Set is in view.
+  useOverlayObstacle(cameraControlsRef, 'bottom', !focusedEntry);
 
   const stopEdgePan = useCallback(() => {
     if (edgePanFrameRef.current !== null) cancelAnimationFrame(edgePanFrameRef.current);
@@ -1093,7 +1100,7 @@ export function FocusedSetArtifactSurface({
         width: `${camera.minimapViewport.width * 100}%`,
         height: `${camera.minimapViewport.height * 100}%`,
       }} /></button> : null}
-      <div className={styles.cameraControls} data-set-view-controls data-camera-mode={camera.mode} aria-label="Artifact view controls">
+      <div ref={cameraControlsRef} className={styles.cameraControls} data-set-view-controls data-camera-mode={camera.mode} aria-label="Artifact view controls">
         <Button type="button" size="icon" variant="ghost" disabled={camera.relativeZoom <= 1.0001} onClick={() => camera.changeZoom(camera.camera.zoom - camera.fitZoom * 0.15)} aria-label="Zoom out"><Minus aria-hidden="true" /></Button>
         <span aria-live="polite">{Math.round(camera.relativeZoom * 100)}%</span>
         <Button type="button" size="icon" variant="ghost" onClick={() => camera.changeZoom(camera.camera.zoom + camera.fitZoom * 0.15)} aria-label="Zoom in"><Plus aria-hidden="true" /></Button>

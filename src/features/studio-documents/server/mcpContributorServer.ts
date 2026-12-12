@@ -1,5 +1,6 @@
 import { createMcpHandler } from 'mcp-handler';
 
+import { applyAgentToolLimits } from './mcpAgentLimits';
 import { CARDFORGE_MCP_CONTRACT_VERSION } from './mcpContractVersion';
 import { registerCampaignDraftTools } from './mcpCampaignDraftTools';
 import { registerContributorDraftTools } from './mcpContributorDraftTools';
@@ -26,13 +27,13 @@ export type { McpStudioAccess } from './mcpStudioAccess';
 /** `extraTools` lets the app route add tools owned by other features (e.g. Roadmap editing from `owner`) without a feature dependency cycle. */
 export const createCardForgeContributorMcpHandler = (extraTools: ReadonlyArray<(options: ContributorMcpToolOptions) => void> = []) => createMcpHandler(
   (server) => {
-    const options = {
+    const options = applyAgentToolLimits({
       server,
       publicOrigin: publicOrigin(),
       getAccess: getMcpStudioAccess,
       getReadAccess: getMcpStudioReadAccess,
       toolError: createMcpToolError,
-    };
+    });
     registerPipelineHandoffTool(options);
     registerPipelineTools(options);
     registerPipelinePreviewDiscoveryTool(options);

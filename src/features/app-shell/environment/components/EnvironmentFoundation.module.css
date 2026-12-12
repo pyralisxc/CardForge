@@ -225,6 +225,11 @@
   place-items: center;
 }
 
+/* From tablet width up the zone rail carries the brand; the top bar's copy is for phones, where the rail is hidden. */
+@media (min-width: 768px) {
+  .mobileBrand { display: none; }
+}
+
 .commandActions {
   display: flex;
   align-items: center;
@@ -786,8 +791,11 @@
 .status {
   display: inline-flex;
   min-width: 0;
+  flex: 0 0 auto;
   align-items: center;
   gap: 0.35rem;
+  /* One line per status: at tablet widths labels used to wrap to two lines. The row scrolls instead. */
+  white-space: nowrap;
   color: var(--cf-text-muted);
   font-size: 0.7rem;
 }
@@ -977,7 +985,11 @@
   flex: 1 1 auto;
   align-items: center;
   gap: 1rem;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
+
+.statusItems::-webkit-scrollbar { display: none; }
 
 .selectionDock {
   display: flex;

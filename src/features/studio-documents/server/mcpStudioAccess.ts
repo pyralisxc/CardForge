@@ -12,6 +12,7 @@ import {
   type ContributorAccessProjection,
   type ContributorScope,
 } from '@/features/contributor-access/server';
+import { memoizeForAgentToolCall } from '@/features/mcp-usage/server';
 import type { StudioAgentAccess } from './studioAgentAccess';
 
 export interface McpStudioAccess extends StudioAgentAccess {
@@ -20,12 +21,17 @@ export interface McpStudioAccess extends StudioAgentAccess {
   scopes: ContributorScope[];
 }
 
-export const getMcpStudioAccess = async (): Promise<McpStudioAccess> => {
+/** The OAuth-linked CardForge account, resolved once per agent tool call. */
+const getMcpOAuthAccount = () => memoizeForAgentToolCall('mcp-oauth-account', async () => {
   const clerkAuth = await auth({ acceptsToken: 'oauth_token' });
   if (!clerkAuth.userId) {
     throw new AccountToolAccessError('A linked CardForge account is required.', 401);
   }
-  const account = await getAccountToolAccessForUserId(clerkAuth.userId);
+  return getAccountToolAccessForUserId(clerkAuth.userId);
+});
+
+export const getMcpStudioAccess = async (): Promise<McpStudioAccess> => {
+  const account = await getMcpOAuthAccount();
   const contribution = await getContributorCapabilities(account);
   return {
     ...account,
@@ -37,9 +43,7 @@ export const getMcpStudioAccess = async (): Promise<McpStudioAccess> => {
 
 /** OAuth/account/profile inspection without the mutation enrollment path. */
 export const getMcpStudioReadAccess = async (): Promise<McpStudioAccess> => {
-  const clerkAuth = await auth({ acceptsToken: 'oauth_token' });
-  if (!clerkAuth.userId) throw new AccountToolAccessError('A linked CardForge account is required.', 401);
-  const account = await getAccountToolAccessForUserId(clerkAuth.userId);
+  const account = await getMcpOAuthAccount();
   const contribution = await readContributorCapabilities(account);
   return { ...account, contribution, isContributor: contribution.active, scopes: [...contribution.scopes] };
 };

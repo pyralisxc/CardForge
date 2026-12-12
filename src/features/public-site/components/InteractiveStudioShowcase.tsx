@@ -9,7 +9,7 @@ import {
   type SiteMediaAsset,
 } from '@/features/public-site/model/siteMedia';
 import { getSiteMediaFrameAspectRatio, ResponsiveSiteMediaImage } from './ResponsiveSiteMediaImage';
-import { createLegacyHomepageShowcaseStages, type HomepageShowcaseStage } from '../model/homepageShowcaseStages';
+import { createLegacyHomepageShowcaseStages, type HomepageShowcaseStage, type HomepageShowcaseView } from '../model/homepageShowcaseStages';
 import {
   createDefaultHomepageShowcaseExamples,
   type HomepageShowcaseExample,
@@ -24,6 +24,16 @@ import { useBrandPresentation } from '@/features/brand-presentation/client';
 
 type FinishedSetComponent = ComponentType<{ example: HomepageShowcaseExample }>;
 
+const screenshotWidthClasses = (media: SiteMediaAsset): string => `${{
+  compact: 'max-w-[84%]',
+  standard: 'max-w-[92%]',
+  large: 'max-w-full',
+}[media.presentation.mobileSize]} ${{
+  compact: 'md:max-w-3xl',
+  standard: 'md:max-w-5xl',
+  large: 'md:max-w-full',
+}[media.presentation.desktopSize]}`;
+
 function StudioScreenshot({
   media,
 }: {
@@ -33,19 +43,9 @@ function StudioScreenshot({
   const width = media.width ?? 1600;
   const height = media.height ?? 1200;
   const frameAspectRatio = getSiteMediaFrameAspectRatio(media.presentation);
-  const mobileWidthClass = {
-    compact: 'max-w-[84%]',
-    standard: 'max-w-[92%]',
-    large: 'max-w-full',
-  }[media.presentation.mobileSize];
-  const desktopWidthClass = {
-    compact: 'md:max-w-3xl',
-    standard: 'md:max-w-5xl',
-    large: 'md:max-w-full',
-  }[media.presentation.desktopSize];
   return (
     <div
-      className={`mx-auto rounded-[var(--public-radius)] border border-[#3b2b19] bg-[#070707] ${frameAspectRatio ? 'overflow-hidden' : 'max-h-[46rem] overflow-y-auto'} ${mobileWidthClass} ${desktopWidthClass}`}
+      className={`mx-auto w-full rounded-[var(--public-radius)] border border-[#3b2b19] bg-[#070707] ${frameAspectRatio ? 'overflow-hidden' : 'max-h-[46rem] overflow-y-auto'} ${screenshotWidthClasses(media)}`}
       tabIndex={frameAspectRatio ? undefined : 0}
       aria-label={frameAspectRatio ? alt : `${alt} Scroll to see the entire screenshot.`}
     >
@@ -68,6 +68,17 @@ function StudioScreenshot({
       )}
     </div>
   );
+}
+
+/**
+ * An empty box the size a screenshot will take, from its published frame or dimensions. Every walkthrough
+ * screenshot gets one in the same grid cell as the live panel, so the panel always reserves the tallest
+ * screenshot's height and the page no longer jumps when the walkthrough advances. No image is loaded for it.
+ */
+function ScreenshotSizer({ media }: { media: SiteMediaAsset }) {
+  const frameAspectRatio = getSiteMediaFrameAspectRatio(media.presentation);
+  return <div aria-hidden="true" className={`invisible mx-auto w-full border border-transparent ${frameAspectRatio ? '' : 'max-h-[46rem]'} ${screenshotWidthClasses(media)}`}
+    style={{ gridArea: '1 / 1', aspectRatio: frameAspectRatio ?? `${media.width ?? 1600} / ${media.height ?? 1200}` }} />;
 }
 
 export function InteractiveStudioShowcase({
@@ -103,11 +114,14 @@ export function InteractiveStudioShowcase({
   const currentViews = currentStage.kind === 'screenshots' ? (currentStage.views ?? []) : [];
   const selectedView = currentViews[activeView] ?? currentViews[0];
   const legacyMedia = [layoutMedia, generatorSingleMedia, generatorBulkMedia];
-  const selectedMedia = selectedView
-    ? mediaAssets.find((asset) => asset.slot === selectedView.mediaSlot)
-      ?? legacyMedia.find((asset) => asset.slot === selectedView.mediaSlot)
-      ?? getDefaultSiteMedia(selectedView.mediaSlot)
-    : null;
+  const mediaForSlot = (slot: HomepageShowcaseView['mediaSlot']) => mediaAssets.find((asset) => asset.slot === slot)
+    ?? legacyMedia.find((asset) => asset.slot === slot)
+    ?? getDefaultSiteMedia(slot);
+  const selectedMedia = selectedView ? mediaForSlot(selectedView.mediaSlot) : null;
+  // Every screenshot the walkthrough can show, for reserving the tallest one's height.
+  const walkthroughMedia = [...new Map(stages.flatMap((stage) => stage.kind === 'screenshots' ? stage.views ?? [] : [])
+    .map((view) => [view.mediaSlot, mediaForSlot(view.mediaSlot)] as const)).values()]
+    .filter((media) => Boolean(getSiteMediaDisplaySrc(media)));
 
   useEffect(() => {
     const media = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -154,7 +168,7 @@ export function InteractiveStudioShowcase({
     <section
       id="interactive-showcase"
       aria-labelledby="interactive-showcase-heading"
-      className="cardforge-public-deferred-section scroll-mt-6 border-b border-[var(--public-border)] bg-[var(--public-charcoal)] px-5 py-10 md:px-8 md:py-14"
+      className="cardforge-public-deferred-section scroll-mt-6 border-b border-[var(--public-border)] bg-[var(--public-charcoal)] px-3 py-10 sm:px-5 md:px-8 md:py-14"
     >
       <div className="mx-auto max-w-7xl">
         <div className="max-w-3xl">
@@ -176,7 +190,7 @@ export function InteractiveStudioShowcase({
               <span className="h-2.5 w-2.5 rounded-full bg-[#78965b]" aria-hidden="true" />
               <strong className="ml-1 font-[var(--public-font-display)] text-base text-[var(--public-ivory)]">{brand.brandName}</strong>
             </div>
-            <div role="tablist" aria-label="CardForge product walkthrough" className="flex max-w-full gap-1 overflow-x-auto rounded-[var(--public-radius)] border border-[#3b2b19] bg-[#0f0c08] p-1">
+            <div role="tablist" aria-label="CardForge product walkthrough" className="flex max-w-full flex-wrap gap-1 rounded-[var(--public-radius)] border border-[#3b2b19] bg-[#0f0c08] p-1 lg:flex-nowrap lg:overflow-x-auto lg:[scrollbar-width:none] lg:[&::-webkit-scrollbar]:hidden">
               {stages.map((stage, index) => {
                 const Icon = stage.kind === 'rendered-set' ? Layers3 : Images;
                 return (
@@ -219,7 +233,7 @@ export function InteractiveStudioShowcase({
           ) : currentStage.kind === 'rendered-set' ? (
             <div className="border-b border-[#302315] bg-[#100d09] px-3 py-3">
               <p className="sr-only">Choose a demonstration set</p>
-              <div className="flex gap-2 overflow-x-auto pb-1">
+              <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 {visibleExamples.map((candidate, index) => (
                   <button key={candidate.slug} type="button" aria-pressed={activeExample === index}
                     onClick={() => setActiveExample(index)}
@@ -233,7 +247,9 @@ export function InteractiveStudioShowcase({
           ) : null}
 
           <div id={panelId} role="tabpanel" aria-labelledby={`showcase-tab-${activeStage}`}
-            className="bg-[radial-gradient(circle_at_top,#2a1a0c_0%,#11100d_45%,#090806_100%)] p-3 sm:p-5">
+            className="grid grid-cols-[minmax(0,1fr)] bg-[radial-gradient(circle_at_top,#2a1a0c_0%,#11100d_45%,#090806_100%)] p-1.5 sm:p-5">
+            {walkthroughMedia.map((media) => <ScreenshotSizer key={media.slot} media={media} />)}
+            <div className="min-w-0 self-center" style={{ gridArea: '1 / 1' }}>
             {currentStage.kind === 'screenshots' ? (
               selectedMedia && getSiteMediaDisplaySrc(selectedMedia)
                 ? <StudioScreenshot media={selectedMedia} />
@@ -249,6 +265,7 @@ export function InteractiveStudioShowcase({
                 Preparing the finished-set preview…
               </div>
             )}
+            </div>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--public-border)] bg-[var(--public-surface)] px-4 py-3 text-base text-[var(--public-muted-text)]">
             <span>{(currentStage.kind === 'rendered-set'

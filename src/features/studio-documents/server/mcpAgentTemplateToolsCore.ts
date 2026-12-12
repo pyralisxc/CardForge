@@ -263,6 +263,7 @@ export const registerAgentTemplateTools = ({
           ownerUserId: access.user.id,
           document,
           publicOrigin,
+          canExportClean: access.entitlement.capabilities.canExportClean,
         });
         const openInStudioUrl = `${publicOrigin}/studio?document=${encodeURIComponent(document.id)}&revision=${document.revision}`;
         const structuredContent = {

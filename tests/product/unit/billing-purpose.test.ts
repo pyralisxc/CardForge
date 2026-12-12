@@ -4,8 +4,10 @@ import {
   canBillingPurposeUpdateProductEntitlement,
   classifyBillingPurpose,
   classifySubscriptionBillingPurpose,
+  listPaidProductSubscriptionIds,
   resolveCurrentProductEntitlement,
 } from '@/features/billing/lib/billingPurpose';
+import { getPastDueGraceEndsAt, PAST_DUE_GRACE_DAYS } from '@/features/billing/lib/billing';
 
 const prices = {
   creatorPassPriceId: 'price_creator_pass',
@@ -156,7 +158,7 @@ describe('billing purpose classification', () => {
       current: ended,
       customerSubscriptions: [ended, active],
       prices,
-    })).toEqual({ action: 'paid', subscription: active });
+    })).toEqual({ action: 'paid', subscription: active, graceEndsAt: null });
     expect(resolveCurrentProductEntitlement({
       current: ended,
       customerSubscriptions: [ended],
@@ -181,5 +183,54 @@ describe('billing purpose classification', () => {
       customerSubscriptions: [current],
       prices,
     }).action).toBe('free');
+  });
+
+  describe('past_due payment grace', () => {
+    const periodStart = Date.parse('2026-12-01T00:00:00Z') / 1000;
+    const pastDue = (id = 'sub_due', offering = 'creator_pass', price = 'price_creator_pass') => ({
+      id,
+      status: 'past_due',
+      metadata: { clerkUserId: 'user_123', billingPurpose: 'product_access', billingOffering: offering },
+      items: { data: [{ current_period_start: periodStart, price: { id: price, unit_amount: 1000, currency: 'usd' } }] },
+    });
+
+    it('keeps paid access for PAST_DUE_GRACE_DAYS from the failed renewal and names when it ends', () => {
+      const current = pastDue();
+      const resolution = resolveCurrentProductEntitlement({
+        current, customerSubscriptions: [current], prices, now: new Date('2026-12-05T00:00:00Z'),
+      });
+      expect(PAST_DUE_GRACE_DAYS).toBe(14);
+      expect(resolution).toEqual({ action: 'paid', subscription: current, graceEndsAt: '2026-12-15T00:00:00.000Z' });
+    });
+
+    it('drops to Free once the grace has run out, even while Stripe leaves it past_due', () => {
+      const current = pastDue();
+      expect(resolveCurrentProductEntitlement({
+        current, customerSubscriptions: [current], prices, now: new Date('2026-12-15T00:00:01Z'),
+      })).toEqual({ action: 'free', subscription: current });
+    });
+
+    it('prefers a fully paid plan of the same tier over one on grace', () => {
+      const due = pastDue('sub_a_due');
+      const paid = { ...pastDue('sub_z_paid'), status: 'active' };
+      const resolution = resolveCurrentProductEntitlement({
+        current: due, customerSubscriptions: [due, paid], prices, now: new Date('2026-12-05T00:00:00Z'),
+      });
+      expect(resolution).toMatchObject({ action: 'paid', subscription: { id: 'sub_z_paid' }, graceEndsAt: null });
+    });
+
+    it('measures nothing when Stripe gave no period start', () => {
+      expect(getPastDueGraceEndsAt({ status: 'past_due', items: { data: [{}] } })).toBeNull();
+      expect(getPastDueGraceEndsAt({ status: 'active', items: { data: [{ current_period_start: periodStart }] } })).toBeNull();
+    });
+
+    it('lists every plan subscription that grants access so duplicates can be surfaced', () => {
+      const due = pastDue('sub_due');
+      const paid = { ...pastDue('sub_paid'), status: 'active' };
+      const ended = { ...pastDue('sub_ended'), status: 'canceled' };
+      expect(listPaidProductSubscriptionIds({
+        clerkUserId: 'user_123', subscriptions: [due, paid, ended], prices, now: new Date('2026-12-05T00:00:00Z'),
+      })).toEqual(['sub_due', 'sub_paid']);
+    });
   });
 });

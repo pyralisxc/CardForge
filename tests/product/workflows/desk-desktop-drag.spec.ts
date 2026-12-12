@@ -274,7 +274,7 @@ test.describe('Desk desktop spatial interaction', () => {
     await expect(page.getByText('Access', { exact: true })).toHaveCount(0);
     await expect(page.getByText('Connections', { exact: true })).toHaveCount(0);
     await expect(page.getByText('Security', { exact: true })).toHaveCount(0);
-    await expect(page.getByText('1 visible work', { exact: true })).toBeVisible();
+    await expect(page.getByText('Showing 1 item', { exact: true })).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Creative context', exact: true })).toHaveCount(0);
 
     const toolbar = page.locator('[data-desk-toolbar]');
@@ -439,14 +439,26 @@ test.describe('Desk desktop spatial interaction', () => {
       })).toBe(false);
     }
     await page.setViewportSize({ width: 929, height: 650 });
-    const tagInput = selectionActions.getByRole('textbox', { name: 'New tag name' });
-    await selectionActions.getByRole('button', { name: 'Remove', exact: true }).focus();
-    for (let index = 0; index < 4 && !await tagInput.evaluate((input) => input === document.activeElement); index += 1) await page.keyboard.press('Tab');
+    // A narrow desktop folds tagging (and whatever else does not fit) into the toolbar's More menu rather than
+    // clipping it; the menu stays keyboard-operable and keeps every action whole and on screen.
+    const moreSelectionActions = selectionActions.getByRole('button', { name: 'More selection actions', exact: true });
+    await moreSelectionActions.focus();
+    await page.keyboard.press('Enter');
+    const selectionActionPanel = page.getByRole('dialog', { name: 'More selection actions' });
+    await expect(selectionActionPanel).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Remove', exact: true })).toBeVisible();
+    const tagInput = selectionActionPanel.getByRole('textbox', { name: 'New tag name' });
+    for (let index = 0; index < 8 && !await tagInput.evaluate((input) => input === document.activeElement); index += 1) await page.keyboard.press('Tab');
     await expect(tagInput).toBeFocused();
+    await expect(tagInput).toBeInViewport({ ratio: 1 });
+    await expect(selectionActionPanel.getByRole('button', { name: 'Add tag', exact: true })).toBeInViewport({ ratio: 1 });
     await expect.poll(async () => {
-      const [bar, input] = await Promise.all([selectionActions.boundingBox(), tagInput.boundingBox()]);
-      return Boolean(bar && input && input.x >= bar.x - 1 && input.x + input.width <= bar.x + bar.width + 1);
+      const [panel, input] = await Promise.all([selectionActionPanel.boundingBox(), tagInput.boundingBox()]);
+      return Boolean(panel && input && input.x >= panel.x - 1 && input.x + input.width <= panel.x + panel.width + 1);
     }).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(selectionActionPanel).toHaveCount(0);
+    await expect(moreSelectionActions).toBeFocused();
     await page.getByRole('button', { name: 'Clear Artifact selection', exact: true }).click();
     await expect(artifact).toHaveAttribute('aria-pressed', 'false');
     await artifact.dblclick();

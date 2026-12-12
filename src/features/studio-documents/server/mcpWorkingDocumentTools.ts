@@ -242,6 +242,7 @@ export const registerWorkingDocumentTools = ({
           setId,
           cardIds,
           publicOrigin,
+          canExportClean: access.entitlement.capabilities.canExportClean,
         });
         return createRenderArtifactPreviewResult({
           artifacts: rendered.artifacts,

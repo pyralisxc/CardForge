@@ -178,9 +178,10 @@ export function TemplatePanelWorkspace({
       </div>
 
       <div className="cardforge-panel-workspace-menu flex-none bg-[var(--cf-editor-inset)]">
-        <div className="cardforge-panel-title-row flex h-9 items-center gap-2 border-b border-[var(--cf-editor-border)] px-2">
+        <div className="cardforge-panel-title-row flex min-h-9 items-center gap-2 border-b border-[var(--cf-editor-border)] px-2 py-1">
           <span className="shrink-0 text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--cf-accent-text)]">{title}</span>
-          {description ? <span className="min-w-0 flex-1 truncate text-[10px] text-[var(--cf-text-muted)]">{description}</span> : <span className="flex-1" />}
+          {/* Narrow side panes wrap the description to a second line instead of cutting it off. */}
+          {description ? <span className="line-clamp-2 min-w-0 flex-1 text-[10px] leading-tight text-[var(--cf-text-muted)]" title={description}>{description}</span> : <span className="flex-1" />}
           {onClose ? (
             <button
               type="button"
@@ -196,7 +197,8 @@ export function TemplatePanelWorkspace({
           <div
             role="toolbar"
             aria-label={`${title} sections`}
-            className="cardforge-panel-section-menu flex min-h-9 items-stretch overflow-x-auto border-b border-[var(--cf-editor-border)] px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            // Section tabs wrap to a second row in a narrow pane, so every label stays whole and reachable.
+            className="cardforge-panel-section-menu flex min-h-9 flex-wrap items-stretch border-b border-[var(--cf-editor-border)] px-1"
           >
             {sections.map((section) => {
               const active = section.id === activeSection?.id;

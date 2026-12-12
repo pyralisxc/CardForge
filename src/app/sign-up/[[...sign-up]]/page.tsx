@@ -13,6 +13,7 @@ import {
   isClerkServerConfigPresent,
 } from '@/infrastructure/auth/clerk';
 import { createPageMetadata } from '@/shared/siteMetadata';
+import { cardforgeClerkAppearance } from '@/features/account/client/appearance';
 
 export const metadata = createPageMetadata({
   title: 'Create a CardForge account',
@@ -83,6 +84,7 @@ export default async function SignUpPage({
               </div>
             ) : null}
             <SignUp
+              appearance={cardforgeClerkAppearance}
               fallbackRedirectUrl={fallbackRedirectUrl}
               signInFallbackRedirectUrl={fallbackRedirectUrl}
               signInUrl={createAuthRouteHref('/sign-in', fallbackRedirectUrl)}

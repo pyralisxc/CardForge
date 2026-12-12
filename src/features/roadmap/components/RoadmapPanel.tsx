@@ -327,7 +327,7 @@ export function RoadmapPanel({ isContributor, isOwner, canEditRoadmap, isSignedI
         <div className="border border-[var(--cf-border)] bg-[var(--cf-surface-inset)] p-4 md:p-5">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
             <div>
-              <h3 className="font-serif text-2xl text-[var(--cf-text-strong)]">Feature requests</h3>
+              <h3 className="font-[var(--cf-font-display)] text-2xl text-[var(--cf-text-strong)]">Feature requests</h3>
               <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--cf-text-muted)]">
                 Signed-in creators can suggest one focused improvement at a time and vote on the requests that matter most. Select your vote again to withdraw it, or select the other option to change it.
               </p>
@@ -352,7 +352,7 @@ export function RoadmapPanel({ isContributor, isOwner, canEditRoadmap, isSignedI
             <div className="self-start border border-[var(--cf-border)] bg-[var(--cf-canvas)] p-4">
             <div className="flex items-center justify-between gap-4">
               <div>
-                <h4 className="font-serif text-lg text-[var(--cf-text-strong)]">Add one request</h4>
+                <h4 className="font-[var(--cf-font-display)] text-lg text-[var(--cf-text-strong)]">Add one request</h4>
                 <p className="mt-2 text-sm leading-5 text-[var(--cf-text-muted)]">
                   Keep it small enough that people can vote yes or no quickly.
                 </p>
@@ -400,7 +400,7 @@ export function RoadmapPanel({ isContributor, isOwner, canEditRoadmap, isSignedI
 
           <div>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <h4 className="font-serif text-lg text-[var(--cf-text-strong)]">Vote the queue</h4>
+              <h4 className="font-[var(--cf-font-display)] text-lg text-[var(--cf-text-strong)]">Vote the queue</h4>
               <div className="grid grid-cols-2 gap-2 sm:flex">
                 {(Object.keys(sortLabels) as RoadmapSortMode[]).map((mode) => (
                   <button
@@ -448,7 +448,7 @@ export function RoadmapPanel({ isContributor, isOwner, canEditRoadmap, isSignedI
             <div className="flex items-start gap-3">
               <CalendarDays className="mt-1 h-5 w-5 text-[var(--cf-accent-strong)]" />
               <div>
-                <h3 className="font-serif text-2xl text-[var(--cf-text-strong)]">Service cost checkpoints</h3>
+                <h3 className="font-[var(--cf-font-display)] text-2xl text-[var(--cf-text-strong)]">Service cost checkpoints</h3>
                 <p className="mt-1 max-w-2xl text-sm leading-6 text-[var(--cf-text-muted)]">
                   Recorded provider prices and a {ROADMAP_OPERATING_COST_COVERAGE_MULTIPLIER}× income planning target. An item’s progress status does not establish whether the expense is current or planned.
                 </p>

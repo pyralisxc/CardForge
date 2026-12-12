@@ -148,3 +148,61 @@ export const METERED_MCP_TOOL_NAMES = new Set([
 ]);
 
 export const isMeteredMcpToolName = (toolName: string): boolean => METERED_MCP_TOOL_NAMES.has(toolName);
+/**
+ * Enforced agent (MCP) limits. This is the single place to change how much an
+ * assistant may do per plan. Monthly/daily allowances above are shown to people
+ * and recorded as observations; these hourly limits are enforced on every tool
+ * call. Owner has its own tier so Owner operations never share a Creator budget.
+ */
+export type AgentRateTier = McpUsagePlanKey | 'owner';
+
+export interface AgentRateLimits {
+  /** Weighted tool-call units per rolling hour, across every CardForge MCP endpoint. */
+  actionUnitsPerHour: number;
+  /** Uncached server-side canonical renders per rolling hour. */
+  uncachedRendersPerHour: number;
+  /** Studio Template draft creations and revisions per rolling hour. */
+  draftWritesPerHour: number;
+  /** Server-side Chromium renders one account may run at the same time. */
+  concurrentRenders: number;
+}
+
+export const AGENT_RATE_LIMITS: Record<AgentRateTier, AgentRateLimits> = {
+  free: { actionUnitsPerHour: 60, uncachedRendersPerHour: 10, draftWritesPerHour: 20, concurrentRenders: 1 },
+  creator: { actionUnitsPerHour: 300, uncachedRendersPerHour: 60, draftWritesPerHour: 60, concurrentRenders: 1 },
+  designer: { actionUnitsPerHour: 600, uncachedRendersPerHour: 120, draftWritesPerHour: 120, concurrentRenders: 2 },
+  enterprise: { actionUnitsPerHour: 1_200, uncachedRendersPerHour: 240, draftWritesPerHour: 240, concurrentRenders: 2 },
+  owner: { actionUnitsPerHour: 1_200, uncachedRendersPerHour: 240, draftWritesPerHour: 240, concurrentRenders: 2 },
+};
+
+/** Server-side Chromium renders allowed at once across all accounts. */
+export const AGENT_GLOBAL_CONCURRENT_RENDERS = 4;
+
+/** Tools that can start a server-side Chromium render cost more than ordinary reads and writes. */
+export const AGENT_RENDER_TOOL_WEIGHT = 5;
+export const AGENT_RENDER_TOOL_NAMES = new Set([
+  'export_saved_source',
+  'preview_card_set',
+  'preview_cards',
+  'preview_saved_source',
+  'preview_template_draft',
+]);
+
+export const agentToolWeight = (toolName: string): number => (
+  AGENT_RENDER_TOOL_NAMES.has(toolName) ? AGENT_RENDER_TOOL_WEIGHT : 1
+);
+
+export const resolveAgentRateTier = ({
+  accessMode,
+  isOwner,
+  paidPlan,
+}: {
+  accessMode?: AccessMode | null;
+  isOwner?: boolean | null;
+  paidPlan?: PaidPlan | null;
+}): AgentRateTier => {
+  if (isOwner === true) return 'owner';
+  return resolveMcpUsagePlanKey({ accessMode: accessMode ?? 'free', isOwner: false, paidPlan: paidPlan ?? null });
+};
+
+export const getAgentRateLimits = (tier: AgentRateTier): AgentRateLimits => AGENT_RATE_LIMITS[tier] ?? AGENT_RATE_LIMITS.free;

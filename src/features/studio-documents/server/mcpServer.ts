@@ -1,6 +1,7 @@
 import { registerOutputHandoffTools } from './mcpOutputHandoffTools';
 import { createMcpHandler } from 'mcp-handler';
 
+import { applyAgentToolLimits } from './mcpAgentLimits';
 import { registerAgentTemplateTools } from './mcpAgentTemplateTools';
 import { CARDFORGE_MCP_CONTRACT_VERSION } from './mcpContractVersion';
 import { registerEditableTemplateTools } from './mcpEditableTemplateTools';
@@ -15,13 +16,13 @@ const publicOrigin = () => (
 export const cardForgeMcpHandler = createMcpHandler(
   (server) => {
     registerCardForgePluginSkills(server);
-    const options = {
+    const options = applyAgentToolLimits({
       server,
       publicOrigin: publicOrigin(),
       getAccess: getMcpStudioAccess,
       getReadAccess: getMcpStudioReadAccess,
       toolError: createMcpToolError,
-    };
+    });
     registerAgentTemplateTools(options);
     registerOutputHandoffTools(options);
     registerEditableTemplateTools(options);
