@@ -28,6 +28,38 @@ describe('Project binary asset resolver', () => {
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:cardforge/asset-1');
   });
 
+  it('keeps an art URL open briefly after its last copy so the next copy paints it at once', async () => {
+    vi.useFakeTimers();
+    try {
+      const revokeObjectURL = vi.fn();
+      const resolver = createProjectBinaryAssetResolver({
+        loadBlob: async () => new Blob(['asset-bytes'], { type: 'image/png' }),
+        urlApi: { createObjectURL: vi.fn(() => 'blob:cardforge/held'), revokeObjectURL },
+        releaseGraceMs: 1_000,
+      });
+      const reference = `${BROWSER_PROJECT_ASSET_REFERENCE_PREFIX}${'c'.repeat(64)}`;
+      expect(resolver.peek(reference)).toBeUndefined();
+
+      const tileCopy = await resolver.acquire(reference);
+      expect(resolver.peek(reference)).toEqual({ url: 'blob:cardforge/held', mimeType: 'image/png' });
+      tileCopy.release();
+      expect(revokeObjectURL).not.toHaveBeenCalled();
+      expect(resolver.peek(reference)?.url).toBe('blob:cardforge/held');
+
+      const sceneCopy = await resolver.acquire(reference);
+      vi.advanceTimersByTime(2_000);
+      expect(revokeObjectURL).not.toHaveBeenCalled();
+      sceneCopy.release();
+      vi.advanceTimersByTime(999);
+      expect(revokeObjectURL).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(revokeObjectURL).toHaveBeenCalledWith('blob:cardforge/held');
+      expect(resolver.peek(reference)).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('loads a scoped browser Blob without exposing Base64 to the consumer', async () => {
     const { createScopedProjectBinaryAssetResolver } = await import('@/features/project/client/persistence-binaries');
     const readBlob = vi.fn(async () => new Blob(['scoped-bytes'], { type: 'image/webp' }));

@@ -12,7 +12,6 @@ export const isMotionPreference = (value: unknown): value is MotionPreference =>
   MOTION_PREFERENCES.some((preference) => preference === value)
 );
 
-export interface MotionSpring { stiffness: number; damping: number; mass: number }
 export type CubicBezier = readonly [number, number, number, number];
 
 export interface MotionProfile {
@@ -25,8 +24,6 @@ export interface MotionProfile {
   fadeMs: number;
   zoomInEase: CubicBezier;
   zoomOutEase: CubicBezier;
-  zoomInSpring: MotionSpring;
-  zoomOutSpring: MotionSpring;
 }
 
 export const ZOOM_IN_EASE: CubicBezier = [0.22, 1, 0.36, 1];
@@ -37,22 +34,16 @@ export const MOTION_PROFILES: Record<MotionProfileName, MotionProfile> = {
     name: 'cinematic', reduced: false,
     zoomInMs: 420, zoomOutMs: 320, acrossMs: 240, fadeMs: 160,
     zoomInEase: ZOOM_IN_EASE, zoomOutEase: ZOOM_OUT_EASE,
-    zoomInSpring: { stiffness: 170, damping: 26, mass: 1 },
-    zoomOutSpring: { stiffness: 230, damping: 30, mass: 1 },
   },
   snappy: {
     name: 'snappy', reduced: false,
     zoomInMs: 280, zoomOutMs: 220, acrossMs: 160, fadeMs: 120,
     zoomInEase: ZOOM_IN_EASE, zoomOutEase: ZOOM_OUT_EASE,
-    zoomInSpring: { stiffness: 260, damping: 32, mass: 0.9 },
-    zoomOutSpring: { stiffness: 340, damping: 36, mass: 0.9 },
   },
   reduced: {
     name: 'reduced', reduced: true,
     zoomInMs: 0, zoomOutMs: 0, acrossMs: 0, fadeMs: 120,
     zoomInEase: ZOOM_IN_EASE, zoomOutEase: ZOOM_OUT_EASE,
-    zoomInSpring: { stiffness: 340, damping: 36, mass: 0.9 },
-    zoomOutSpring: { stiffness: 340, damping: 36, mass: 0.9 },
   },
 };
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react';
-import { FolderPlus, LayoutGrid, Loader2, Maximize2, Minus, Plus, SlidersHorizontal } from 'lucide-react';
+import { FolderPlus, LayoutGrid, Maximize2, Minus, Plus, SlidersHorizontal } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -30,6 +30,7 @@ import type { DeskSavedView, DeskTagMatch, DeskViewId } from '../hooks/useDeskVi
 import type { DeskWorldSize } from '../model/deskSpatialGeometry';
 import { DeskWorkObject } from './DeskWorkObject';
 import { useOverlayObstacle } from '@/shared/overlaySafeZones';
+import { useLiveCameraFrame } from '@/shared/liveCamera';
 import styles from './Desk.module.css';
 
 const sourcePhaseLabel: Record<string, string> = {
@@ -133,6 +134,38 @@ export function DeskOverviewSurface(props: DeskOverviewSurfaceProps) {
   const [renameTo, setRenameTo] = useState('');
   const mobileFiltersRef = useRef<HTMLDetailsElement>(null);
   const deskToolbarRef = useRef<HTMLDivElement>(null);
+  const zoomLabelRef = useRef<HTMLSpanElement>(null);
+  const minimapViewportRef = useRef<HTMLSpanElement>(null);
+  // The camera paints itself: zoom and pan write the world transform, grid and
+  // labels here on every frame, and React re-renders only once the camera rests.
+  useLiveCameraFrame(props.camera.live, (camera) => {
+    const frame = props.camera.describeFrame(camera);
+    const viewport = props.workGridRef.current;
+    if (viewport) {
+      viewport.dataset.zoom = camera.zoom.toFixed(2);
+      viewport.dataset.relativeZoom = frame.relativeZoom.toFixed(2);
+      viewport.dataset.cameraX = camera.x.toFixed(2);
+      viewport.dataset.cameraY = camera.y.toFixed(2);
+      viewport.style.setProperty('--desk-grid-step', `${10 * camera.zoom}px`);
+      viewport.style.setProperty('--desk-grid-origin-x', `${frame.offsetX}px`);
+      viewport.style.setProperty('--desk-grid-origin-y', `${frame.offsetY}px`);
+    }
+    const world = props.workWorldRef.current;
+    if (world) {
+      world.style.transform = `translate(${frame.offsetX}px, ${frame.offsetY}px) scale(${camera.zoom})`;
+      world.style.setProperty('--desk-label-scale', String(getDeskLabelScale(camera.zoom)));
+    }
+    const label = zoomLabelRef.current;
+    const percent = `${Math.round(frame.relativeZoom * 100)}%`;
+    if (label && label.textContent !== percent) label.textContent = percent;
+    const minimap = minimapViewportRef.current;
+    if (minimap) {
+      minimap.style.left = `${frame.minimapViewport.left * 100}%`;
+      minimap.style.top = `${frame.minimapViewport.top * 100}%`;
+      minimap.style.width = `${frame.minimapViewport.width * 100}%`;
+      minimap.style.height = `${frame.minimapViewport.height * 100}%`;
+    }
+  });
   // The Desk's view and filter bar is the top edge of the Desk: Guide cards and toasts keep below it.
   useOverlayObstacle(deskToolbarRef, 'top', !props.focusedItemId);
   const selectedWorkKey = props.selectedWorkItems.map((item) => item.id).toSorted().join('|');
@@ -251,9 +284,9 @@ export function DeskOverviewSurface(props: DeskOverviewSurfaceProps) {
     </> : null}
   </>;
   const fullViewControls = <div className={`${styles.spatialControls} ${styles.fullSpatialControls}`} aria-label="Desk view controls">
-    <Button type="button" size="icon" variant="ghost" title="Zoom Desk out" disabled={!props.camera.canZoomOut} onClick={() => props.camera.changeZoom(props.camera.zoom - props.camera.fitZoom * 0.15)} aria-label="Zoom Desk out"><Minus aria-hidden="true" /></Button>
-    <span className={styles.contextZoom} aria-live="polite">{Math.round(props.camera.relativeZoom * 100)}%</span>
-    <Button type="button" size="icon" variant="ghost" title="Zoom Desk in" onClick={() => props.camera.changeZoom(props.camera.zoom + props.camera.fitZoom * 0.15)} aria-label="Zoom Desk in"><Plus aria-hidden="true" /></Button>
+    <Button type="button" size="icon" variant="ghost" title="Zoom Desk out" disabled={!props.camera.canZoomOut} onClick={() => props.camera.stepZoom(-1)} aria-label="Zoom Desk out"><Minus aria-hidden="true" /></Button>
+    <span ref={zoomLabelRef} className={styles.contextZoom} aria-live="polite" />
+    <Button type="button" size="icon" variant="ghost" title="Zoom Desk in" onClick={() => props.camera.stepZoom(1)} aria-label="Zoom Desk in"><Plus aria-hidden="true" /></Button>
     <Button type="button" size="sm" variant="ghost" aria-pressed={props.camera.mode === 'fit-work'} onClick={props.camera.fit}>Fit Work</Button>
     <Button type="button" size="sm" variant="ghost" disabled={!props.camera.hasSelectionTarget} aria-pressed={props.camera.mode === 'fit-selection'} onClick={props.camera.fitSelection}>Selection</Button>
     <Button type="button" size="sm" variant="ghost" aria-pressed={props.camera.mode === 'whole'} onClick={props.camera.whole}>Whole Desk</Button>
@@ -263,8 +296,8 @@ export function DeskOverviewSurface(props: DeskOverviewSurfaceProps) {
   const compactViewControls = <DropdownMenu modal={false}>
     <DropdownMenuTrigger asChild><Button type="button" size="sm" variant="ghost" aria-label="Desk view controls" title="Desk view controls"><Maximize2 aria-hidden="true" /><span>View</span></Button></DropdownMenuTrigger>
     <DropdownMenuContent align="end">
-      <DropdownMenuItem disabled={!props.camera.canZoomOut} onSelect={(event) => { event.preventDefault(); props.camera.changeZoom(props.camera.zoom - props.camera.fitZoom * 0.15); }}><Minus aria-hidden="true" />Zoom out · {Math.round(props.camera.relativeZoom * 100)}%</DropdownMenuItem>
-      <DropdownMenuItem onSelect={(event) => { event.preventDefault(); props.camera.changeZoom(props.camera.zoom + props.camera.fitZoom * 0.15); }}><Plus aria-hidden="true" />Zoom in</DropdownMenuItem>
+      <DropdownMenuItem disabled={!props.camera.canZoomOut} onSelect={(event) => { event.preventDefault(); props.camera.stepZoom(-1); }}><Minus aria-hidden="true" />Zoom out · {Math.round(props.camera.relativeZoom * 100)}%</DropdownMenuItem>
+      <DropdownMenuItem onSelect={(event) => { event.preventDefault(); props.camera.stepZoom(1); }}><Plus aria-hidden="true" />Zoom in</DropdownMenuItem>
       <DropdownMenuItem onSelect={(event) => { event.preventDefault(); props.camera.fit(); }}><Maximize2 aria-hidden="true" />Fit visible work</DropdownMenuItem>
       <DropdownMenuItem disabled={!props.camera.hasSelectionTarget} onSelect={(event) => { event.preventDefault(); props.camera.fitSelection(); }}>Fit selection</DropdownMenuItem>
       <DropdownMenuItem onSelect={(event) => { event.preventDefault(); props.camera.whole(); }}>Whole Desk</DropdownMenuItem>
@@ -302,7 +335,7 @@ export function DeskOverviewSurface(props: DeskOverviewSurfaceProps) {
         <summary>{sourceStatusSummary}</summary>
         <ul>{sourceStatusDetails.map((source) => <li key={source.id}><strong>{source.label}</strong><span>{source.failure?.message ?? sourcePhaseLabel[source.phase] ?? 'Status unavailable'}</span></li>)}</ul>
       </details> : null}
-      {props.isLoading && !props.workItemsCount ? <div className={styles.emptyDesk}><div className={styles.emptyDeskInner}><Loader2 className="animate-spin" aria-hidden="true" /><strong>Preparing your desk</strong></div></div> : props.workItemsCount ? <><div
+      {props.isLoading && !props.workItemsCount ? null : props.workItemsCount ? <><div
         id="desk-world-viewport"
         ref={props.workGridRef}
         className={styles.workGrid}
@@ -311,17 +344,8 @@ export function DeskOverviewSurface(props: DeskOverviewSurfaceProps) {
         data-focused={Boolean(props.focusedItemId)}
         data-ready={props.sceneReady || Boolean(props.focusedItemId)}
         aria-busy={!props.sceneReady && !props.focusedItemId}
-        data-zoom={props.camera.zoom.toFixed(2)}
-        data-relative-zoom={props.camera.relativeZoom.toFixed(2)}
         data-camera-mode={props.camera.mode}
-        data-camera-x={props.camera.x.toFixed(2)}
-        data-camera-y={props.camera.y.toFixed(2)}
         data-grid={props.showGrid}
-        style={{
-          '--desk-grid-step': `${10 * props.camera.zoom}px`,
-          '--desk-grid-origin-x': `${props.camera.offsetX}px`,
-          '--desk-grid-origin-y': `${props.camera.offsetY}px`,
-        } as CSSProperties}
         onScroll={props.camera.onScroll}
         onPointerDownCapture={props.camera.onPointerDownCapture}
         onPointerMoveCapture={props.camera.onPointerMoveCapture}
@@ -338,7 +362,7 @@ export function DeskOverviewSurface(props: DeskOverviewSurfaceProps) {
         aria-label={props.focusedItemId ? undefined : 'Desk viewport. Swipe or scroll to explore your spatial Desk.'}
       >
         <div className={styles.deskWorldSizer} data-focused={Boolean(props.focusedItemId)} style={{ width: props.camera.surfaceWidth, height: props.camera.surfaceHeight }}>
-          <div ref={props.workWorldRef} className={styles.deskWorld} data-desk-world data-focused={Boolean(props.focusedItemId)} style={{ width: props.worldSize.width, height: props.worldSize.height, transform: `translate(${props.camera.offsetX}px, ${props.camera.offsetY}px) scale(${props.camera.zoom})`, '--desk-label-scale': getDeskLabelScale(props.camera.zoom) } as CSSProperties}>
+          <div ref={props.workWorldRef} className={styles.deskWorld} data-desk-world data-focused={Boolean(props.focusedItemId)} style={{ width: props.worldSize.width, height: props.worldSize.height }}>
             {props.marquee ? <span className={styles.deskMarquee} aria-hidden="true" style={{ left: props.marquee.left, top: props.marquee.top, width: props.marquee.right - props.marquee.left, height: props.marquee.bottom - props.marquee.top } as CSSProperties} /> : null}
             {props.visibleWork.map((item) => {
               const featured = item.id === props.activeWorkId;
@@ -363,12 +387,7 @@ export function DeskOverviewSurface(props: DeskOverviewSurfaceProps) {
             y: (event.clientY - bounds.top) / Math.max(1, bounds.height),
           });
         }}
-      ><span style={{
-        left: `${props.camera.minimapViewport.left * 100}%`,
-        top: `${props.camera.minimapViewport.top * 100}%`,
-        width: `${props.camera.minimapViewport.width * 100}%`,
-        height: `${props.camera.minimapViewport.height * 100}%`,
-      }} /></button> : null}</> : <div className={styles.emptyDesk}><div className={styles.emptyDeskInner}>
+      ><span ref={minimapViewportRef} /></button> : null}</> : <div className={styles.emptyDesk}><div className={styles.emptyDeskInner}>
         <FolderPlus aria-hidden="true" />
         <strong>Your desk is ready</strong>
         <p className={styles.emptyCopy}>A Set keeps related cards together and gives them one shared look.</p>

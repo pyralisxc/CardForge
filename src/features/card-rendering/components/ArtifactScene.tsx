@@ -10,6 +10,7 @@ import { CardPreview } from './CardPreview';
 import { CardWatermarkOverlay } from './CardWatermarkOverlay';
 import { getTemplateAccent } from '../model/templateAccent';
 import { useMotionProfile } from '@/shared/useMotionProfile';
+import { onAnyCameraFrame } from '@/shared/liveCamera';
 import type { MotionProfile } from '@/shared/motion';
 
 type Depth = 'stack' | 'board' | 'focus' | 'edit';
@@ -38,6 +39,13 @@ interface Projection extends SceneSlot {
   clip: string;
   travelClip: string;
 }
+const sameProjection = (a: Projection, b: Projection) => {
+  for (const key of Object.keys(a) as (keyof Projection)[]) if (a[key] !== b[key]) return false;
+  return Object.keys(a).length === Object.keys(b).length;
+};
+const sameProjections = (a: readonly Projection[], b: readonly Projection[]) => (
+  a.length === b.length && a.every((item, index) => sameProjection(item, b[index]!))
+);
 // A rotated inline stack's DOMRect is an axis-aligned bounding box, not
 // Motion's unrotated width/top-left. Recover the pre-rotation box in the same
 // screen coordinates as scene projections, using the existing Desk zoom.
@@ -73,6 +81,17 @@ const SceneCardContent = memo(function SceneCardContent({ card, face, watermark,
 function isSameBox(a: Pick<Projection, 'x' | 'y' | 'width'>, b: Pick<Projection, 'x' | 'y' | 'width'>) {
   return Math.abs(a.x - b.x) < 1 && Math.abs(a.y - b.y) < 1 && Math.abs(a.width - b.width) < 1;
 }
+
+/**
+ * Cards travel on the same clock as the Set surface and the Desk around it
+ * (src/shared/spatialViewTransition.ts): one duration and curve per direction,
+ * so everything in a Set open or close lands in the same frame.
+ */
+const sceneTravel = (profile: MotionProfile, zoomingOut: boolean) => ({
+  type: 'tween' as const,
+  duration: (zoomingOut ? profile.zoomOutMs : profile.zoomInMs) / 1000,
+  ease: [...(zoomingOut ? profile.zoomOutEase : profile.zoomInEase)] as [number, number, number, number],
+});
 
 function SceneArtifactFrame({ item, origin, exitTo, immediate, motionProfile, zoomingOut, inlineSettled, travelPending, onFlip, onSettled }: {
   item: Projection;
@@ -134,7 +153,7 @@ function SceneArtifactFrame({ item, origin, exitTo, immediate, motionProfile, zo
     void controls.start({
       x: item.x, y: item.y, scale: item.width / RENDER_WIDTH,
       rotate: item.rotation, opacity: inlineSettled ? 0 : item.opacity,
-      transition: inlineSettled || immediate ? { duration: 0 } : { type: 'spring', ...(zoomingOut ? motionProfile.zoomOutSpring : motionProfile.zoomInSpring), opacity: { duration: motionProfile.fadeMs / 1000 } },
+      transition: inlineSettled || immediate ? { duration: 0 } : { ...sceneTravel(motionProfile, zoomingOut), opacity: { duration: motionProfile.fadeMs / 1000 } },
     });
   }, [controls, immediate, inlineSettled, item, motionProfile, onSettled, origin, travelPending, zoomingOut]);
   const present = useIsPresent();
@@ -143,12 +162,13 @@ function SceneArtifactFrame({ item, origin, exitTo, immediate, motionProfile, zo
   const travelling = !immediate && (!present || settledDepth !== item.depth);
   const template = getCardFaceTemplate(item.card, item.face);
   const screenScale = RENDER_WIDTH / item.width;
-  const previewScale = getCardPreviewLayout({
+  const previewLayout = getCardPreviewLayout({
     targetWidthPx: RENDER_WIDTH,
     aspectRatio: template.aspectRatio,
     canvas: getCardFaceCanvas(item.card, item.face),
     isPrintMode: false,
-  }).visualScale;
+  });
+  const previewScale = previewLayout.visualScale;
   const canOwnInlineFlip = item.width >= INLINE_FLIP_MIN_SCREEN_WIDTH;
   return <motion.div style={{ position: 'absolute', inset: 0, clipPath: travelling ? item.travelClip : item.clip, zIndex: priority[item.depth] * 100 + item.order }}>
     <motion.div
@@ -157,22 +177,28 @@ function SceneArtifactFrame({ item, origin, exitTo, immediate, motionProfile, zo
       data-scene-face={item.face}
       data-scene-template={template.id}
       data-scene-moving={travelling}
+      data-scene-painted-inline={inlineSettled ? 'true' : undefined}
       initial={{ x: origin.x, y: origin.y, scale: origin.width / RENDER_WIDTH, rotate: origin.rotation, opacity: 0 }}
       animate={controls}
       // Cards without a stack slot fold into the stack and dissolve on the way
       // instead of holding their board spot and fading in place.
-      exit={culled || immediate ? { opacity: 0, transition: { duration: 0 } } : { x: exitTo.x, y: exitTo.y, scale: exitTo.width / RENDER_WIDTH, rotate: exitTo.rotation, opacity: 0, transition: { type: 'spring', ...motionProfile.zoomOutSpring, opacity: { delay: motionProfile.zoomOutMs * 0.35 / 1000, duration: motionProfile.zoomOutMs * 0.55 / 1000 } } }}
+      exit={culled || immediate ? { opacity: 0, transition: { duration: 0 } } : { x: exitTo.x, y: exitTo.y, scale: exitTo.width / RENDER_WIDTH, rotate: exitTo.rotation, opacity: 0, transition: { ...sceneTravel(motionProfile, true), opacity: { delay: motionProfile.zoomOutMs * 0.35 / 1000, duration: motionProfile.zoomOutMs * 0.55 / 1000 } } }}
       onAnimationComplete={() => {
         if (holdSettle.current !== null) return;
         setSettledDepth(item.depth);
         onSettled(item.card.uniqueId, item.depth);
       }}
-      style={{ position: 'absolute', left: 0, top: 0, width: RENDER_WIDTH, visibility: inlineSettled ? 'hidden' : 'visible', transformOrigin: '0 0', filter: item.depth === 'board' ? undefined : 'drop-shadow(0 12px 18px rgb(0 0 0 / 24%))', '--artifact-hit-scale': screenScale / Math.max(previewScale, 0.001) } as React.CSSProperties}
+      style={{ position: 'absolute', left: 0, top: 0, width: RENDER_WIDTH, height: previewLayout.visualHeightPx, visibility: inlineSettled ? 'hidden' : 'visible', transformOrigin: '0 0', filter: item.depth === 'board' ? undefined : 'drop-shadow(0 12px 18px rgb(0 0 0 / 24%))', '--artifact-hit-scale': screenScale / Math.max(previewScale, 0.001) } as React.CSSProperties}
     >
-      {item.interactionOverlay && !inlineSettled
+      {/* One copy of a card on screen: once its slot paints the settled card
+          inline, this frame keeps only its box (for the next journey) and
+          drops its own copy. The art URL is shared, so the copy that takes
+          over paints at once. */}
+      {inlineSettled ? null : item.interactionOverlay
         ? <SceneCardContent card={item.card} face={item.face} watermark={item.watermark} interactionOverlay={item.interactionOverlay} />
         : <div aria-hidden="true" inert><SceneCardContent card={item.card} face={item.face} watermark={item.watermark} /></div>}
-      {item.depth !== 'stack' && !travelling ? <span data-artifact-template-border aria-hidden="true" style={{ position: 'absolute', inset: -3 * screenScale, border: `${2 * screenScale}px dashed ${getTemplateAccent(template.id ?? template.name)}`, borderRadius: 4 * screenScale, pointerEvents: 'none' }} /> : null}
+      {/* The Template border travels with the card, so it never blinks off and on around a move. */}
+      {item.depth !== 'stack' && !inlineSettled ? <span data-artifact-template-border aria-hidden="true" style={{ position: 'absolute', inset: -3 * screenScale, border: `${2 * screenScale}px dashed ${getTemplateAccent(template.id ?? template.name)}`, borderRadius: 4 * screenScale, pointerEvents: 'none' }} /> : null}
       {!inlineSettled && canOwnInlineFlip && item.flipLabel && item.opacity === 1 && hasCardBacking(item.card) ? <button
         type="button"
         onClick={() => onFlip(item.card.uniqueId, item.face === 'front' ? 'back' : 'front')}
@@ -209,6 +235,7 @@ export const ArtifactScene = forwardRef<ArtifactSceneHandle, { children: ReactNo
   activeSetRef.current = activeSetId;
   const projectedRef = useRef<Projection[]>([]);
   const [directMotion, setDirectMotion] = useState(false);
+  const directMotionRef = useRef(false);
   const [faces, setFaces] = useState<Record<string, CardFace>>({});
   const [settledDepths, setSettledDepths] = useState<Record<string, Depth>>({});
   const settledDepthsRef = useRef(settledDepths);
@@ -312,12 +339,17 @@ export const ArtifactScene = forwardRef<ArtifactSceneHandle, { children: ReactNo
       item.depth === 'stack' && settledDepthsRef.current[item.card.uniqueId] === 'stack'
       && prior.some((previous) => previous.card.uniqueId === item.card.uniqueId && previous.depth === 'stack')
     )) return;
+    const direct = performance.now() < directUntil.current || dragging.current;
+    // A camera frame that moves nothing the scene owns (settled cards paint
+    // inline; retained frames stay where they were) commits nothing.
+    if (direct === directMotionRef.current && sameProjections(prior, next)) return;
     projectedRef.current = next;
     if (departingSetRef.current && next.some((item) => item.setId === departingSetRef.current && item.depth !== departingDepthRef.current)) {
       departingSetRef.current = null;
       setDepartingSetId(null);
     }
-    setDirectMotion(performance.now() < directUntil.current || dragging.current);
+    directMotionRef.current = direct;
+    setDirectMotion(direct);
     setProjections(next);
   }, []);
   const captureStackOrigins = useCallback((setId: string, openSet: () => void) => {
@@ -440,8 +472,11 @@ export const ArtifactScene = forwardRef<ArtifactSceneHandle, { children: ReactNo
     window.addEventListener('pointerdown', onPointerDown, true);
     window.addEventListener('pointerup', onPointerUp, true);
     window.addEventListener('pointercancel', onPointerUp, true);
+    // Cameras move outside React; travelling frames follow them from here.
+    const stopCameraFrames = onAnyCameraFrame(refresh);
     refresh();
     return () => {
+      stopCameraFrames();
       observer.current?.disconnect();
       window.removeEventListener('scroll', onScroll, true);
       window.removeEventListener('wheel', onWheel);

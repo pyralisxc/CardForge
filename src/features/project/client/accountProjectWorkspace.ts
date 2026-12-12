@@ -26,6 +26,9 @@ export interface AccountProjectWorkspaceBoundaryProps {
   children: ReactNode;
   persistenceScope: ProjectPersistenceScope;
   canUseProjectFiles: boolean;
+  /** What shows while the saved workspace is restored; the page passes the
+   * same opening frame the route fallback and the Desk arrival use. */
+  loadingFallback?: ReactNode;
 }
 
 export const prepareAccountProjectWorkspace = async (

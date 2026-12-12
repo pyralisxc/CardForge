@@ -215,8 +215,10 @@ export function useDeskSpatialLayout({
     const measurements = new Map(worldItems.map((item) => [item.id, item]));
     const width = Math.max(82, ...worldItems.map((item) => item.width));
     const height = Math.max(126, ...worldItems.map((item) => item.height));
-    const zoom = Math.max(0.04, camera.zoom);
-    const viewport = { left: camera.x - camera.surfaceWidth / zoom / 2, right: camera.x + camera.surfaceWidth / zoom / 2, top: camera.y - camera.surfaceHeight / zoom / 2, bottom: camera.y + camera.surfaceHeight / zoom / 2 };
+    // Arrivals land where the creator is looking now, even mid-gesture.
+    const view = camera.capture().camera;
+    const zoom = Math.max(0.04, view.zoom);
+    const viewport = { left: view.x - camera.surfaceWidth / zoom / 2, right: view.x + camera.surfaceWidth / zoom / 2, top: view.y - camera.surfaceHeight / zoom / 2, bottom: view.y + camera.surfaceHeight / zoom / 2 };
     const occupied: DeskWorldItemRect[] = Object.entries(previous).map(([id, position]) => ({ id, ...position, width: measurements.get(id)?.width ?? width, height: measurements.get(id)?.height ?? height }));
     const assigned: Record<string, DeskWorldPosition> = {};
     let needsReveal = false;
@@ -298,7 +300,9 @@ export function useDeskSpatialLayout({
     });
   }, [collectWorldItems]);
 
-  // Camera measurements must not restart the scene's reveal deadline.
+  // Camera measurements must not restart the scene's reveal deadline. The
+  // zoom here is the settled camera, so tiles are measured once a zoom rests,
+  // not on every frame of it.
   useLayoutEffect(() => {
     if (focused || !positionsResolved) return;
     const frame = requestAnimationFrame(measureVisibleWork);

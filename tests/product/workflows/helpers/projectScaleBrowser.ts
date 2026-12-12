@@ -300,7 +300,7 @@ export const openScaleSet = async (page: Page, cardCount: ProjectScale, options:
   return Date.now() - startedAt;
 };
 
-/** A Set expands out of (and folds back into) its tile as a view transition;
+/** A Set opens out of (and folds back into) its tile as one timed move;
  * the page takes input again once that move ends. */
 export const waitForSpatialMove = (page: Page) => expect(page.locator('html[data-cf-spatial]')).toHaveCount(0);
 
