@@ -70,6 +70,8 @@ import { DeskPipelineTool } from './DeskPipelineTool';
 import { DeskDialogs } from './DeskDialogs';
 import { DeskArrivalOverlay } from './DeskArrivalOverlay';
 import { useDeskController } from '../hooks/useDeskController';
+import { useDeskWelcome } from '../hooks/useDeskWelcome';
+import { DeskWelcomeDialog } from './DeskWelcomeDialog';
 import styles from './Desk.module.css';
 import { runSpatialTransition } from '@/shared/spatialViewTransition';
 
@@ -446,8 +448,9 @@ function DeskContent({
   // Setting a Desk filter finishes the Organize guide's filter step and retires the filter tip.
   const noteDeskFilter = (values: readonly unknown[]) => { if (values.length) { notifyGuideStep('filter-desk'); notifyGuideUse('desk-filter'); } };
   const guidePlace = contextDepth === 'desk' ? 'desk' : contextDepth === 'set' ? 'set' : contextDepth === 'artifact' ? 'card' : null;
+  const welcome = useDeskWelcome({ scope: persistenceScope, deskLoaded, deskHasSet, createFromPublishedSet });
   const guide = useGuide({
-    scope: persistenceScope, canInvite: deskLoaded && !deskHasSet, hasSet: deskLoaded ? deskHasSet : null, navigate: navigateForGuide,
+    scope: persistenceScope, canInvite: deskLoaded && !deskHasSet && !welcome.open && !welcome.deciding, hasSet: deskLoaded ? deskHasSet : null, navigate: navigateForGuide,
     place: guidePlace, itemCount: workItems.length,
   });
   const completeGuideStep = guide.complete;
@@ -1058,6 +1061,7 @@ function DeskContent({
         onDeleteCardsOpenChange={(open) => { if (!open) setPendingDeleteCards([]); }}
         onConfirmDeleteCards={() => { removeGeneratedCards(pendingDeleteCards.map((card) => card.uniqueId)); setPendingDeleteCards([]); setSelectedCardIds([]); }}
       />
+      <DeskWelcomeDialog open={welcome.open} busy={welcome.busy} failure={welcome.failure} onSubmit={(choice) => { void welcome.submit(choice); }} onSkip={welcome.skip} />
       {pendingDeleteWork ? <SetTrashDialog item={pendingDeleteWork} canUseDrive={isSignedIn && experience.capabilities.canUseProjectFiles} canUseFolder={experience.capabilities.canUseProjectFiles} onClose={() => setPendingDeleteWork(null)} onCompleted={(target) => { if (target === 'device') resetToDesk(); projection.refresh(); }} /> : null}
       </ArtifactScene>
       <DeskArrivalOverlay phase={deskArrival.phase} />
