@@ -81,4 +81,4 @@ For an existing agent working document, prefer **read once → atomic sparse pat
 
 Efficiency never weakens CardForge's identity/revision rules. Reuse stable Template/Set/card/element ids, keep exact `expectedRevision` checks, never create replacement objects to work around a stale write, and never claim that a server revision is installed in the browser without installation evidence.
 
-All access, watermark, and export gates remain owned and enforced by CardForge.
+All access, watermark, and export gates remain owned and enforced by CardForge. On the Free plan, `preview_template_draft` and other preview images carry a faint centered CardForge watermark applied on the server; it is expected and is not a design or rendering fault.

@@ -79,6 +79,8 @@ For ordinary existing Template/Set/card edits, optimize for:
 6. Use `validate_working_document` for cheap structural checks after compound edits. It does not launch Chromium and does not replace visual review.
 7. Use `preview_cards` with changed or representative stable card ids during iteration to inspect native CardForge-rendered representative cards. Do not render the full Set after every small correction.
 8. Use `preview_card_set` once at a meaningful final/milestone review. Multi-Template Sets render each Artifact with its own exact Template relationship.
+
+On the Free plan every preview image carries a faint centered CardForge watermark, stamped by CardForge's server; paid plans see clean previews. The watermark is expected, not a rendering or layout fault, so do not try to move content around it.
 9. Reread only on revision conflict, irreconcilable lost response, a Template contract change that requires new field knowledge, or when a mutation result genuinely omitted state needed for the next step.
 
 A normal request such as “move these medallions under the frame, update their artwork, preserve the nine cards, and verify it” should generally be one initial read, one compound mutation, optional cheap validation, one selective canonical preview, and one final full Set preview—not repeated full-template resends and rereads.

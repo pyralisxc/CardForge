@@ -6,10 +6,12 @@ import {
   recordMcpWorkflowObservation,
 } from '@/features/mcp-usage/server';
 import {
+  applyServerWatermark,
   composeCanonicalContactSheet,
   createStudioRenderArtifactDescriptor,
   readRenderArtifact,
   renderCanonicalBrowserImages,
+  requiresServerWatermark,
   type RenderArtifact,
   writeRenderArtifact,
 } from '@/features/render-artifacts/server';
@@ -22,6 +24,21 @@ import { createStudioDocumentPreviewToken } from './studioDocumentPreviewToken';
 export const MAX_CANONICAL_SET_PREVIEW_CARDS = 12;
 const PREVIEW_PROFILE = 'virtual-150';
 const CONTACT_SHEET_PROFILE = 'virtual-150-contact-sheet-3col';
+const WATERMARKED_PROFILE_SUFFIX = '-watermarked-v1';
+
+/**
+ * The canonical preview page renders clean pixels; the server stamps the
+ * watermark before anything is cached or delivered. Watermarked and clean
+ * pixels never share a cache identity, so a Free account cannot receive a
+ * clean artifact cached while it was entitled (or the reverse).
+ */
+const renderProfile = (base: string, watermarked: boolean) => (
+  watermarked ? `${base}${WATERMARKED_PROFILE_SUFFIX}` : base
+);
+
+const finishRenderedBytes = (bytes: Buffer, watermarked: boolean) => (
+  watermarked ? applyServerWatermark(bytes) : Promise.resolve(bytes)
+);
 
 const recordRenderObservation = async ({
   ownerUserId,
@@ -90,11 +107,15 @@ export const ensureTemplatePreviewArtifact = async ({
   ownerUserId,
   document,
   publicOrigin,
+  canExportClean,
 }: {
   ownerUserId: string;
   document: StudioDocument;
   publicOrigin: string;
+  /** Server-resolved clean-export entitlement. Anything but `true` watermarks. */
+  canExportClean?: boolean;
 }): Promise<RenderArtifact> => {
+  const watermarked = requiresServerWatermark(canExportClean);
   const template = document.document.userTemplates[0];
   if (!template?.id) throw new StudioDocumentStoreError('This working document does not contain a renderable Template.', 409);
   const descriptor = createStudioRenderArtifactDescriptor({
@@ -103,7 +124,7 @@ export const ensureTemplatePreviewArtifact = async ({
     kind: 'template-preview',
     subjectId: template.id,
     face: 'front',
-    profile: PREVIEW_PROFILE,
+    profile: renderProfile(PREVIEW_PROFILE, watermarked),
   });
   const cached = await readRenderArtifact({ ownerUserId, descriptor });
   await recordRenderObservation({
@@ -132,7 +153,7 @@ export const ensureTemplatePreviewArtifact = async ({
   });
   const rendered = images[0];
   if (!rendered) throw new StudioDocumentStoreError('CardForge did not produce the canonical Template preview.', 500);
-  return writeRenderArtifact({ ownerUserId, descriptor, bytes: rendered.bytes });
+  return writeRenderArtifact({ ownerUserId, descriptor, bytes: await finishRenderedBytes(rendered.bytes, watermarked) });
 };
 
 const getSet = (document: StudioDocument, setId: string): CardSet => {
@@ -147,12 +168,14 @@ const ensureCardArtifacts = async ({
   set,
   cards,
   publicOrigin,
+  watermarked,
 }: {
   ownerUserId: string;
   document: StudioDocument;
   set: CardSet;
   cards: StoredDisplayCard[];
   publicOrigin: string;
+  watermarked: boolean;
 }): Promise<RenderArtifact[]> => {
   const descriptors = cards.map((card) => createStudioRenderArtifactDescriptor({
     sourceId: document.id,
@@ -160,7 +183,7 @@ const ensureCardArtifacts = async ({
     kind: 'card-preview',
     subjectId: card.uniqueId,
     face: 'front',
-    profile: PREVIEW_PROFILE,
+    profile: renderProfile(PREVIEW_PROFILE, watermarked),
   }));
   const artifacts = await Promise.all(descriptors.map((descriptor) => readRenderArtifact({ ownerUserId, descriptor })));
   await recordRenderObservation({
@@ -195,7 +218,11 @@ const ensureCardArtifacts = async ({
       const card = cards[index]!;
       const bytes = renderedById.get(card.uniqueId);
       if (!bytes) throw new StudioDocumentStoreError(`CardForge did not produce the canonical render for card ${card.uniqueId}.`, 500);
-      artifacts[index] = await writeRenderArtifact({ ownerUserId, descriptor: descriptors[index]!, bytes });
+      artifacts[index] = await writeRenderArtifact({
+        ownerUserId,
+        descriptor: descriptors[index]!,
+        bytes: await finishRenderedBytes(bytes, watermarked),
+      });
     }
   }
   const complete = artifacts.filter((artifact): artifact is RenderArtifact => artifact !== null);
@@ -209,12 +236,15 @@ export const ensureSelectedCardArtifacts = async ({
   setId,
   cardIds,
   publicOrigin,
+  canExportClean,
 }: {
   ownerUserId: string;
   document: StudioDocument;
   setId: string;
   cardIds: string[];
   publicOrigin: string;
+  /** Server-resolved clean-export entitlement. Anything but `true` watermarks. */
+  canExportClean?: boolean;
 }): Promise<{ artifacts: RenderArtifact[]; cardIds: string[] }> => {
   const set = getSet(document, setId);
   const byId = new Map(document.document.storedCards.filter((card) => card.setId === set.id).map((card) => [card.uniqueId, card]));
@@ -224,7 +254,14 @@ export const ensureSelectedCardArtifacts = async ({
     return card;
   });
   return {
-    artifacts: await ensureCardArtifacts({ ownerUserId, document, set, cards, publicOrigin }),
+    artifacts: await ensureCardArtifacts({
+      ownerUserId,
+      document,
+      set,
+      cards,
+      publicOrigin,
+      watermarked: requiresServerWatermark(canExportClean),
+    }),
     cardIds: cards.map((card) => card.uniqueId),
   };
 };
@@ -234,12 +271,16 @@ export const ensureSetContactSheetArtifact = async ({
   document,
   setId,
   publicOrigin,
+  canExportClean,
 }: {
   ownerUserId: string;
   document: StudioDocument;
   setId: string;
   publicOrigin: string;
+  /** Server-resolved clean-export entitlement. Anything but `true` watermarks. */
+  canExportClean?: boolean;
 }): Promise<{ artifact: RenderArtifact | null; previewSampleCount: number }> => {
+  const watermarked = requiresServerWatermark(canExportClean);
   const set = getSet(document, setId);
   const cards = document.document.storedCards.filter((card) => card.setId === set.id).slice(0, MAX_CANONICAL_SET_PREVIEW_CARDS);
   if (cards.length === 0) return { artifact: null, previewSampleCount: 0 };
@@ -249,7 +290,7 @@ export const ensureSetContactSheetArtifact = async ({
     kind: 'set-contact-sheet',
     subjectId: set.id,
     face: 'front',
-    profile: CONTACT_SHEET_PROFILE,
+    profile: renderProfile(CONTACT_SHEET_PROFILE, watermarked),
   });
   const cachedContact = await readRenderArtifact({ ownerUserId, descriptor: contactDescriptor });
   await recordRenderObservation({
@@ -259,7 +300,8 @@ export const ensureSetContactSheetArtifact = async ({
     cacheHits: cachedContact ? 1 : 0,
   });
   if (cachedContact) return { artifact: cachedContact, previewSampleCount: cards.length };
-  const cardArtifacts = await ensureCardArtifacts({ ownerUserId, document, set, cards, publicOrigin });
+  // Card artifacts are already stamped when watermarked, so every card in the sheet carries the mark.
+  const cardArtifacts = await ensureCardArtifacts({ ownerUserId, document, set, cards, publicOrigin, watermarked });
   const contactBytes = await composeCanonicalContactSheet(cardArtifacts.map((artifact) => artifact.bytes));
   const artifact = await writeRenderArtifact({ ownerUserId, descriptor: contactDescriptor, bytes: contactBytes });
   return { artifact, previewSampleCount: cards.length };

@@ -91,6 +91,8 @@ export interface BuildStripePaidAccessMetadataInput {
   stripeCustomerId?: string | null;
   stripeSubscriptionId?: string | null;
   stripeCheckoutSessionId?: string | null;
+  /** Set while the subscription is past_due: paid access ends at this instant unless payment recovers. */
+  stripeGraceEndsAt?: string | null;
 }
 
 export class BillingGrantConfirmationRequiredError extends Error {
@@ -302,7 +304,12 @@ export const buildProductAccessCheckoutSessionParams = ({
   const createReturnUrl = (checkout: 'cancelled' | 'success') => {
     const target = new URL(safeReturnTo, `${normalizedAppUrl}/`);
     target.searchParams.set('checkout', checkout);
-    return target.toString();
+    if (checkout !== 'success') return target.toString();
+    // The returning page confirms this exact session's plan. Stripe fills in the
+    // literal placeholder, so it is appended unencoded, before any fragment.
+    const hash = target.hash;
+    target.hash = '';
+    return `${target.toString()}&checkout_session={CHECKOUT_SESSION_ID}${hash}`;
   };
   const metadata = {
     clerkUserId: userId,
@@ -427,6 +434,7 @@ export const buildStripePaidAccessMetadata = ({
   stripeCustomerId,
   stripeSubscriptionId,
   stripeCheckoutSessionId,
+  stripeGraceEndsAt,
 }: BuildStripePaidAccessMetadataInput): Record<string, unknown> => {
   const legacyContributor = existingMetadata.cardforgeAccess === 'contributor';
   const roles = new Set(Array.isArray(existingMetadata.cardforgeAuthorityRoles)
@@ -451,6 +459,7 @@ export const buildStripePaidAccessMetadata = ({
     cardforgeStripeCustomerId: stripeCustomerId ?? existingMetadata.cardforgeStripeCustomerId ?? null,
     cardforgeStripeSubscriptionId: stripeSubscriptionId ?? existingMetadata.cardforgeStripeSubscriptionId ?? null,
     cardforgeStripeCheckoutSessionId: stripeCheckoutSessionId ?? existingMetadata.cardforgeStripeCheckoutSessionId ?? null,
+    cardforgeStripeGraceEndsAt: stripeGraceEndsAt ?? null,
     cardforgeStripeAccessUpdatedAt: new Date().toISOString(),
   };
 };
@@ -469,6 +478,7 @@ export const buildStripeRevokedAccessMetadata = (
     cardforgeCommercialPlan: ownerPlan,
     cardforgeOwnerCommercialPlan: ownerPlan,
     cardforgePaidPlan: null,
+    cardforgeStripeGraceEndsAt: null,
     cardforgeStripeAccessUpdatedAt: new Date().toISOString(),
   };
 
@@ -480,3 +490,30 @@ export const shouldGrantAccessForStripeSubscriptionStatus = (status: string | nu
 
 export const shouldRevokeAccessForStripeSubscriptionStatus = (status: string | null | undefined): boolean =>
   status === 'canceled' || status === 'incomplete_expired' || status === 'unpaid';
+
+/**
+ * How long a past_due plan keeps paid access while Stripe retries the renewal.
+ * Stripe's recommended Smart Retries policy retries for up to two weeks, so the
+ * grace ends when Stripe's own retries normally stop. After it, the account is
+ * Free until payment recovers, even if Stripe is set to leave the subscription
+ * past_due rather than cancel it.
+ */
+export const PAST_DUE_GRACE_DAYS = 14;
+const PAST_DUE_GRACE_MS = PAST_DUE_GRACE_DAYS * 24 * 60 * 60 * 1000;
+
+/**
+ * When a past_due subscription's paid access ends. A renewal fails at the start
+ * of the new billing period, so the grace runs from that period start. Null for
+ * any other status, or when Stripe gave no period start to measure from.
+ */
+export const getPastDueGraceEndsAt = (subscription: {
+  status?: string | null;
+  items?: { data?: Array<{ current_period_start?: number | null }> };
+}): Date | null => {
+  if (subscription.status !== 'past_due') return null;
+  const starts = (subscription.items?.data ?? [])
+    .map((item) => item.current_period_start)
+    .filter((value): value is number => typeof value === 'number' && Number.isFinite(value));
+  if (starts.length === 0) return null;
+  return new Date(Math.min(...starts) * 1000 + PAST_DUE_GRACE_MS);
+};

@@ -4,6 +4,7 @@ import { X } from 'lucide-react';
 import { Component, useEffect, useRef, type ErrorInfo, type MutableRefObject, type ReactNode } from 'react';
 import { motion, useIsPresent } from 'motion/react';
 import { useMotionProfile } from '@/shared/useMotionProfile';
+import { useOverlayObstacle } from '@/shared/overlaySafeZones';
 import { useEnvironmentToolLifecycle } from './useEnvironmentToolLifecycle';
 
 import type { CreatorToolPresentation } from '../interactionSession';
@@ -77,6 +78,8 @@ export function EnvironmentToolLayer({
   const headerOwnedByRail = railOwned && !modal;
   const mobileToolAboveNavigation = presentation === 'sheet';
   const panelRef = useRef<HTMLElement>(null);
+  // A docked drawer (desktop) or sheet (phone) is an overlay edge; a full workspace or a modal owns the screen.
+  useOverlayObstacle(panelRef, 'auto', !workspace && !modal);
   // Inside AnimatePresence the layer folds closed (zoom out) before unmounting;
   // elsewhere exit is ignored and the layer unmounts as before.
   const present = useIsPresent();

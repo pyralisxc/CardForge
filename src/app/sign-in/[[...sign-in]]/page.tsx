@@ -7,6 +7,7 @@ import {
   isClerkServerConfigPresent,
 } from '@/infrastructure/auth/clerk';
 import { createPageMetadata } from '@/shared/siteMetadata';
+import { cardforgeClerkAuthPageAppearance } from '@/features/account/client/appearance';
 
 export const metadata = createPageMetadata({
   title: 'Sign in to CardForge',
@@ -45,14 +46,18 @@ export default async function SignInPage({
   return (
     <main className="grid min-h-screen place-items-center bg-[var(--cf-canvas)] px-5 py-12 text-[var(--cf-text)]">
       <div className="grid max-w-md justify-items-center gap-6 text-center">
-        <Link href="/" className="font-[var(--font-cardforge-spectral)] text-2xl font-semibold text-[var(--cf-text)]">
-          CardForge
+        <Link href="/" className="inline-flex items-center gap-3 font-[var(--font-cardforge-spectral)] text-2xl font-semibold text-[var(--cf-text)]">
+          <span className="relative grid h-10 w-10 shrink-0 place-items-center overflow-hidden border border-[var(--cf-border)] bg-[var(--cf-surface-raised)]">
+            <img src="/brand/cardforge-studio/brand-mark.svg" alt="" className="h-full w-full object-contain p-1.5" />
+          </span>
+          CardForge Studio
         </Link>
         <div>
           <h1 className="font-[var(--font-cardforge-spectral)] text-3xl font-semibold text-[var(--cf-text-strong)]">Return to your account</h1>
           <p className="mt-2 text-sm leading-6 text-[var(--cf-text-muted)]">Sign in to view your plan, billing, assistant access, and online usage. Your local Desk remains available without signing in.</p>
         </div>
         <SignIn
+          appearance={cardforgeClerkAuthPageAppearance}
           fallbackRedirectUrl={fallbackRedirectUrl}
           signUpFallbackRedirectUrl={fallbackRedirectUrl}
           signUpUrl={createAuthRouteHref('/sign-up', fallbackRedirectUrl)}

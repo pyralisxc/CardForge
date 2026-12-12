@@ -5,6 +5,7 @@ import {
   beginBillingEvent,
   finishBillingEvent,
   getBillingLedgerMetrics,
+  listBillingAttentionEvents,
   releaseBillingEntitlementLock,
 } from '@/features/billing/lib/billingEventStore';
 
@@ -98,8 +99,23 @@ describe('billing event store', () => {
     await expect(getBillingLedgerMetrics({
       effectiveStart: '2026-06-17T00:00:00.000Z',
       client: { from },
-    })).resolves.toEqual({ failedEvents: 1, pendingEvents: 1, unmatchedEvents: 1 });
+    })).resolves.toEqual({ failedEvents: 1, pendingEvents: 1, unmatchedEvents: 1, attentionEvents: 1, accessEndedEvents: 0 });
     expect(from).toHaveBeenCalledWith('cardforge_billing_events');
     expect(gte).toHaveBeenCalledWith('stripe_created_at', '2026-06-17T00:00:00.000Z');
+  });
+
+  it('lists refund, dispute and failed events for the Owner, newest first, and counts what needs action', async () => {
+    const rows = [
+      { stripe_event_id: 'evt_old', event_type: 'charge.refunded', stripe_created_at: '2026-12-01T00:00:00Z', processing_status: 'processed', resulting_entitlement: 'refund_access_ended', amount_cents: 899, currency: 'usd', stripe_subscription_id: 'sub_1' },
+      { stripe_event_id: 'evt_new', event_type: 'charge.dispute.created', stripe_created_at: '2026-12-05T00:00:00Z', processing_status: 'processed', resulting_entitlement: 'dispute_open' },
+      { stripe_event_id: 'evt_fail', event_type: 'customer.subscription.updated', stripe_created_at: '2026-12-03T00:00:00Z', processing_status: 'failed', failure_message: 'Needs attention' },
+      { stripe_event_id: 'evt_ok', event_type: 'customer.subscription.updated', stripe_created_at: '2026-12-04T00:00:00Z', processing_status: 'processed', resulting_entitlement: 'paid' },
+    ];
+    const client = { from: () => ({ select: () => ({ gte: () => ({ limit: async () => ({ data: rows, error: null }) }) }) }) };
+    const events = await listBillingAttentionEvents({ effectiveStart: '2026-11-01T00:00:00Z', client });
+    expect(events.map((event) => [event.eventId, event.outcome])).toEqual([
+      ['evt_new', 'dispute_open'], ['evt_fail', 'failed'], ['evt_old', 'refund_access_ended'],
+    ]);
+    await expect(getBillingLedgerMetrics({ effectiveStart: '2026-11-01T00:00:00Z', client })).resolves.toMatchObject({ attentionEvents: 2, accessEndedEvents: 1 });
   });
 });

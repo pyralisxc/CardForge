@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 
 import { currentUser } from '@clerk/nextjs/server';
+import type Stripe from 'stripe';
 
 import {
   buildProductAccessCheckoutSessionParams,
@@ -16,6 +17,48 @@ import { getBillingConfigStatusWithCatalog, getProductAccessPriceId } from '@/fe
 import { createStripeClient } from '@/features/billing/server/stripeClient';
 
 export const dynamic = 'force-dynamic';
+
+const isOpenPlanCheckout = (session: Stripe.Checkout.Session) => (
+  session.status === 'open' && session.metadata?.billingPurpose === 'product_access'
+);
+
+/**
+ * One open plan Checkout per account. Two tabs (or a Creator and a Designer
+ * click) would otherwise each hold a payable session and could both complete,
+ * leaving two subscriptions. The newest request wins: every other open plan
+ * session for this customer is expired, so its page can no longer be paid.
+ * A replayed session that a later request already expired is recreated.
+ * Best effort: if Stripe cannot list or expire, the new session still returns
+ * and the webhook reports any duplicate plan to the Owner.
+ */
+const keepOnlyThisPlanCheckoutOpen = async (
+  stripe: Stripe,
+  customerId: string,
+  created: Stripe.Checkout.Session,
+  params: Stripe.Checkout.SessionCreateParams,
+  replayKey: string,
+): Promise<Stripe.Checkout.Session> => {
+  try {
+    let session = created;
+    let open = (await stripe.checkout.sessions.list({ customer: customerId, status: 'open', limit: 20 })).data.filter(isOpenPlanCheckout);
+    if (!open.some((candidate) => candidate.id === session.id)) {
+      session = await stripe.checkout.sessions.create(params, { idempotencyKey: `${replayKey}-after-${created.id.slice(-12)}` });
+      open = open.filter((candidate) => candidate.id !== session.id);
+    }
+    for (const other of open) {
+      if (other.id === session.id) continue;
+      try {
+        await stripe.checkout.sessions.expire(other.id);
+      } catch (error) {
+        console.error('An older plan checkout could not be expired:', error);
+      }
+    }
+    return session;
+  } catch (error) {
+    console.error('Open plan checkouts could not be checked:', error);
+    return created;
+  }
+};
 
 export async function POST(request: Request) {
   try {
@@ -114,7 +157,7 @@ export async function POST(request: Request) {
     const replayKey = `product-checkout-${user.id}-${createHash('sha256')
       .update(JSON.stringify({ offering, returnTo: returnTo ?? null, customerId }))
       .digest('hex').slice(0, 24)}-${Math.floor(Date.now() / (10 * 60 * 1000))}`;
-    const session = await stripe.checkout.sessions.create(buildProductAccessCheckoutSessionParams({
+    const params = buildProductAccessCheckoutSessionParams({
       appUrl: getPublicAppUrl(),
       customerId,
       email: primaryEmail,
@@ -122,7 +165,9 @@ export async function POST(request: Request) {
       priceId,
       returnTo,
       userId: user.id,
-    }), { idempotencyKey: replayKey });
+    });
+    let session: Stripe.Checkout.Session = await stripe.checkout.sessions.create(params, { idempotencyKey: replayKey });
+    if (customerId) session = await keepOnlyThisPlanCheckoutOpen(stripe, customerId, session, params, replayKey);
 
     if (!session.url) {
       return createApiErrorResponse(

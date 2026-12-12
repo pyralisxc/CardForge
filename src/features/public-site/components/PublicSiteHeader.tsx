@@ -111,7 +111,7 @@ export function PublicSiteHeader({
         </Link>
 
         {accountSlot ? (
-          <div className="cardforge-public-auth-status hidden shrink-0 xl:block">
+          <div className="cardforge-public-auth-status hidden shrink-0 xl:block [&_a]:border [&_a]:border-[var(--public-border)] [&_a]:bg-transparent [&_a]:text-[var(--public-ivory)] [&_a:hover]:border-[var(--public-brass)] [&_a:hover]:bg-[var(--public-surface-raised)]">
             {accountSlot}
           </div>
         ) : null}
@@ -201,7 +201,7 @@ export function PublicSiteHeader({
                 </Link>
               </SheetClose>
             </nav>
-            {accountSlot ? <div className="border-t border-[var(--public-border)] pt-5">{accountSlot}</div> : null}
+            {accountSlot ? <div className="border-t border-[var(--public-border)] pt-5 [&_a]:border [&_a]:border-[var(--public-border)] [&_a]:bg-transparent [&_a]:text-[var(--public-ivory)] [&_a:hover]:border-[var(--public-brass)] [&_a:hover]:bg-[var(--public-surface-raised)] [&_a]:min-h-11 [&_a]:w-full [&_a]:px-5 max-sm:[&_a_span]:not-sr-only">{accountSlot}</div> : null}
             <section className="border-t border-[var(--public-border)] pt-5" aria-labelledby="mobile-contributor-heading">
               <h2 id="mobile-contributor-heading" className="text-base font-semibold text-[var(--public-ivory)]">
                 {siteContent['shell.mobile.developer.heading']}

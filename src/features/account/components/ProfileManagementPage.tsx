@@ -6,24 +6,9 @@ import { Loader2, ShieldCheck } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { createAuthRouteHref } from '@/infrastructure/auth/clerk';
+import { cardforgeClerkAppearance } from '../lib/clerkAppearance';
 
-const clerkAppearance = {
-  variables: {
-    colorPrimary: 'var(--cf-accent-strong)',
-    colorPrimaryForeground: 'var(--cf-accent-contrast)',
-    colorBackground: 'var(--cf-surface)',
-    colorBorder: 'var(--cf-border)',
-    colorForeground: 'var(--cf-text)',
-    colorInput: 'var(--cf-surface-inset)',
-    colorInputForeground: 'var(--cf-text-strong)',
-    colorMuted: 'var(--cf-surface-inset)',
-    colorMutedForeground: 'var(--cf-text-muted)',
-    colorNeutral: 'var(--cf-text)',
-    colorSuccess: 'var(--cf-success)',
-    borderRadius: '0px',
-    fontFamily: 'var(--font-cardforge-lato), sans-serif',
-  },
-};
+const clerkAppearance = cardforgeClerkAppearance;
 
 export function ProfileSetupFallback() {
   return (
