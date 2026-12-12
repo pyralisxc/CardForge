@@ -80,7 +80,7 @@ test.describe('Guide anchors on desktop', () => {
       return Boolean(outline && box && outline.x <= box.x && outline.y <= box.y && outline.x + outline.width >= box.x + box.width && outline.y + outline.height >= box.y + box.height);
     };
     await expect(panel).toContainText('Type your change, then save.');
-    await expect.poll(() => inside(page.getByRole('complementary', { name: 'Artifact field inspector' }))).toBe(true);
+    await expect.poll(() => inside(page.getByRole('complementary', { name: 'Card field inspector' }))).toBe(true);
     await editor.getByRole('button', { name: 'All fields', exact: true }).click();
     await editor.getByRole('textbox', { name: /Card title|Card name/i }).first().fill('My first card');
     await expect.poll(() => inside(editor.getByRole('button', { name: 'Save & Done', exact: true }))).toBe(true);

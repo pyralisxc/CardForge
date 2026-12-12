@@ -23,7 +23,7 @@ export const GUIDE_TARGETS = {
   /** Leaves the selected card for the Set's own actions. */
   'set.back': { label: 'Back to Set', cue: 'Go back to your Set first.', fallback: 'set.open' },
   /** Menu that holds the less common card actions. */
-  'actions.more': { label: 'More Artifact actions' },
+  'actions.more': { label: 'More Card actions' },
   /** Downloads an editable copy of the Set. */
   'keep.copy': { label: 'Download Set', via: 'set.more' },
   /** Opens print and share files. */

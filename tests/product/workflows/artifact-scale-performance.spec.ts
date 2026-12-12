@@ -154,7 +154,7 @@ test.describe('large Artifact browser evidence', () => {
         await expect(page.getByRole('button', { name: /^Organize/ })).toContainText(`${cardCount} cards`);
       });
 
-      await page.getByRole('button', { name: `Ordered Artifact navigator · ${cardCount}`, exact: true }).click();
+      await page.getByRole('button', { name: `Ordered Card navigator · ${cardCount}`, exact: true }).click();
       const orderedOptions = page.getByRole('option');
       await expect(orderedOptions).toHaveCount(cardCount);
       await expect(page.locator('[role="listbox"] [role="group"]')).toHaveCount(10);
@@ -316,7 +316,7 @@ test.describe('large Artifact browser evidence', () => {
   test('ordered navigator restores keyboard focus through Back, Escape, and browser Back', async ({ page }) => {
     await prepareScalePage(page, 100);
     await openScaleSet(page, 100);
-    await page.getByRole('button', { name: 'Ordered Artifact navigator · 100', exact: true }).click();
+    await page.getByRole('button', { name: 'Ordered Card navigator · 100', exact: true }).click();
     const option = page.getByRole('option').nth(12);
     const artifactId = await option.getAttribute('id').then((id) => id?.replace('ordered-artifact-', ''));
     expect(artifactId).toBeTruthy();

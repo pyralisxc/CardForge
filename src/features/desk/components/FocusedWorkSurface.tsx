@@ -146,7 +146,7 @@ export function FocusedWorkSurface(props: FocusedWorkSurfaceProps) {
   // The Set's toolbar is the top edge of this surface: Guide cards and toasts keep below it.
   useOverlayObstacle(toolbarDockRef, 'top', !artifactFocused);
   const selectionDensity = useSelectionBarDensity(selectionBarRef, props.otherSets.length > 0, props.selectedCards.length > 0);
-  const selectionCountLabel = `${props.selectedCards.length === 1 ? `${getCardTitle(props.selectedCards[0]!, 0)} selected` : `${props.selectedCards.length} Artifacts selected`}${props.selectionScope.hidden ? ` · ${props.selectionScope.hidden} hidden by current filters; actions apply to the full selection` : ''}`;
+  const selectionCountLabel = `${props.selectedCards.length === 1 ? `${getCardTitle(props.selectedCards[0]!, 0)} selected` : `${props.selectedCards.length} Cards selected`}${props.selectionScope.hidden ? ` · ${props.selectionScope.hidden} hidden by current filters; actions apply to the full selection` : ''}`;
   const clearHiddenSelection = props.selectionScope.hidden ? () => props.onSelectionChange((current) => current.filter((id) => props.visibleCards.some((card) => card.uniqueId === id))) : null;
   const canMoveEarlier = props.selectedCardIndex > 0;
   const canMoveLater = props.selectedCardIndex >= 0 && props.selectedCardIndex < props.focusedCards.length - 1;
@@ -170,7 +170,7 @@ export function FocusedWorkSurface(props: FocusedWorkSurfaceProps) {
             {currentSet ? <SetDirection key={currentSet.id} set={currentSet} useLifecycle={useEnvironmentToolLifecycle} /> : null}
             {currentSet ? <SetUpdates key={`updates-${currentSet.id}`} setId={currentSet.id} /> : null}
             {!props.selectedCards.length ? <>
-            {needsWorkCards.length ? <Button type="button" size="sm" variant="ghost" className="gap-1.5" onClick={() => props.onSelectionChange(needsWorkCards.map((card) => card.uniqueId))} title="Select Artifacts missing required Template values"><TriangleAlert className="h-4 w-4" />Needs work · {needsWorkCards.length}</Button> : null}
+            {needsWorkCards.length ? <Button type="button" size="sm" variant="ghost" className="gap-1.5" onClick={() => props.onSelectionChange(needsWorkCards.map((card) => card.uniqueId))} title="Select Cards missing required Template values"><TriangleAlert className="h-4 w-4" />Needs work · {needsWorkCards.length}</Button> : null}
             </> : null}
           {props.selectedCards.length ? <div
             ref={selectionBarRef}
@@ -184,7 +184,7 @@ export function FocusedWorkSurface(props: FocusedWorkSurfaceProps) {
             {props.selectedCards.length === 1
               ? <Button type="button" size="sm" variant="outline" className="shrink-0" data-guide-anchor="card.edit" onClick={() => props.onEditCard(props.selectedCards[0]!.uniqueId)}><Pencil className="mr-1.5 h-4 w-4" />Edit</Button>
               : <Button type="button" size="sm" variant="outline" className="shrink-0" onClick={props.onReviseSelected}><Pencil className="mr-1.5 h-4 w-4" />Edit selected</Button>}
-            <Button type="button" size="icon" variant="ghost" className="shrink-0" onClick={() => props.onSelectionChange([])} aria-label="Clear Artifact selection" title="Clear selection"><X className="h-4 w-4" /></Button>
+            <Button type="button" size="icon" variant="ghost" className="shrink-0" onClick={() => props.onSelectionChange([])} aria-label="Clear Card selection" title="Clear selection"><X className="h-4 w-4" /></Button>
             {selectionDensity !== 'compact' ? <>
               {clearHiddenSelection ? <Button type="button" size="sm" variant="ghost" className="shrink-0" onClick={clearHiddenSelection}>Clear hidden selection</Button> : null}
               {props.selectedCard ? <><Button type="button" size="icon" variant="outline" className="shrink-0" disabled={!canMoveEarlier} onClick={() => props.onReorderSelected('earlier')} aria-label="Move selected card earlier"><ArrowUp className="h-4 w-4" /></Button><Button type="button" size="icon" variant="outline" className="shrink-0" disabled={!canMoveLater} onClick={() => props.onReorderSelected('later')} aria-label="Move selected card later"><ArrowDown className="h-4 w-4" /></Button></> : null}

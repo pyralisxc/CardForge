@@ -75,7 +75,7 @@ export default async function SignUpPage({
     <main className="min-h-screen bg-[var(--cf-canvas)] px-5 py-10 text-[var(--cf-text)]">
       <div className="mx-auto max-w-7xl">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <Link href="/" className="font-[var(--font-cardforge-spectral)] text-2xl font-semibold text-[var(--cf-text)]">CardForge Studio</Link>
+          <Link href="/" className="font-[var(--font-cardforge-spectral)] text-2xl font-semibold text-[var(--cf-text)]">CardForge</Link>
           <Link href="/account" prefetch={false} className="inline-flex min-h-11 items-center border border-[var(--cf-border-strong)] px-5 font-bold text-[var(--cf-accent-text)] hover:border-[var(--cf-accent)]" data-site-content-slug="auth.sign-up.guest-action">{content['auth.sign-up.guest-action']}</Link>
         </div>
         <div className="mt-8 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,28rem)]">

@@ -7,7 +7,7 @@ import { createPageMetadata } from '@/shared/siteMetadata';
 
 export const metadata = createPageMetadata({
   title: 'Accessibility Statement',
-  description: 'CardForge Studio accessibility goals, known limitations, and the route for reporting an accessibility barrier.',
+  description: 'CardForge accessibility goals, known limitations, and the route for reporting an accessibility barrier.',
   path: '/accessibility',
 });
 

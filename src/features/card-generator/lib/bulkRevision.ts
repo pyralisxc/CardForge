@@ -128,8 +128,8 @@ export const buildBulkResourceRevisionPlan = ({
   const seen = new Set<string>();
   const revisions = assignments.map(({ targetId, value }) => {
     const current = byId.get(targetId);
-    if (!current) throw new Error(`The selected Artifact ${targetId} is no longer in this Set.`);
-    if (seen.has(targetId)) throw new Error(`The selected Artifact ${targetId} received more than one resource.`);
+    if (!current) throw new Error(`The selected Card ${targetId} is no longer in this Set.`);
+    if (seen.has(targetId)) throw new Error(`The selected Card ${targetId} received more than one resource.`);
     seen.add(targetId);
     return {
       ...current,
