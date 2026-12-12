@@ -56,3 +56,7 @@ When OpenAI issues the challenge value, set `OPENAI_APPS_CHALLENGE_TOKEN` in the
 ## 1.2.0 release note
 
 Adds the `help-finish-cardforge-project` skill: a read-only guidance playbook (no new tools, scopes or endpoints) that tells the assistant how to coach a user from idea to finished Set, what the assistant can do through tools versus what the user does on the site, a quality rubric, common blockers, and honest limits. The five positive and five negative review cases are unchanged.
+
+## 1.2.1 release note
+
+No new tools, scopes or endpoints (MCP contract 1.0.21). `preview_template_draft`, `preview_cards` and `preview_card_set` images now carry the CardForge watermark, stamped on the server, for accounts without a watermark-free plan; Creator Pass, Designer Pass and contributor accounts keep clean previews. The skills say so, so the assistant does not mistake the mark for a rendering fault. The five positive and five negative review cases are unchanged.
