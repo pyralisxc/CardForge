@@ -1,5 +1,10 @@
 import type { CardSet, StoredDisplayCard } from '@/domain/cards';
-import { recordMcpWorkflowObservation } from '@/features/mcp-usage/server';
+import {
+  AGENT_GLOBAL_CONCURRENT_RENDERS,
+  currentAgentRateTier,
+  getAgentRateLimits,
+  recordMcpWorkflowObservation,
+} from '@/features/mcp-usage/server';
 import {
   applyServerWatermark,
   composeCanonicalContactSheet,
@@ -68,11 +73,20 @@ const recordRenderObservation = async ({
   }
 };
 
+// Outside an agent tool call (no resolved plan) the Free limits apply.
+const currentRenderLimits = () => getAgentRateLimits(currentAgentRateTier() ?? 'free');
+
+const renderCapacity = (ownerUserId: string) => ({
+  ownerUserId,
+  perOwnerLimit: currentRenderLimits().concurrentRenders,
+  globalLimit: AGENT_GLOBAL_CONCURRENT_RENDERS,
+});
+
 const consumeUncachedRenderBudget = async (ownerUserId: string) => {
   const result = await consumeRateLimit({
     action: 'studio-ai-render',
     identity: ownerUserId,
-    limit: 60,
+    limit: currentRenderLimits().uncachedRendersPerHour,
     windowSeconds: 3600,
   });
   if (!result.allowed) {
@@ -128,6 +142,7 @@ export const ensureTemplatePreviewArtifact = async ({
     renderUrl: `${publicOrigin}/mcp-template-preview?token=${encodeURIComponent(token)}&revision=${document.revision}`,
     selector: 'img[data-cardforge-render-artifact="template-preview"]',
     expectedCount: 1,
+    capacity: renderCapacity(ownerUserId),
   });
   await recordRenderObservation({
     ownerUserId,
@@ -189,6 +204,7 @@ const ensureCardArtifacts = async ({
       renderUrl: `${publicOrigin}/mcp-card-set-preview?token=${encodeURIComponent(token)}&setId=${encodeURIComponent(set.id)}&cardIds=${encodeURIComponent(cardIds)}&revision=${document.revision}`,
       selector: 'img[data-cardforge-render-artifact="card-preview"]',
       expectedCount: missingCards.length,
+      capacity: renderCapacity(ownerUserId),
     });
     await recordRenderObservation({
       ownerUserId,

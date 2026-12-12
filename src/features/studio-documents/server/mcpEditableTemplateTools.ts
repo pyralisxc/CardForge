@@ -11,7 +11,7 @@ import {
   PROJECT_PRODUCTION_DECISION_MODES,
   summarizeProjectProductionAssets,
 } from '@/features/project/server';
-import { observeMcpToolExecution } from '@/features/mcp-usage/server';
+import { agentLimitSubjectFromAccess, currentAgentRateTier, getAgentRateLimits, observeMcpToolExecution } from '@/features/mcp-usage/server';
 import {
   consumeRateLimit,
   RateLimitExceededError,
@@ -61,6 +61,21 @@ const CARDFORGE_SHAPE_ROLES = [
   'costOrb',
   'divider',
 ] as const;
+
+const consumeDraftWriteBudget = async (access: StudioAgentAccess, message: string, resource: string) => {
+  const maximum = getAgentRateLimits(currentAgentRateTier() ?? agentLimitSubjectFromAccess(access).tier).draftWritesPerHour;
+  const rateLimit = await consumeRateLimit({
+    action: 'studio-ai-draft',
+    identity: access.user.id,
+    limit: maximum,
+    windowSeconds: 3600,
+  });
+  if (!rateLimit.allowed) throw new RateLimitExceededError(
+    message,
+    rateLimit.retryAfterSeconds,
+    { resource, maximum, unit: 'attempts_per_hour' },
+  );
+};
 
 const validateDraftInput = (input: unknown) => {
   const validation = gptTemplateDraftInputSchema.safeParse(input);
@@ -216,18 +231,7 @@ export const registerEditableTemplateTools = ({
       toolName: 'create_editable_template',
       input,
       execute: async (access) => {
-        const userId = access.user.id;
-        const rateLimit = await consumeRateLimit({
-          action: 'studio-ai-draft',
-          identity: userId,
-          limit: 60,
-          windowSeconds: 3600,
-        });
-        if (!rateLimit.allowed) throw new RateLimitExceededError(
-          'Too many Studio drafts.',
-          rateLimit.retryAfterSeconds,
-          { resource: 'studio_ai_drafts', maximum: 60, unit: 'attempts_per_hour' },
-        );
+        await consumeDraftWriteBudget(access, 'Too many Studio drafts this hour. Try again later.', 'studio_ai_drafts');
         const validatedInput = validateDraftInput(input);
         const document = await createTemplateWorkingDocument(access, validatedInput);
         const assetSummary = summarizeProjectProductionAssets(validatedInput.productionPlan);
@@ -259,17 +263,7 @@ export const registerEditableTemplateTools = ({
       toolName: 'update_editable_template',
       input: { documentId, expectedRevision, ...draftInput },
       execute: async (access) => {
-        const rateLimit = await consumeRateLimit({
-          action: 'studio-ai-draft',
-          identity: access.user.id,
-          limit: 60,
-          windowSeconds: 3600,
-        });
-        if (!rateLimit.allowed) throw new RateLimitExceededError(
-          'Too many Studio draft revisions.',
-          rateLimit.retryAfterSeconds,
-          { resource: 'studio_ai_draft_revisions', maximum: 60, unit: 'attempts_per_hour' },
-        );
+        await consumeDraftWriteBudget(access, 'Too many Studio draft revisions this hour. Try again later.', 'studio_ai_draft_revisions');
         const validatedInput = validateDraftInput(draftInput);
         const document = await updateTemplateWorkingDocument({
           access,

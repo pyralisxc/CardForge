@@ -8,6 +8,7 @@ import { registerOwnerMediaRevisionTools } from './mcpMediaRevisionTools';
 import { registerOwnerReviewRevisionTools } from './mcpReviewRevisionTools';
 import { registerPublishedClassificationTools } from './mcpPublishedClassificationTools';
 import { createMcpHandler } from 'mcp-handler';
+import { agentLimitSubjectFromAccess, limitAgentToolCalls, memoizeForAgentToolCall } from '@/features/mcp-usage/server';
 import { createApiErrorResponse } from '@/infrastructure/http/apiResponses';
 import { AccountToolAccessError } from '@/features/account/server';
 import { registerOwnerPipelineDecisionTools } from './mcpOwnerPipelineDecisionTools';
@@ -20,9 +21,14 @@ export const CARDFORGE_OWNER_MCP_CONTRACT_VERSION = '1.18.0';
 
 const ownerMcpHandler = createMcpHandler(
   (server) => {
+    const getAccess = () => memoizeForAgentToolCall('mcp-owner-access', getMcpOwnerAccess);
+    limitAgentToolCalls(server, {
+      resolveSubject: async () => agentLimitSubjectFromAccess(await getAccess()),
+      toolError: createOwnerMcpToolError,
+    });
     const options = {
       server,
-      getAccess: getMcpOwnerAccess,
+      getAccess,
       toolError: createOwnerMcpToolError,
     };
     registerOwnerReadTools(options);

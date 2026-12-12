@@ -21,7 +21,10 @@ vi.mock('@/features/render-artifacts/server', async () => {
     writeRenderArtifact: mocks.write,
   };
 });
-vi.mock('@/features/mcp-usage/server', () => ({ recordMcpWorkflowObservation: vi.fn() }));
+vi.mock('@/features/mcp-usage/server', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/mcp-usage/server')>()),
+  recordMcpWorkflowObservation: vi.fn(),
+}));
 vi.mock('@/infrastructure/security/abuseProtection', () => ({ consumeRateLimit: mocks.limit }));
 vi.mock('@/features/studio-documents/server/studioDocumentPreviewToken', () => ({ createStudioDocumentPreviewToken: () => 'signed' }));
 
