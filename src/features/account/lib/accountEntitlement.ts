@@ -108,10 +108,28 @@ const readAuthorityRoles = (metadata: AccountMetadata | undefined): Set<string> 
   return new Set(roles);
 };
 
+/**
+ * A past_due Stripe plan keeps access only until its payment grace ends. After
+ * that the Stripe part of the projection no longer counts, without waiting for
+ * another webhook; an owner grant (cardforgeOwnerCommercialPlan) still does.
+ */
+const isStripeGraceExpired = (metadata: AccountMetadata | undefined, now?: Date | string): boolean => {
+  const graceEndsAt = toValidDate(metadata?.cardforgeStripeGraceEndsAt);
+  return graceEndsAt !== null && isExpired(graceEndsAt, now);
+};
+
+const readOwnerGrantPlan = (metadata: AccountMetadata | undefined): 'free' | PaidPlan => (
+  metadata?.cardforgeOwnerCommercialPlan === 'creator' || metadata?.cardforgeOwnerCommercialPlan === 'designer'
+    ? metadata.cardforgeOwnerCommercialPlan
+    : 'free'
+);
+
 const readCommercialPlan = (
   metadata: AccountMetadata | undefined,
   activeMode: AccessMode,
+  now?: Date | string,
 ): 'free' | PaidPlan => {
+  if (isStripeGraceExpired(metadata, now)) return readOwnerGrantPlan(metadata);
   if (metadata?.cardforgeCommercialPlan === 'creator' || metadata?.cardforgeCommercialPlan === 'designer') {
     return metadata.cardforgeCommercialPlan;
   }
@@ -143,6 +161,7 @@ const readActiveMetadataAccessMode = (
 ): AccessMode | null => {
   const mode = readMetadataAccessMode(metadata);
   if (mode === 'paid' && isExpired(readMetadataAccessExpiresAt(metadata), now)) return 'free';
+  if (mode === 'paid' && isStripeGraceExpired(metadata, now) && readOwnerGrantPlan(metadata) === 'free') return 'free';
   return mode;
 };
 
@@ -215,7 +234,7 @@ export const resolveAccountEntitlement = ({
   const roles = readAuthorityRoles(privateMetadata);
   const contributor = roles.has('contributor') || baseAccessMode === 'contributor' || ownerAccess.isOwner;
   const commercialPlan = configured && isSignedIn
-    ? readCommercialPlan(privateMetadata, baseAccessMode)
+    ? readCommercialPlan(privateMetadata, baseAccessMode, now)
     : 'free';
   const hasCreatorGrant = contributor || baseAccessMode === 'paid';
   const accessMode: AccessMode = contributor ? 'contributor' : hasCreatorGrant || commercialPlan !== 'free' ? 'paid' : 'free';

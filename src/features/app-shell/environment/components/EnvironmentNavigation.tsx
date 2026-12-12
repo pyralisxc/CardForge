@@ -1,5 +1,6 @@
 import Image from 'next/image';
 import Link, { useLinkStatus } from 'next/link';
+import { useRef } from 'react';
 import { Home, LibraryBig, LoaderCircle, Menu, UserCircle2, type LucideIcon } from 'lucide-react';
 
 import {
@@ -10,6 +11,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 
 import type { ZoneDefinition, ZoneId } from '../model';
+import { useOverlayObstacle } from '@/shared/overlaySafeZones';
 import styles from './EnvironmentFoundation.module.css';
 
 export const ZONE_ICONS: Record<ZoneId, LucideIcon> = {
@@ -76,10 +78,15 @@ function MobileZoneButton({
 export function EnvironmentNavigation({ zones, activeZone, brand, onActiveZoneNavigate, onNavigateAway, pendingZoneHref = null, mobilePersistent = false }: EnvironmentNavigationProps) {
   const coreZones = zones.filter((zone) => zone.minimumAccess === 'guest' || zone.minimumAccess === 'member');
   const protectedZones = zones.filter((zone) => zone.minimumAccess === 'contributor' || zone.minimumAccess === 'owner');
+  const railRef = useRef<HTMLElement>(null);
+  const mobileNavRef = useRef<HTMLElement>(null);
+  // Overlays keep clear of the zone rail (desktop) and the zone bar (phone).
+  useOverlayObstacle(railRef, 'left');
+  useOverlayObstacle(mobileNavRef, 'bottom', mobilePersistent);
 
   return (
     <>
-      <aside className={styles.rail} aria-label="CardForge zones" style={{ viewTransitionName: 'cf-zone-rail' }}>
+      <aside ref={railRef} className={styles.rail} aria-label="CardForge zones" style={{ viewTransitionName: 'cf-zone-rail' }}>
         <Link href="/" prefetch={false} className={styles.brand} aria-label="Open the CardForge public site" title="CardForge public site" onNavigate={onNavigateAway ? (event) => { event.preventDefault(); onNavigateAway('/'); } : undefined}><Image src={brand.src} alt="" width={30} height={30} priority /></Link>
         <nav className={styles.railNav} aria-label="Environment zones">
           {zones.map((zone, index) => {
@@ -108,6 +115,7 @@ export function EnvironmentNavigation({ zones, activeZone, brand, onActiveZoneNa
       </aside>
 
       {mobilePersistent ? <nav
+        ref={mobileNavRef}
         className={`${styles.mobileNav} md:!hidden`}
         aria-label="CardForge zones"
         data-mobile-environment-navigation

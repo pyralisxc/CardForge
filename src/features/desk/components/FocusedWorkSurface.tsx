@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, type Dispatch, type MutableRefObject, type ReactNode, type SetStateAction } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type Dispatch, type MutableRefObject, type ReactNode, type RefObject, type SetStateAction } from 'react';
 import { ArrowDown, ArrowUp, Boxes, Copy, Layers3, LayoutGrid, MoreHorizontal, Pencil, Sparkles, Tag, Trash2, TriangleAlert, X } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
@@ -24,7 +24,24 @@ import { getCardTitle, workSourceLabel } from '../model/desk';
 import type { ReflectiveFieldFacet, ReflectiveOrganization } from '../model/reflectiveOrganization';
 import { FocusedSetArtifactSurface } from './FocusedSetArtifactSurface';
 import { SetDirection, SetUpdates, getSetTemplateEntries } from '@/features/project/client/ui';
+import { useOverlayObstacle } from '@/shared/overlaySafeZones';
+import { selectionBarDensity, type SelectionBarDensity } from '../model/selectionBarDensity';
 import styles from './Desk.module.css';
+
+/** Follows the selection toolbar's own width so its actions fold into More instead of overflowing. */
+function useSelectionBarDensity(ref: RefObject<HTMLElement | null>, hasMoveTargets: boolean, active: boolean): SelectionBarDensity {
+  const [density, setDensity] = useState<SelectionBarDensity>('compact');
+  useLayoutEffect(() => {
+    const bar = ref.current;
+    if (!active || !bar) return;
+    const measure = () => setDensity(selectionBarDensity(bar.clientWidth, hasMoveTargets));
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(bar);
+    return () => observer.disconnect();
+  }, [ref, hasMoveTargets, active]);
+  return density;
+}
 
 export interface FocusedWorkSurfaceProps {
   item: AccountLibraryItem;
@@ -124,13 +141,31 @@ export function FocusedWorkSurface(props: FocusedWorkSurfaceProps) {
   const groupFields = props.availableFields.filter((field) => field.groupable && !field.semanticGrouping);
   const sortFields = props.availableFields.filter((field) => field.sortable);
   const needsWorkCards = props.focusedCards.filter((card) => getArtifactWorkState(card).needsWork);
+  const selectionBarRef = useRef<HTMLDivElement>(null);
+  const toolbarDockRef = useRef<HTMLDivElement>(null);
+  // The Set's toolbar is the top edge of this surface: Guide cards and toasts keep below it.
+  useOverlayObstacle(toolbarDockRef, 'top', !artifactFocused);
+  const selectionDensity = useSelectionBarDensity(selectionBarRef, props.otherSets.length > 0, props.selectedCards.length > 0);
+  const selectionCountLabel = `${props.selectedCards.length === 1 ? `${getCardTitle(props.selectedCards[0]!, 0)} selected` : `${props.selectedCards.length} Artifacts selected`}${props.selectionScope.hidden ? ` · ${props.selectionScope.hidden} hidden by current filters; actions apply to the full selection` : ''}`;
+  const clearHiddenSelection = props.selectionScope.hidden ? () => props.onSelectionChange((current) => current.filter((id) => props.visibleCards.some((card) => card.uniqueId === id))) : null;
+  const canMoveEarlier = props.selectedCardIndex > 0;
+  const canMoveLater = props.selectedCardIndex >= 0 && props.selectedCardIndex < props.focusedCards.length - 1;
+  const moveControls = (selectClassName: string) => props.otherSets.length ? <>
+    <Select value={props.moveTargetId} onValueChange={props.onMoveTargetChange}><SelectTrigger className={selectClassName} aria-label="Move selected card to Set"><span className="truncate">Move to {props.otherSets.find((set) => set.id === props.moveTargetId)?.name ?? 'Set'}</span></SelectTrigger><SelectContent>{props.otherSets.map((set) => <SelectItem key={set.id} value={set.id}>{set.name}</SelectItem>)}</SelectContent></Select>
+    <Button type="button" size="sm" variant="outline" className="shrink-0" onClick={props.onMoveSelected}>Move</Button>
+  </> : null;
+  const tagControls = <>
+    {props.organization.tags.length ? <DropdownMenu><DropdownMenuTrigger asChild><Button type="button" size="sm" variant="outline"><Tag className="mr-1.5 h-4 w-4" />Tags</Button></DropdownMenuTrigger><DropdownMenuContent align="end">{props.organization.tags.map((tag) => { const applied = props.selectedCards.every((card) => card.tagIds?.includes(tag.id)); return <DropdownMenuItem key={tag.id} onSelect={() => props.onSetCardsTag(props.selectedCards.map((card) => card.uniqueId), tag.id, !applied)}>{applied ? 'Remove' : 'Add'} {tag.label}</DropdownMenuItem>; })}</DropdownMenuContent></DropdownMenu> : null}
+    <Input value={props.tagDraft} onChange={(event) => props.onTagDraftChange(event.target.value)} placeholder="New tag" aria-label="New tag name" onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); props.onApplyNewTag(); } }} />
+    <Button type="button" size="sm" variant="outline" className="shrink-0" disabled={!props.tagDraft.trim()} onClick={props.onApplyNewTag}>Add tag</Button>
+  </>;
   const setTagFilters = (filterIds: string[]) => props.setSession((current) => setCreatorLens(current, { ...current.lens, filterIds }));
 
   return <div className={styles.focusSurface} data-desk="focused" data-focus-transition="set-to-artifacts" data-artifact-focused={artifactFocused}>
     <section ref={recoveryFocusRef} tabIndex={-1} className={styles.focusWorkspace} data-desk-set-board data-artifact-focused={artifactFocused} data-has-selection={props.selectedCards.length > 0} aria-label={props.item.name}>
       {props.localSetId ? <>
         {!artifactFocused ? <CardRemovalUndo key={props.localSetId} setId={props.localSetId} setName={props.item.name} returnFocusRef={recoveryFocusRef} /> : null}
-        <div className={styles.setToolbarDock} data-artifact-focused={artifactFocused} inert={artifactFocused ? true : undefined} aria-hidden={artifactFocused || undefined}>
+        <div ref={toolbarDockRef} className={styles.setToolbarDock} data-artifact-focused={artifactFocused} inert={artifactFocused ? true : undefined} aria-hidden={artifactFocused || undefined}>
           <div className={styles.contentToolbar}>
             {currentSet ? <SetDirection key={currentSet.id} set={currentSet} useLifecycle={useEnvironmentToolLifecycle} /> : null}
             {currentSet ? <SetUpdates key={`updates-${currentSet.id}`} setId={currentSet.id} /> : null}
@@ -138,35 +173,38 @@ export function FocusedWorkSurface(props: FocusedWorkSurfaceProps) {
             {needsWorkCards.length ? <Button type="button" size="sm" variant="ghost" className="gap-1.5" onClick={() => props.onSelectionChange(needsWorkCards.map((card) => card.uniqueId))} title="Select Artifacts missing required Template values"><TriangleAlert className="h-4 w-4" />Needs work · {needsWorkCards.length}</Button> : null}
             </> : null}
           {props.selectedCards.length ? <div
+            ref={selectionBarRef}
             className={`${styles.selectionBar} bg-[var(--cf-surface-inset)] px-2 py-2`}
             role="toolbar"
             aria-label="Selection actions"
-            style={{ flex: '1 1 auto' }}
+            data-density={selectionDensity}
           >
-            <span role="status" className={styles.selectionCount}>{props.selectedCards.length === 1 ? `${getCardTitle(props.selectedCards[0]!, 0)} selected` : `${props.selectedCards.length} Artifacts selected`}{props.selectionScope.hidden ? ` · ${props.selectionScope.hidden} hidden by current filters; actions apply to the full selection` : ''}</span>
+            <span role="status" className={styles.selectionCount} title={selectionCountLabel}>{selectionCountLabel}</span>
             {/* One card opens in the card editor; several open together for a shared revision. */}
             {props.selectedCards.length === 1
               ? <Button type="button" size="sm" variant="outline" className="shrink-0" data-guide-anchor="card.edit" onClick={() => props.onEditCard(props.selectedCards[0]!.uniqueId)}><Pencil className="mr-1.5 h-4 w-4" />Edit</Button>
               : <Button type="button" size="sm" variant="outline" className="shrink-0" onClick={props.onReviseSelected}><Pencil className="mr-1.5 h-4 w-4" />Edit selected</Button>}
             <Button type="button" size="icon" variant="ghost" className="shrink-0" onClick={() => props.onSelectionChange([])} aria-label="Clear Artifact selection" title="Clear selection"><X className="h-4 w-4" /></Button>
-            <div className={styles.selectionDesktopActions}>
-              {props.selectionScope.hidden ? <Button type="button" size="sm" variant="ghost" className="shrink-0" onClick={() => props.onSelectionChange((current) => current.filter((id) => props.visibleCards.some((card) => card.uniqueId === id)))}>Clear hidden selection</Button> : null}
-              {props.selectedCard ? <><Button type="button" size="icon" variant="outline" className="shrink-0" disabled={props.selectedCardIndex <= 0} onClick={() => props.onReorderSelected('earlier')} aria-label="Move selected card earlier"><ArrowUp className="h-4 w-4" /></Button><Button type="button" size="icon" variant="outline" className="shrink-0" disabled={props.selectedCardIndex < 0 || props.selectedCardIndex >= props.focusedCards.length - 1} onClick={() => props.onReorderSelected('later')} aria-label="Move selected card later"><ArrowDown className="h-4 w-4" /></Button></> : null}
-              {props.otherSets.length ? <Select value={props.moveTargetId} onValueChange={props.onMoveTargetChange}><SelectTrigger className={`${styles.moveSelect} shrink-0`} aria-label="Move selected card to Set"><span className="truncate">Move to {props.otherSets.find((set) => set.id === props.moveTargetId)?.name ?? 'Set'}</span></SelectTrigger><SelectContent>{props.otherSets.map((set) => <SelectItem key={set.id} value={set.id}>{set.name}</SelectItem>)}</SelectContent></Select> : null}
-              {props.otherSets.length ? <Button type="button" size="sm" variant="outline" className="shrink-0" onClick={props.onMoveSelected}>Move</Button> : null}
+            {selectionDensity !== 'compact' ? <>
+              {clearHiddenSelection ? <Button type="button" size="sm" variant="ghost" className="shrink-0" onClick={clearHiddenSelection}>Clear hidden selection</Button> : null}
+              {props.selectedCard ? <><Button type="button" size="icon" variant="outline" className="shrink-0" disabled={!canMoveEarlier} onClick={() => props.onReorderSelected('earlier')} aria-label="Move selected card earlier"><ArrowUp className="h-4 w-4" /></Button><Button type="button" size="icon" variant="outline" className="shrink-0" disabled={!canMoveLater} onClick={() => props.onReorderSelected('later')} aria-label="Move selected card later"><ArrowDown className="h-4 w-4" /></Button></> : null}
               <Button type="button" size="sm" variant="outline" className="shrink-0" onClick={props.onDuplicateSelected}><Copy className="mr-1.5 h-4 w-4" />Duplicate</Button>
               <Button type="button" size="sm" variant="ghost" className="shrink-0" onClick={props.onDeleteSelected}><Trash2 className="mr-1.5 h-4 w-4" />Remove</Button>
-              <div className={`${styles.tagTools} shrink-0`}>{props.organization.tags.length ? <DropdownMenu><DropdownMenuTrigger asChild><Button type="button" size="sm" variant="outline"><Tag className="mr-1.5 h-4 w-4" />Tags</Button></DropdownMenuTrigger><DropdownMenuContent align="end">{props.organization.tags.map((tag) => { const applied = props.selectedCards.every((card) => card.tagIds?.includes(tag.id)); return <DropdownMenuItem key={tag.id} onSelect={() => props.onSetCardsTag(props.selectedCards.map((card) => card.uniqueId), tag.id, !applied)}>{applied ? 'Remove' : 'Add'} {tag.label}</DropdownMenuItem>; })}</DropdownMenuContent></DropdownMenu> : null}<Input value={props.tagDraft} onChange={(event) => props.onTagDraftChange(event.target.value)} placeholder="New tag" aria-label="New tag name" onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); props.onApplyNewTag(); } }} /><Button type="button" size="sm" variant="outline" disabled={!props.tagDraft.trim()} onClick={props.onApplyNewTag}>Add tag</Button></div>
-            </div>
-            <Popover><PopoverTrigger asChild><Button type="button" size="icon" variant="ghost" className={styles.selectionMore} aria-label="More selection actions"><MoreHorizontal aria-hidden="true" /></Button></PopoverTrigger>
+            </> : null}
+            {selectionDensity === 'full' ? <>
+              {moveControls(`${styles.moveSelect} shrink-0`)}
+              <div className={`${styles.tagTools} shrink-0`}>{tagControls}</div>
+            </> : <Popover><PopoverTrigger asChild><Button type="button" size="icon" variant="ghost" className={styles.selectionMore} aria-label="More selection actions"><MoreHorizontal aria-hidden="true" /></Button></PopoverTrigger>
               <PopoverContent align="end" className={styles.selectionActionPanel} aria-label="More selection actions">
-                {props.selectionScope.hidden ? <Button type="button" size="sm" variant="ghost" onClick={() => props.onSelectionChange((current) => current.filter((id) => props.visibleCards.some((card) => card.uniqueId === id)))}>Clear hidden selection</Button> : null}
-                {props.selectedCard ? <div className={styles.selectionActionRow}><Button type="button" size="sm" variant="outline" disabled={props.selectedCardIndex <= 0} onClick={() => props.onReorderSelected('earlier')}><ArrowUp className="h-4 w-4" />Move earlier</Button><Button type="button" size="sm" variant="outline" disabled={props.selectedCardIndex < 0 || props.selectedCardIndex >= props.focusedCards.length - 1} onClick={() => props.onReorderSelected('later')}><ArrowDown className="h-4 w-4" />Move later</Button></div> : null}
-                {props.otherSets.length ? <div className={styles.selectionActionRow}><Select value={props.moveTargetId} onValueChange={props.onMoveTargetChange}><SelectTrigger className={styles.moveSelect} aria-label="Move selected card to Set"><span className="truncate">Move to {props.otherSets.find((set) => set.id === props.moveTargetId)?.name ?? 'Set'}</span></SelectTrigger><SelectContent>{props.otherSets.map((set) => <SelectItem key={set.id} value={set.id}>{set.name}</SelectItem>)}</SelectContent></Select><Button type="button" size="sm" variant="outline" onClick={props.onMoveSelected}>Move</Button></div> : null}
-                <div className={styles.selectionActionRow}><Button type="button" size="sm" variant="outline" onClick={props.onDuplicateSelected}><Copy className="mr-1.5 h-4 w-4" />Duplicate</Button><Button type="button" size="sm" variant="ghost" onClick={props.onDeleteSelected}><Trash2 className="mr-1.5 h-4 w-4" />Remove</Button></div>
-                <div className={styles.tagTools}>{props.organization.tags.length ? <DropdownMenu><DropdownMenuTrigger asChild><Button type="button" size="sm" variant="outline"><Tag className="mr-1.5 h-4 w-4" />Tags</Button></DropdownMenuTrigger><DropdownMenuContent align="end">{props.organization.tags.map((tag) => { const applied = props.selectedCards.every((card) => card.tagIds?.includes(tag.id)); return <DropdownMenuItem key={tag.id} onSelect={() => props.onSetCardsTag(props.selectedCards.map((card) => card.uniqueId), tag.id, !applied)}>{applied ? 'Remove' : 'Add'} {tag.label}</DropdownMenuItem>; })}</DropdownMenuContent></DropdownMenu> : null}<Input value={props.tagDraft} onChange={(event) => props.onTagDraftChange(event.target.value)} placeholder="New tag" aria-label="New tag name" onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); props.onApplyNewTag(); } }} /><Button type="button" size="sm" variant="outline" disabled={!props.tagDraft.trim()} onClick={props.onApplyNewTag}>Add tag</Button></div>
+                {selectionDensity === 'compact' ? <>
+                  {clearHiddenSelection ? <Button type="button" size="sm" variant="ghost" onClick={clearHiddenSelection}>Clear hidden selection</Button> : null}
+                  {props.selectedCard ? <div className={styles.selectionActionRow}><Button type="button" size="sm" variant="outline" disabled={!canMoveEarlier} onClick={() => props.onReorderSelected('earlier')}><ArrowUp className="h-4 w-4" />Move earlier</Button><Button type="button" size="sm" variant="outline" disabled={!canMoveLater} onClick={() => props.onReorderSelected('later')}><ArrowDown className="h-4 w-4" />Move later</Button></div> : null}
+                </> : null}
+                {props.otherSets.length ? <div className={styles.selectionActionRow}>{moveControls(styles.moveSelect)}</div> : null}
+                {selectionDensity === 'compact' ? <div className={styles.selectionActionRow}><Button type="button" size="sm" variant="outline" onClick={props.onDuplicateSelected}><Copy className="mr-1.5 h-4 w-4" />Duplicate</Button><Button type="button" size="sm" variant="ghost" onClick={props.onDeleteSelected}><Trash2 className="mr-1.5 h-4 w-4" />Remove</Button></div> : null}
+                <div className={styles.tagTools}>{tagControls}</div>
               </PopoverContent>
-            </Popover>
+            </Popover>}
           </div> : null}
             <Popover><PopoverTrigger asChild><Button type="button" size="sm" variant="ghost" data-set-organization-trigger onClick={() => notifyGuideUse('set-arrange')}>Organize · {props.visibleCards.length} card{props.visibleCards.length === 1 ? '' : 's'}</Button></PopoverTrigger>
               <PopoverContent align="end" className={styles.organizationPanel}>

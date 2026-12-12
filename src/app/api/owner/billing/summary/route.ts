@@ -9,6 +9,7 @@ import {
   listStripeRefunds,
   listStripeSubscriptions,
   getBillingLedgerMetrics,
+  listBillingAttentionEvents,
 } from '@/features/billing/server';
 import {
   clearOwnerBillingHistory,
@@ -51,7 +52,10 @@ export async function GET() {
 
   try {
     const historySettings = await getOwnerBillingHistorySettings();
-    const ledgerMetrics = await getBillingLedgerMetrics({ effectiveStart: historySettings.effectiveStart });
+    const [ledgerMetrics, attentionEvents] = await Promise.all([
+      getBillingLedgerMetrics({ effectiveStart: historySettings.effectiveStart }),
+      listBillingAttentionEvents({ effectiveStart: historySettings.effectiveStart }),
+    ]);
     if (!process.env.STRIPE_SECRET_KEY) {
       return createNoStoreJsonResponse(buildOwnerBillingSnapshot({
         config,
@@ -59,6 +63,7 @@ export async function GET() {
         subscriptions: [],
         historySettings,
         ledgerMetrics,
+        attentionEvents,
       }));
     }
 
@@ -91,6 +96,7 @@ export async function GET() {
       historySettings,
       existingClerkUserIds,
       ledgerMetrics,
+      attentionEvents,
     }));
   } catch (error) {
     console.error('Failed to load owner billing summary:', error);

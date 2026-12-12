@@ -16,7 +16,10 @@ const ToastViewport = React.forwardRef<
   <ToastPrimitives.Viewport
     ref={ref}
     className={cn(
-      "pointer-events-none fixed bottom-[calc(env(safe-area-inset-bottom)+6.5rem)] z-[130] flex max-h-screen w-full flex-col-reverse p-4 sm:bottom-0 sm:right-0 sm:flex-col md:max-w-[420px]",
+      // Toasts keep to the overlay safe zones that the workspace chrome publishes (see shared/overlaySafeZones):
+      // above the status row, zoom strip and phone zone bar, and beside an open drawer. Pages without such
+      // chrome leave the variables unset and keep the plain corner placement.
+      "pointer-events-none fixed bottom-[max(calc(env(safe-area-inset-bottom)+6.5rem),var(--cf-overlay-safe-bottom,0px))] z-[130] flex max-h-screen w-full flex-col-reverse p-4 sm:bottom-[var(--cf-overlay-safe-bottom,0px)] sm:right-[var(--cf-overlay-safe-right,0px)] sm:flex-col md:max-w-[420px]",
       className
     )}
     {...props}

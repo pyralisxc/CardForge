@@ -7,7 +7,7 @@ import { SelectedDriveFileActions } from '@/features/project/client/locations';
 import { createDeskReturnHref } from '@/features/app-shell/client/navigation';
 import dynamic from 'next/dynamic';
 import { AnimatePresence } from 'motion/react';
-import { useCallback, useEffect, useRef, useState, useTransition, type ReactNode } from 'react';
+import { useCallback, useDeferredValue, useEffect, useRef, useState, useTransition, type ReactNode } from 'react';
 import {
   Boxes,
   Cloud,
@@ -415,6 +415,11 @@ function DeskContent({
   const presentedFocusedItem = focusedItem ?? retainedEditItem;
   const presentedWork = retainedEditItem && !visibleWork.some((item) => item.id === retainedEditItem.id)
     ? [...visibleWork, retainedEditItem] : visibleWork;
+  // Opening straight into Design (/studio) mounts the Studio editor and every Desk preview at once.
+  // The Design canvas covers the scene, so its previews render in a background pass after the first
+  // paint instead of blocking the editor. Later tool switches are unaffected.
+  const deskScenePassReady = useDeferredValue(true, false);
+  const deferDeskScenePreviews = studioTool?.tool === 'design' && !deskScenePassReady;
   useEffect(() => {
     // Warm the Set's tools while the zoom lands, so opening one never waits on code.
     if (!focusedLocalSetId) return;
@@ -703,11 +708,11 @@ function DeskContent({
             onClick={resumeArtifactDraft}
           /> : null}
           <EnvironmentStatus label={storageStatusLabel} compactLabel={storageHasIssue ? 'Check storage' : storageNeedsAttention ? 'Checking storage' : 'Storage'} icon={HardDrive} tone={storageNeedsAttention ? 'warning' : 'success'} onClick={() => setStorageOpen(true)} title="Open Locations & connections" />
-          <EnvironmentStatus label={projection.isLoading ? 'Refreshing workspace' : `${visibleWork.length} visible work`} compactLabel={projection.isLoading ? 'Refreshing' : `${visibleWork.length} visible`} tone={projection.isLoading ? 'warning' : 'neutral'} />
+          <EnvironmentStatus label={projection.isLoading ? 'Refreshing workspace' : `Showing ${visibleWork.length} ${visibleWork.length === 1 ? 'item' : 'items'}`} compactLabel={projection.isLoading ? 'Refreshing' : `${visibleWork.length} shown`} tone={projection.isLoading ? 'warning' : 'neutral'} />
           {deskHydration.phase === 'loading' && deskHydration.total > 0 ? <EnvironmentStatus label={`Loading ${deskHydration.done} of ${deskHydration.total} Sets`} compactLabel={`${deskHydration.done}/${deskHydration.total} Sets`} tone="warning" title={deskHydration.name ? `Now loading ${deskHydration.name}` : 'Loading Sets from your connected sources'} /> : null}
           <OutputActivityStatus />
           {browserStoragePersistence.status === 'best-effort' ? (
-            <EnvironmentStatus label="Protect local work" icon={ShieldCheck} tone="warning" onClick={() => { void protectLocalWork(); }} title="Ask this browser for stronger local storage protection" />
+            <EnvironmentStatus label="Protect local work" compactLabel="Protect" icon={ShieldCheck} tone="warning" onClick={() => { void protectLocalWork(); }} title="Ask this browser for stronger local storage protection" />
           ) : null}
           {browserStoragePersistence.status === 'unavailable' ? (
             <EnvironmentStatus label="Storage protection unavailable" icon={ShieldCheck} tone="warning" title="This browser could not check persistent storage protection" />
@@ -768,11 +773,11 @@ function DeskContent({
             camera={deskCamera}
             canUseProjectFiles={experience.capabilities.canUseProjectFiles}
             canSubmit={experience.contributor.canSubmit}
-            renderWorkPreview={(item, featured, focused, face) => item.references.localSetId ? <AuthoredObjectPreview setId={item.references.localSetId} sceneHidden={focused} cards={workCards(item)} template={workTemplate(item)} label={item.name} size={featured ? 'large' : 'standard'} physicalScale emptyLabel={workCards(item).length ? undefined : 'Empty Set'} face={face} /> : <DeskWorkPreview item={item} />}
+            renderWorkPreview={(item, featured, focused, face) => deferDeskScenePreviews ? null : item.references.localSetId ? <AuthoredObjectPreview setId={item.references.localSetId} sceneHidden={focused} cards={workCards(item)} template={workTemplate(item)} label={item.name} size={featured ? 'large' : 'standard'} physicalScale emptyLabel={workCards(item).length ? undefined : 'Empty Set'} face={face} /> : <DeskWorkPreview item={item} />}
             previewArtifactIds={(item) => workCards(item).map((card) => card.uniqueId)}
             presentationSize={workFootprint}
             canFlipWork={(item) => workCards(item).some(hasCardBacking)}
-            renderFocusedSurface={(item) => <FocusedWorkSurface canUseProjectFiles={experience.capabilities.canUseProjectFiles}
+            renderFocusedSurface={(item) => deferDeskScenePreviews ? null : <FocusedWorkSurface canUseProjectFiles={experience.capabilities.canUseProjectFiles}
               canExportClean={experience.capabilities.canExportClean}
               item={item}
               localSetId={focusedLocalSetId ?? (retainedEditItem ? artifactEditSession?.setId ?? null : null)}

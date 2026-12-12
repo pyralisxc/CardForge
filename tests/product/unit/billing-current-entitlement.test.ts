@@ -10,6 +10,7 @@ const state = vi.hoisted(() => ({
   metadata: {} as Record<string, unknown>,
   locked: false,
   failList: false,
+  missingUser: false,
   updates: vi.fn(),
 }));
 const providers = vi.hoisted(() => ({
@@ -27,7 +28,10 @@ const providers = vi.hoisted(() => ({
 }));
 vi.mock('stripe', () => ({ default: class { subscriptions = providers.stripe.subscriptions; } }));
 vi.mock('@clerk/nextjs/server', () => ({ clerkClient: async () => ({ users: {
-  getUser: async (id: string) => ({ id, privateMetadata: state.metadata }),
+  getUser: async (id: string) => {
+    if (state.missingUser) throw Object.assign(new Error('Not Found'), { status: 404 });
+    return { id, privateMetadata: state.metadata };
+  },
   updateUserMetadata: async (_id: string, patch: { privateMetadata: Record<string, unknown> }) => {
     state.updates(patch); state.metadata = patch.privateMetadata;
   },
@@ -48,7 +52,7 @@ vi.mock('@/infrastructure/database/supabaseServer', () => ({ getSupabaseServerCl
   }) }),
 }) }));
 
-import { syncSubscriptionAccess } from '@/features/billing/server/syncSubscriptionAccess';
+import { syncSubscriptionAccess, syncSubscriptionAccessDetailed } from '@/features/billing/server/syncSubscriptionAccess';
 import { reconcileBillingState } from '@/features/billing/server/reconcileBillingState';
 
 const subscription = (id: string, status: string, plan = 'creator', customer = 'cus_one') => ({
@@ -57,7 +61,7 @@ const subscription = (id: string, status: string, plan = 'creator', customer = '
 });
 const stripe = providers.stripe as unknown as Stripe;
 beforeEach(() => {
-  vi.clearAllMocks(); state.locked = false; state.failList = false; state.metadata = {};
+  vi.clearAllMocks(); state.locked = false; state.failList = false; state.missingUser = false; state.metadata = {};
   process.env.STRIPE_SECRET_KEY = 'sk_test_fixture';
   process.env.STRIPE_CREATOR_PASS_PRICE_ID = 'price_creator';
   process.env.STRIPE_DESIGNER_PASS_PRICE_ID = 'price_designer';
@@ -117,7 +121,7 @@ describe('one current Stripe entitlement projection', () => {
   });
   it('refuses concurrent repair while another projection owns the same lock', async () => {
     state.subscriptions = [subscription('sub_active', 'active')]; state.locked = true;
-    await expect(syncSubscriptionAccess('sub_active', stripe)).rejects.toThrow('still processing');
+    await expect(syncSubscriptionAccess('sub_active', stripe, undefined, { lockRetryDelaysMs: [] })).rejects.toThrow('still processing');
     expect(state.updates).not.toHaveBeenCalled();
   });
   it('preserves an unbound legacy Designer grant when the first active Creator subscription arrives', async () => {
@@ -128,5 +132,29 @@ describe('one current Stripe entitlement projection', () => {
     expect(state.updates).not.toHaveBeenCalled();
     expect(state.metadata).toEqual(legacy);
     expect(state.locked).toBe(false);
+  });
+  it('waits briefly for a busy account lock instead of failing at once', async () => {
+    state.subscriptions = [subscription('sub_active', 'active')]; state.locked = true;
+    setTimeout(() => { state.locked = false; }, 5);
+    await expect(syncSubscriptionAccess('sub_active', stripe, undefined, { lockRetryDelaysMs: [20, 20] })).resolves.toBe('paid');
+    expect(state.metadata).toMatchObject({ cardforgeCommercialPlan: 'creator', cardforgeStripeGraceEndsAt: null });
+  });
+  it('records a deleted account without writing anything and releases the lock', async () => {
+    state.subscriptions = [subscription('sub_gone', 'canceled')]; state.missingUser = true;
+    await expect(syncSubscriptionAccessDetailed('sub_gone', stripe)).resolves.toMatchObject({ outcome: 'account_missing', clerkUserId: 'user_one' });
+    expect(state.updates).not.toHaveBeenCalled(); expect(state.locked).toBe(false);
+  });
+  it('keeps past_due access on an explicit grace, then ends it', async () => {
+    const due = { ...subscription('sub_due', 'past_due'), items: { data: [{ current_period_start: Date.parse('2026-12-01T00:00:00Z') / 1000, price: { id: 'price_creator', unit_amount: 1000, currency: 'usd' } }] } };
+    state.subscriptions = [due];
+    await syncSubscriptionAccess('sub_due', stripe, undefined, { now: new Date('2026-12-03T00:00:00Z') });
+    expect(state.metadata).toMatchObject({ cardforgeCommercialPlan: 'creator', cardforgeStripeSubscriptionId: 'sub_due', cardforgeStripeGraceEndsAt: '2026-12-15T00:00:00.000Z' });
+    await syncSubscriptionAccess('sub_due', stripe, undefined, { now: new Date('2026-12-16T00:00:00Z') });
+    expect(state.metadata).toMatchObject({ cardforgeCommercialPlan: 'free', cardforgePaidPlan: null, cardforgeStripeGraceEndsAt: null });
+  });
+  it('reports every plan subscription that grants access so a duplicate is visible', async () => {
+    state.subscriptions = [subscription('sub_a', 'active'), subscription('sub_b', 'active', 'designer', 'cus_two')];
+    const result = await syncSubscriptionAccessDetailed('sub_a', stripe);
+    expect(result.paidProductSubscriptionIds).toEqual(['sub_a', 'sub_b']);
   });
 });

@@ -77,6 +77,7 @@ export type ApiErrorCode =
   | 'site_proposal_retired'
   | 'site_proposal_unavailable'
   | 'owner_access_required'
+  | 'owner_oauth_client_not_allowed'
   | 'owner_operations_conflict'
   | 'owner_operations_unavailable'
   | 'owner_request_invalid'

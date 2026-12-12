@@ -11,7 +11,7 @@ vi.mock('@/features/studio-documents/server/mcpStudioAccess', () => {
   const access = async () => ({ user: { id: 'owner' }, entitlement: { isSignedIn: true, accountUserId: 'owner' } });
   return { getMcpStudioAccess: access, getMcpStudioReadAccess: access };
 });
-vi.mock('@/features/mcp-usage/server', () => ({ observeMcpToolExecution: async ({ execute }: { execute: () => Promise<unknown> }) => execute() }));
+vi.mock('@/features/mcp-usage/server', async (o) => ({ ...await o<object>(), observeMcpToolExecution: async ({ execute }: { execute: () => Promise<unknown> }) => execute() }));
 import { cardForgeMcpHandler } from '@/features/studio-documents/server/mcpServer';
 
 const call = async (args: object) => {

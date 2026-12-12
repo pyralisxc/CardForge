@@ -2,6 +2,7 @@ import { AccountToolAccessError } from '@/features/account/server';
 import { createHash } from 'node:crypto';
 import { getAccountToolAccessForUserId } from '@/features/account/server';
 import { CARDFORGE_RENDERER_CONTRACT_VERSION, readRenderArtifact, renderCanonicalBrowserImages, writeRenderArtifact, type RenderArtifactDescriptor } from '@/features/render-artifacts/server';
+import { AGENT_GLOBAL_CONCURRENT_RENDERS, currentAgentRateTier, getAgentRateLimits, resolveAgentRateTier } from '@/features/mcp-usage/server';
 import { consumeRateLimit } from '@/infrastructure/security/abuseProtection';
 import { sourceRenderRequestSchema, type SourceRenderRequest } from '../sourcePreview';
 import { readSavedSourcePreview } from './savedSourcePreview';
@@ -25,10 +26,11 @@ export async function renderSavedSource({ actorUserId, request, publicOrigin }: 
   }));
   const cached = await Promise.all(descriptors.map(descriptor => readRenderArtifact({ ownerUserId: actorUserId, descriptor })));
   if (cached.some(a => !a)) {
-    const budget = await consumeRateLimit({ action: 'studio-ai-render', identity: actorUserId, limit: 60, windowSeconds: 3600 });
+    const limits = getAgentRateLimits(currentAgentRateTier() ?? resolveAgentRateTier({ accessMode: access.entitlement.accessMode, isOwner: access.isOwner, paidPlan: access.entitlement.paidPlan }));
+    const budget = await consumeRateLimit({ action: 'studio-ai-render', identity: actorUserId, limit: limits.uncachedRendersPerHour, windowSeconds: 3600 });
     if (!budget.allowed) throw new StudioDocumentStoreError('Uncached render budget reached. Reuse the current exact artifact or try later.', 429);
     const token = createSavedSourcePreviewToken({ ownerUserId: actorUserId, request: { ...input, operation: branded ? 'preview' : 'clean-export' } });
-    const images = await renderCanonicalBrowserImages({ publicOrigin, renderUrl: `${publicOrigin}/saved-source-preview?token=${encodeURIComponent(token)}`, selector: 'img[data-cardforge-render-artifact="saved-source"]', expectedCount: subjects.length });
+    const images = await renderCanonicalBrowserImages({ publicOrigin, renderUrl: `${publicOrigin}/saved-source-preview?token=${encodeURIComponent(token)}`, selector: 'img[data-cardforge-render-artifact="saved-source"]', expectedCount: subjects.length, capacity: { ownerUserId: actorUserId, perOwnerLimit: limits.concurrentRenders, globalLimit: AGENT_GLOBAL_CONCURRENT_RENDERS } });
     // Recheck source and current entitlement after rendering, before delivery/cache publication.
     const latest = await getAccountToolAccessForUserId(actorUserId);
     if (!branded && !latest.entitlement.capabilities.canExportClean) throw new AccountToolAccessError('Clean export entitlement changed. Request a watermarked export.', 403);

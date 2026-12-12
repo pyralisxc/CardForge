@@ -113,7 +113,7 @@ export function PlanChoiceGrid({
       })}
       </div>
       <p className="mt-3 text-xs leading-5 text-[var(--cf-text-subtle)]">
-        During the beta, the figures for actions from ChatGPT or Claude and for online storage are guides, not hard limits. You are never charged extra for going over them.
+        During the beta, the ChatGPT and Claude action and online storage figures in each plan's details are guides, not hard limits. You are never charged extra for going over them.
       </p>
     </>
   );

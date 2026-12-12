@@ -234,6 +234,35 @@ describe('focused Artifact spatial layout', () => {
     expect(wholeFrame.y).toBeCloseTo(layout.bounds.y + layout.bounds.height / 2);
   });
 
+  it('keeps Fit Work cards at a readable minimum size on a phone and anchors large Sets at their start', () => {
+    const layout = buildLayout(52);
+    const plain = getFocusedArtifactFrame({ layout, entries: layout.entries, viewportWidth: 390, viewportHeight: 560 });
+    const narrowest = Math.min(...layout.entries.map((entry) => entry.width));
+    expect(plain.zoom * narrowest).toBeLessThan(64);
+
+    const frame = getFocusedArtifactFrame({
+      layout,
+      entries: layout.entries,
+      viewportWidth: 390,
+      viewportHeight: 560,
+      minimumEntryScreenWidth: 64,
+    });
+    expect(frame.zoom * narrowest).toBeCloseTo(64);
+    // The first card sits just inside the stage's top-left padding instead of off-screen.
+    const first = layout.entries[0]!;
+    const screenX = (first.position.x - frame.x) * frame.zoom + 390 / 2;
+    const screenY = (first.position.y - frame.y) * frame.zoom + 560 / 2;
+    expect(screenX).toBeGreaterThanOrEqual(0);
+    expect(screenX).toBeLessThan(80);
+    expect(screenY).toBeGreaterThanOrEqual(0);
+    expect(screenY).toBeLessThan(120);
+
+    // Sets that already fit at a readable size keep the plain fit.
+    const small = buildLayout(4);
+    const smallPlain = getFocusedArtifactFrame({ layout: small, entries: small.entries, viewportWidth: 1280, viewportHeight: 800 });
+    expect(getFocusedArtifactFrame({ layout: small, entries: small.entries, viewportWidth: 1280, viewportHeight: 800, minimumEntryScreenWidth: 64 })).toEqual(smallPlain);
+  });
+
   it('moves a manual multi-selection together using camera-independent world coordinates', () => {
     const layout = buildFocusedArtifactLayout({
       arrangement: 'manual',

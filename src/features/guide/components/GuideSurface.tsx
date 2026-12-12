@@ -12,10 +12,15 @@ import { GUIDES, getGuide, getGuideStep, getGuideSteps, hasGuide, type GuideStep
 import { backLabel, doneCount, guideFinished, nextStepId } from '../model/guideProgress';
 import { GUIDE_CONTROLS, type GuidePlace } from '../model/guideTips';
 import type { GuideController } from '../hooks/useGuide';
+import { readOverlayInsets, useOverlayInsetsVersion } from '@/shared/overlaySafeZones';
 import styles from './GuideSurface.module.css';
 
-const COARSE_QUERY = '(pointer: coarse)';
-/** Touch or pointer: tips and controls are worded for the way the person works. */
+/**
+ * Touch or pointer: tips and controls are worded for the way the person works. A coarse primary pointer or a
+ * screen with no hover (phones, tablets) gets the touch wording, whatever the window width; a narrow desktop
+ * window with a mouse keeps its keyboard and mouse tips.
+ */
+export const COARSE_QUERY = '(pointer: coarse), (hover: none)';
 const useCoarsePointer = (): boolean => useSyncExternalStore(
   (change) => { const query = window.matchMedia(COARSE_QUERY); query.addEventListener('change', change); return () => query.removeEventListener('change', change); },
   () => window.matchMedia(COARSE_QUERY).matches,
@@ -39,27 +44,33 @@ function GuideWelcome({ guide }: { guide: GuideController }) {
  * the lit frames wins. Null means there
  * is no such place, and the card docks at the bottom of the surface instead (as a strip if even that covers one).
  */
-export const placePopover = (frames: readonly Frame[], size: { width: number; height: number }, view: { width: number; height: number }): { top: number; left: number } | null => {
+export const placePopover = (frames: readonly Frame[], size: { width: number; height: number }, view: { width: number; height: number; top?: number; left?: number }): { top: number; left: number } | null => {
   const [frame] = frames;
   if (!frame) return null;
   const margin = 12;
   const gap = 18;
+  // The free area: the screen less the overlay safe zones (toolbars, rails, drawers) when they are given.
+  const minTop = (view.top ?? 0) + margin;
+  const minLeft = (view.left ?? 0) + margin;
+  const maxTop = view.height - size.height - margin;
+  const maxLeft = view.width - size.width - margin;
   const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(value, max));
-  const centeredLeft = clamp(frame.left + frame.width / 2 - size.width / 2, margin, view.width - size.width - margin);
-  const centeredTop = clamp(frame.top + frame.height / 2 - size.height / 2, margin, view.height - size.height - margin);
+  const centeredLeft = clamp(frame.left + frame.width / 2 - size.width / 2, minLeft, maxLeft);
+  const centeredTop = clamp(frame.top + frame.height / 2 - size.height / 2, minTop, maxTop);
+  const middle = ((view.top ?? 0) + view.height) / 2;
   const candidates = [
     { top: frame.top + frame.height + gap, left: centeredLeft },
     { top: frame.top - gap - size.height, left: centeredLeft },
     { top: centeredTop, left: frame.left + frame.width + gap },
     { top: centeredTop, left: frame.left - gap - size.width },
     // Nothing fits right beside it: the screen edge farthest from the control, then the corners, still clear of every lit place.
-    { top: frame.top + frame.height / 2 < view.height / 2 ? view.height - size.height - margin : margin, left: centeredLeft },
-    { top: view.height - size.height - margin, left: margin },
-    { top: view.height - size.height - margin, left: view.width - size.width - margin },
-    { top: margin, left: view.width - size.width - margin },
-    { top: margin, left: margin },
+    { top: frame.top + frame.height / 2 < middle ? maxTop : minTop, left: centeredLeft },
+    { top: maxTop, left: minLeft },
+    { top: maxTop, left: maxLeft },
+    { top: minTop, left: maxLeft },
+    { top: minTop, left: minLeft },
   ];
-  const fits = (box: { top: number; left: number }) => box.top >= margin && box.left >= margin && box.top + size.height <= view.height - margin && box.left + size.width <= view.width - margin;
+  const fits = (box: { top: number; left: number }) => box.top >= minTop && box.left >= minLeft && box.top <= maxTop && box.left <= maxLeft;
   return candidates.find((box) => fits(box) && frames.every((lit) => !overlaps({ ...box, ...size }, lit))) ?? null;
 };
 
@@ -67,10 +78,13 @@ export const placePopover = (frames: readonly Frame[], size: { width: number; he
 export const overlaps = (box: Frame, lit: Frame): boolean =>
   !(box.left + box.width + 8 <= lit.left || box.left >= lit.left + lit.width + 8 || box.top + box.height + 8 <= lit.top || box.top >= lit.top + lit.height + 8);
 
-/** The lowest point the card may reach: the top of the status row (and a phone's bottom bar under it), else the screen. */
-const usableBottom = (): number => {
-  const status = document.querySelector('[data-environment-status-items]')?.getBoundingClientRect();
-  return status && status.height > 0 && status.top > window.innerHeight / 2 ? status.top : window.innerHeight;
+/**
+ * The free area a Guide card may use: the screen less the overlay safe zones (rails, toolbars, the zoom strip,
+ * the status row, an open drawer). Zones that contain the card's own surface (a tool drawer it lives in) don't count.
+ */
+const freeArea = (host: Element | null | undefined) => {
+  const insets = readOverlayInsets(host);
+  return { top: insets.top, left: insets.left, width: window.innerWidth - insets.right, height: window.innerHeight - insets.bottom };
 };
 
 type Dock = { center: number; bottom: number };
@@ -81,12 +95,19 @@ type Dock = { center: number; bottom: number };
  */
 function useDock(hostRef: RefObject<HTMLSpanElement | null>): Dock | null {
   const [dock, setDock] = useState<Dock | null>(null);
+  const insets = useOverlayInsetsVersion();
   useEffect(() => {
     const measure = () => {
-      const host = hostRef.current?.parentElement?.getBoundingClientRect();
+      const surface = hostRef.current?.parentElement;
+      const host = surface?.getBoundingClientRect();
       if (!host) return;
-      const floor = Math.min(host.bottom, usableBottom());
-      const next = { center: Math.round(host.left + host.width / 2), bottom: Math.max(8, window.innerHeight - floor + 12) };
+      const area = freeArea(surface);
+      const floor = Math.min(host.bottom, area.height);
+      // Centred on the surface's part of the free area, so a drawer or the rail never pushes it under themselves.
+      const left = Math.max(host.left, area.left);
+      const right = Math.min(host.right, area.width);
+      const center = right > left ? (left + right) / 2 : host.left + host.width / 2;
+      const next = { center: Math.round(center), bottom: Math.max(8, window.innerHeight - floor + 12) };
       setDock((previous) => previous && previous.center === next.center && previous.bottom === next.bottom ? previous : next);
     };
     measure();
@@ -94,7 +115,7 @@ function useDock(hostRef: RefObject<HTMLSpanElement | null>): Dock | null {
     observer.observe(document.body);
     window.addEventListener('resize', measure);
     return () => { observer.disconnect(); window.removeEventListener('resize', measure); };
-  }, [hostRef]);
+  }, [hostRef, insets]);
   return dock;
 }
 
@@ -203,7 +224,9 @@ function GuidePanel({ guide }: { guide: GuideController }) {
   const cardRef = useRef<HTMLElement>(null);
   const hostRef = useRef<HTMLSpanElement>(null);
   const dock = useDock(hostRef);
+  const insets = useOverlayInsetsVersion();
   const [placement, setPlacement] = useState<{ top: number; left: number } | null>(null);
+  const [stripTop, setStripTop] = useState(12);
   // Docked over the lit control: the card folds to one line that opens on tap, so the control stays pressable.
   // Where the folded strip goes: the bottom dock, the top of the screen if a lit control sits at the bottom, else out of sight.
   const [overlapping, setOverlapping] = useState<false | 'bottom' | 'top' | 'hidden'>(false);
@@ -219,19 +242,21 @@ function GuidePanel({ guide }: { guide: GuideController }) {
     const size = collapsed && fullSize.current ? fullSize.current : { width: card.offsetWidth, height: card.offsetHeight };
     if (!collapsed) fullSize.current = size;
     const lit = [frame, ...anchor.extra];
-    const next = placePopover(lit, size, { width: window.innerWidth, height: usableBottom() });
+    const area = freeArea(hostRef.current?.parentElement);
+    const next = placePopover(lit, size, area);
     setPlacement((previous) => previous && next && previous.top === next.top && previous.left === next.left ? previous : next);
     if (next || !dock || !lit.some((box) => overlaps(dockedFrame(dock, size), box))) { setOverlapping(false); return; }
     const strip = { width: size.width, height: 48 };
     const bottom = dockedFrame(dock, strip);
-    const top = { ...bottom, top: 12 };
+    const top = { ...bottom, top: area.top + 12 };
+    setStripTop(area.top + 12);
     setOverlapping(!lit.some((box) => overlaps(bottom, box)) ? 'bottom' : !lit.some((box) => overlaps(top, box)) ? 'top' : 'hidden');
-  }, [frame, anchor.extra, settled, dock, collapsed]);
+  }, [frame, anchor.extra, settled, dock, collapsed, insets]);
 
   const docked = dock ? dockedStyle(dock) : null;
   const position = placement ? { top: placement.top, left: placement.left, bottom: 'auto' }
     : !docked ? { visibility: 'hidden' as const }
-      : collapsed && overlapping === 'top' ? { ...docked, top: 12, bottom: 'auto' }
+      : collapsed && overlapping === 'top' ? { ...docked, top: stripTop, bottom: 'auto' }
         : collapsed && overlapping === 'hidden' ? { ...docked, visibility: 'hidden' as const }
           : docked;
   const stepNumber = current ? steps.indexOf(current) + 1 : 0;
