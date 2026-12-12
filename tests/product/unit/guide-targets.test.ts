@@ -42,7 +42,7 @@ describe('guide targets', () => {
     expect(showMeCandidates(['set.new', 'set.starter'])).toEqual(['set.starter', 'set.new']);
     expect(showMeCandidates(['set.more', 'keep.copy'])).toEqual(['keep.copy', 'set.more', 'set.back', 'set.open']);
     expect(showMeCandidates(['output.open'])).toEqual(['output.open', 'set.more', 'set.back', 'set.open']);
-    expect(showMeCandidates(['template.design'])).toEqual(['template.design', 'actions.more']);
+    expect(showMeCandidates(['template.design'])).toEqual(['template.design', 'actions.more', 'set.back', 'set.open']);
     // A step inside a Set, seen from the Desk, lights the Set's Open button first.
     expect(showMeCandidates(['card.pick', 'card.edit'])).toEqual(['card.edit', 'card.pick', 'set.open']);
   });

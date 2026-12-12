@@ -119,6 +119,9 @@ test.describe('Guide anchors on desktop', () => {
     await expect(chip(page)).toHaveText(/Quick Start · 2 of 5/);
     await expectChangeACard(panel);
     await panel.getByRole('button', { name: 'Skip', exact: true }).dispatchEvent('click'); // change a card
+    await expect(panel).toContainText("Change every card's look");
+    await panel.getByRole('button', { name: 'Skip', exact: true }).dispatchEvent('click'); // change every card's look
+    await expect(panel).toContainText('Export your Set');
     await page.locator('[data-desk-context-rail]').getByRole('button', { name: 'Export', exact: true }).click();
     await expect(panel).toContainText('Pick a file type, then press Export.');
     await expect(page.locator('[data-guide-outline]')).toBeVisible();
