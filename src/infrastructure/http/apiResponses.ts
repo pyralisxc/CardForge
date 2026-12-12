@@ -219,6 +219,11 @@ export const createApiErrorResponse = (
     correlationId,
   };
 
+  if (status >= 500) {
+    // The correlation id goes to the client; log it so a reported id can be found in runtime logs.
+    console.error(`API error ${status} ${code} correlationId=${correlationId}: ${message}`);
+  }
+
   const headers = new Headers(options.headers);
   headers.set('Cache-Control', 'no-store');
   headers.set('x-correlation-id', correlationId);

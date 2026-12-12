@@ -22,6 +22,9 @@ export async function GET(
         'Cache-Control': 'private, no-store',
         'Content-Type': materialized.mimeType,
         'Content-Length': String(materialized.bytes.byteLength),
+        // Uploaded files (SVG included) must never run as a page on this origin.
+        'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy': 'sandbox',
         'X-CardForge-Library-Item': materialized.item.id,
         'X-CardForge-Content-Hash': materialized.item.contentHash ?? '',
       },
