@@ -1,4 +1,4 @@
-export type SiteContentGroup = 'shell' | 'landing' | 'plans' | 'account' | 'about' | 'founder' | 'contributor' | 'roadmap' | 'sharing';
+export type SiteContentGroup = 'shell' | 'landing' | 'plans' | 'how-it-works' | 'auth' | 'account' | 'about' | 'founder' | 'contributor' | 'roadmap' | 'sharing';
 export type SiteContentKind = 'short' | 'long';
 
 type SiteContentDefinition = {
@@ -69,7 +69,70 @@ export const SITE_CONTENT_DEFINITIONS = [
   { slug: 'plans.process.subscribe.body', group: 'plans', section: 'Subscription process', label: 'Subscribe step description', body: 'Choose Creator or Designer in Account, then complete payment through Stripe Checkout.', kind: 'long', maxLength: 320 },
   { slug: 'plans.process.manage.title', group: 'plans', section: 'Subscription process', label: 'Manage step title', body: 'Change it when you need to', kind: 'short', maxLength: 100 },
   { slug: 'plans.process.manage.body', group: 'plans', section: 'Subscription process', label: 'Manage step description', body: 'Return to Account to open Stripe billing, switch plans, update payment details, view invoices, or cancel.', kind: 'long', maxLength: 320 },
+  { slug: 'plans.hero.primary-action', group: 'plans', section: 'Hero', label: 'Primary action', body: 'Open Desk free', kind: 'short', maxLength: 80 },
+  { slug: 'plans.hero.secondary-action', group: 'plans', section: 'Hero', label: 'Secondary action', body: 'View your plan', kind: 'short', maxLength: 80 },
+  { slug: 'plans.beta.limits-note', group: 'plans', section: 'Development beta', label: 'Plan figures note under the plan cards', body: "During the beta, the ChatGPT and Claude action and online storage figures in each plan's details are guides, not hard limits. You are never charged extra for going over them.", kind: 'long', maxLength: 320 },
   { slug: 'plans.beta.note', group: 'plans', section: 'Development beta', label: 'ChatGPT availability note', body: 'CardForge for ChatGPT is in development beta through ChatGPT Developer Mode. Availability depends on your ChatGPT access while review is in progress.', kind: 'long', maxLength: 320 },
+
+  { slug: 'how-it-works.meta.title', group: 'how-it-works', section: 'Search & sharing', label: 'Page title', body: 'How CardForge works', kind: 'short', maxLength: 100 },
+  { slug: 'how-it-works.meta.description', group: 'how-it-works', section: 'Search & sharing', label: 'Page description', body: 'Make a card Set in four steps, see where your work is kept, and learn how plans, plugins and help fit in. No account needed to start.', kind: 'long', maxLength: 200 },
+  { slug: 'how-it-works.hero.eyebrow', group: 'how-it-works', section: 'Hero', label: 'Eyebrow', body: 'How it works', kind: 'short', maxLength: 100 },
+  { slug: 'how-it-works.hero.headline', group: 'how-it-works', section: 'Hero', label: 'Headline', body: 'Make a finished card Set in four steps', kind: 'short', maxLength: 180 },
+  { slug: 'how-it-works.hero.body', group: 'how-it-works', section: 'Hero', label: 'Introduction', body: 'CardForge is a card production studio. Design once, generate the whole Set, and export it. You can try all of it without an account.', kind: 'long', maxLength: 500 },
+  { slug: 'how-it-works.hero.action', group: 'how-it-works', section: 'Hero', label: 'Desk action', body: 'Open your Desk', kind: 'short', maxLength: 80 },
+  { slug: 'how-it-works.steps.heading', group: 'how-it-works', section: 'Steps', label: 'Heading', body: 'The four steps', kind: 'short', maxLength: 160 },
+  { slug: 'how-it-works.step1.title', group: 'how-it-works', section: 'Steps', label: 'Step 1 title', body: 'Open the Desk', kind: 'short', maxLength: 100 },
+  { slug: 'how-it-works.step1.body', group: 'how-it-works', section: 'Steps', label: 'Step 1 description', body: 'The Desk is your workspace. Create a Set or open one you already have. You can start without signing in.', kind: 'long', maxLength: 320 },
+  { slug: 'how-it-works.step2.title', group: 'how-it-works', section: 'Steps', label: 'Step 2 title', body: 'Design a Template', kind: 'short', maxLength: 100 },
+  { slug: 'how-it-works.step2.body', group: 'how-it-works', section: 'Steps', label: 'Step 2 description', body: 'Choose a Template or build your own front and back layout. A Template is reused for every card in the Set.', kind: 'long', maxLength: 320 },
+  { slug: 'how-it-works.step3.title', group: 'how-it-works', section: 'Steps', label: 'Step 3 title', body: 'Generate and review', kind: 'short', maxLength: 100 },
+  { slug: 'how-it-works.step3.body', group: 'how-it-works', section: 'Steps', label: 'Step 3 description', body: 'Add your card content, generate the Set, look through the whole run, and fix the cards that need attention.', kind: 'long', maxLength: 320 },
+  { slug: 'how-it-works.step4.title', group: 'how-it-works', section: 'Steps', label: 'Step 4 title', body: 'Export', kind: 'short', maxLength: 100 },
+  { slug: 'how-it-works.step4.body', group: 'how-it-works', section: 'Steps', label: 'Step 4 description', body: 'Export your cards as PDF, PNG or JPEG. Tabletop Simulator sheets are a PNG layout. You can also save the Set as a .cardforge file to back it up or share it.', kind: 'long', maxLength: 320 },
+  { slug: 'how-it-works.storage.heading', group: 'how-it-works', section: 'Where work is kept', label: 'Heading', body: 'Where your work is kept', kind: 'short', maxLength: 160 },
+  { slug: 'how-it-works.storage.body', group: 'how-it-works', section: 'Where work is kept', label: 'Introduction', body: 'CardForge does not keep a backup of your cards for you. Choose where each Set lives.', kind: 'long', maxLength: 400 },
+  { slug: 'how-it-works.storage.location1.title', group: 'how-it-works', section: 'Where work is kept', label: 'Location 1 title', body: 'This browser', kind: 'short', maxLength: 100 },
+  { slug: 'how-it-works.storage.location1.body', group: 'how-it-works', section: 'Where work is kept', label: 'Location 1 description', body: 'The default. Work saves automatically in this browser. Clearing site data or switching browsers removes it, so keep a copy elsewhere.', kind: 'long', maxLength: 320 },
+  { slug: 'how-it-works.storage.location2.title', group: 'how-it-works', section: 'Where work is kept', label: 'Location 2 title', body: 'A folder on your computer', kind: 'short', maxLength: 100 },
+  { slug: 'how-it-works.storage.location2.body', group: 'how-it-works', section: 'Where work is kept', label: 'Location 2 description', body: 'Link a folder so each Set is kept as a file you control (supported browsers).', kind: 'long', maxLength: 320 },
+  { slug: 'how-it-works.storage.location3.title', group: 'how-it-works', section: 'Where work is kept', label: 'Location 3 title', body: 'Google Drive', kind: 'short', maxLength: 100 },
+  { slug: 'how-it-works.storage.location3.body', group: 'how-it-works', section: 'Where work is kept', label: 'Location 3 description', body: 'Connect one Google account to keep Sets in Drive and open them on other devices.', kind: 'long', maxLength: 320 },
+  { slug: 'how-it-works.storage.location4.title', group: 'how-it-works', section: 'Where work is kept', label: 'Location 4 title', body: 'A .cardforge file', kind: 'short', maxLength: 100 },
+  { slug: 'how-it-works.storage.location4.body', group: 'how-it-works', section: 'Where work is kept', label: 'Location 4 description', body: 'Download a Set as a single file to back it up, move it, or send it to someone.', kind: 'long', maxLength: 320 },
+  { slug: 'how-it-works.plans.title', group: 'how-it-works', section: 'Next steps', label: 'Plans card title', body: 'Plans', kind: 'short', maxLength: 100 },
+  { slug: 'how-it-works.plans.body', group: 'how-it-works', section: 'Next steps', label: 'Plans card description', body: 'Compare the free and paid plans before you decide.', kind: 'long', maxLength: 300 },
+  { slug: 'how-it-works.plans.action', group: 'how-it-works', section: 'Next steps', label: 'Plans card link', body: 'See plans', kind: 'short', maxLength: 80 },
+  { slug: 'how-it-works.assistant.title', group: 'how-it-works', section: 'Next steps', label: 'Assistant card title', body: 'Use it with an assistant', kind: 'short', maxLength: 100 },
+  { slug: 'how-it-works.assistant.body', group: 'how-it-works', section: 'Next steps', label: 'Assistant card description', body: 'Download the CardForge plugin to create and revise Sets from ChatGPT or Claude.', kind: 'long', maxLength: 300 },
+  { slug: 'how-it-works.assistant.action', group: 'how-it-works', section: 'Next steps', label: 'Assistant card link', body: 'Plugin downloads', kind: 'short', maxLength: 80 },
+  { slug: 'how-it-works.help.title', group: 'how-it-works', section: 'Next steps', label: 'Help card title', body: 'Help and contributing', kind: 'short', maxLength: 100 },
+  { slug: 'how-it-works.help.body', group: 'how-it-works', section: 'Next steps', label: 'Help card description', body: 'Ask a question, follow what is changing, or contribute Templates.', kind: 'long', maxLength: 300 },
+  { slug: 'how-it-works.help.contact-action', group: 'how-it-works', section: 'Next steps', label: 'Help card contact link', body: 'Contact', kind: 'short', maxLength: 80 },
+  { slug: 'how-it-works.help.updates-action', group: 'how-it-works', section: 'Next steps', label: 'Help card updates link', body: 'Updates', kind: 'short', maxLength: 80 },
+  { slug: 'how-it-works.help.contribute-action', group: 'how-it-works', section: 'Next steps', label: 'Help card contribute link', body: 'Contribute', kind: 'short', maxLength: 80 },
+  { slug: 'how-it-works.faq.heading', group: 'how-it-works', section: 'Common questions', label: 'Heading', body: 'Common questions', kind: 'short', maxLength: 160 },
+  { slug: 'how-it-works.faq1.question', group: 'how-it-works', section: 'Common questions', label: 'Question 1', body: 'Do I need an account?', kind: 'short', maxLength: 180 },
+  { slug: 'how-it-works.faq1.answer', group: 'how-it-works', section: 'Common questions', label: 'Answer 1', body: 'No. The Desk, Template design, generation and export work signed out. An account adds your plan and billing, and lets you use CardForge from ChatGPT or Claude.', kind: 'long', maxLength: 500 },
+  { slug: 'how-it-works.faq2.question', group: 'how-it-works', section: 'Common questions', label: 'Question 2', body: 'What happens to work I made before signing in?', kind: 'short', maxLength: 180 },
+  { slug: 'how-it-works.faq2.answer', group: 'how-it-works', section: 'Common questions', label: 'Answer 2', body: 'It is brought into your account in this browser when you sign in. Work already in the account is never replaced.', kind: 'long', maxLength: 500 },
+  { slug: 'how-it-works.faq3.question', group: 'how-it-works', section: 'Common questions', label: 'Question 3', body: 'What if I forget my password?', kind: 'short', maxLength: 180 },
+  { slug: 'how-it-works.faq3.answer', group: 'how-it-works', section: 'Common questions', label: 'Answer 3', body: 'If you sign in with a password, choose "Forgot password?" on the sign-in screen and we email you a code to set a new one. If you sign in with Apple or Google, recover access through that provider.', kind: 'long', maxLength: 500 },
+  { slug: 'how-it-works.faq4.question', group: 'how-it-works', section: 'Common questions', label: 'Question 4', body: 'Can I cancel a plan?', kind: 'short', maxLength: 180 },
+  { slug: 'how-it-works.faq4.answer', group: 'how-it-works', section: 'Common questions', label: 'Answer 4', body: 'Yes. Open Profile on your Desk and choose Manage or change plan to update payment, switch plans or cancel.', kind: 'long', maxLength: 500 },
+  { slug: 'how-it-works.faq5.question', group: 'how-it-works', section: 'Common questions', label: 'Question 5', body: 'Does deleting my account delete my cards?', kind: 'short', maxLength: 180 },
+  { slug: 'how-it-works.faq5.answer', group: 'how-it-works', section: 'Common questions', label: 'Answer 5', body: 'No. Your browser work and downloaded files stay under your control. Contact us for an account or data deletion request.', kind: 'long', maxLength: 500 },
+
+  { slug: 'auth.sign-in.heading', group: 'auth', section: 'Sign-in page', label: 'Heading', body: 'Return to your account', kind: 'short', maxLength: 140 },
+  { slug: 'auth.sign-in.body', group: 'auth', section: 'Sign-in page', label: 'Introduction', body: 'Sign in to view your plan, billing, assistant access, and online usage. Your local Desk remains available without signing in.', kind: 'long', maxLength: 400 },
+  { slug: 'auth.sign-in.guest-action', group: 'auth', section: 'Sign-in page', label: 'Continue without signing in link', body: 'Open Desk without signing in', kind: 'short', maxLength: 80 },
+  { slug: 'auth.sign-up.eyebrow', group: 'auth', section: 'Sign-up page', label: 'Eyebrow', body: 'Account setup', kind: 'short', maxLength: 100 },
+  { slug: 'auth.sign-up.heading', group: 'auth', section: 'Sign-up page', label: 'Headline', body: 'Create in seconds. Add the plan that fits how you make.', kind: 'short', maxLength: 180 },
+  { slug: 'auth.sign-up.body', group: 'auth', section: 'Sign-up page', label: 'Introduction', body: 'Your account keeps your plan, billing, agent access from ChatGPT or Claude, and private agent workspace together. The Studio still opens instantly, and your everyday projects remain on this device unless you choose to export or share them.', kind: 'long', maxLength: 500 },
+  { slug: 'auth.sign-up.guest-action', group: 'auth', section: 'Sign-up page', label: 'Continue without an account link', body: 'Open Desk without an account', kind: 'short', maxLength: 80 },
+  { slug: 'auth.sign-up.selected-plan-note', group: 'auth', section: 'Sign-up page', label: 'Selected plan note', body: 'Create the account first. You will return directly to Plan & billing to confirm the choice before Stripe Checkout opens.', kind: 'long', maxLength: 320 },
+  { slug: 'auth.sign-up.plans.eyebrow', group: 'auth', section: 'Sign-up plans', label: 'Eyebrow', body: 'Plans', kind: 'short', maxLength: 100 },
+  { slug: 'auth.sign-up.plans.heading', group: 'auth', section: 'Sign-up plans', label: 'Heading', body: 'See exactly what each plan gives you', kind: 'short', maxLength: 180 },
+  { slug: 'auth.sign-up.plans.body', group: 'auth', section: 'Sign-up plans', label: 'Introduction', body: 'Compare clean finished exports and portable CardForge project files with monthly agent actions and private working space.', kind: 'long', maxLength: 400 },
 
   { slug: 'account.storage.working-drafts.retention', group: 'account', section: 'Storage & Library', label: 'Working-draft retention explanation', body: 'These are temporary private collaboration documents. Opening or updating one restarts its {retention} active window; visiting this page does not. Expired drafts remain recoverable for 24 hours.', kind: 'long', maxLength: 420 },
 
@@ -219,3 +282,26 @@ export const createSiteContentMap = (
     return [defaultBlock.slug, block?.body || defaultBlock.body];
   }),
 ) as SiteContentMap;
+
+/**
+ * Project saved copy onto the full registry. A slug added to the registry after a
+ * revision was saved renders (and is editable from) its compiled default until a
+ * later revision saves a body for it.
+ */
+export const completeSiteContentBlocks = (
+  saved: readonly Pick<SiteContentBlock, 'slug' | 'body'>[],
+): SiteContentBlock[] => {
+  const bodies = new Map(saved.map((block) => [block.slug, block.body]));
+  return DEFAULT_SITE_CONTENT_BLOCKS.map((block) => {
+    const body = bodies.get(block.slug);
+    return body === undefined ? block : { ...block, body };
+  });
+};
+
+/** Registry copy a saved revision does not set yet, so editors can discover and add it. */
+export const listUnsetSiteContentBlocks = (
+  saved: readonly Pick<SiteContentBlock, 'slug'>[],
+): Omit<SiteContentBlock, 'updatedAt'>[] => {
+  const present = new Set<string>(saved.map((block) => block.slug));
+  return SITE_CONTENT_DEFINITIONS.filter((definition) => !present.has(definition.slug));
+};

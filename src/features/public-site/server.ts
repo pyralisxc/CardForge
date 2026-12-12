@@ -22,7 +22,7 @@ export {
   isHomepageSectionVisible,
   type PublicSiteConfiguration,
 } from './model/siteConfiguration';
-export { createSiteContentMap } from './model/siteContent';
+export { createSiteContentMap, listUnsetSiteContentBlocks } from './model/siteContent';
 export {
   getCachedSiteContentBlocks,
   getCachedAllSiteContentBlocks,

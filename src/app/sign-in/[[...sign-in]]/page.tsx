@@ -1,11 +1,16 @@
 import { SignIn } from '@clerk/nextjs';
 import Link from 'next/link';
+import { unstable_rethrow } from 'next/navigation';
 
 import {
   createAuthRouteHref,
   getSafeLocalReturnPath,
   isClerkServerConfigPresent,
 } from '@/infrastructure/auth/clerk';
+import {
+  createSiteContentMap,
+  getCachedAllSiteContentBlocks,
+} from '@/features/public-site/server';
 import { createPageMetadata } from '@/shared/siteMetadata';
 import { cardforgeClerkAuthPageAppearance } from '@/features/account/client/appearance';
 
@@ -42,6 +47,12 @@ export default async function SignInPage({
 
   const params = await searchParams;
   const fallbackRedirectUrl = getSafeLocalReturnPath(params.redirect_url);
+  // Sign-in must stay usable when Owner copy cannot be read, so fall back to the compiled defaults.
+  const content = createSiteContentMap(await getCachedAllSiteContentBlocks().catch((error: unknown) => {
+    unstable_rethrow(error);
+    console.error('Unable to load sign-in page copy; using compiled defaults.', error);
+    return [];
+  }));
 
   return (
     <main className="grid min-h-screen place-items-center bg-[var(--cf-canvas)] px-5 py-12 text-[var(--cf-text)]">
@@ -53,8 +64,8 @@ export default async function SignInPage({
           CardForge Studio
         </Link>
         <div>
-          <h1 className="font-[var(--font-cardforge-spectral)] text-3xl font-semibold text-[var(--cf-text-strong)]">Return to your account</h1>
-          <p className="mt-2 text-sm leading-6 text-[var(--cf-text-muted)]">Sign in to view your plan, billing, assistant access, and online usage. Your local Desk remains available without signing in.</p>
+          <h1 data-site-content-slug="auth.sign-in.heading" className="font-[var(--font-cardforge-spectral)] text-3xl font-semibold text-[var(--cf-text-strong)]">{content['auth.sign-in.heading']}</h1>
+          <p data-site-content-slug="auth.sign-in.body" className="mt-2 text-sm leading-6 text-[var(--cf-text-muted)]">{content['auth.sign-in.body']}</p>
         </div>
         <SignIn
           appearance={cardforgeClerkAuthPageAppearance}
@@ -62,7 +73,7 @@ export default async function SignInPage({
           signUpFallbackRedirectUrl={fallbackRedirectUrl}
           signUpUrl={createAuthRouteHref('/sign-up', fallbackRedirectUrl)}
         />
-        <Link href="/account" prefetch={false} className="inline-flex min-h-11 items-center border border-[var(--cf-border-strong)] px-5 font-bold text-[var(--cf-accent-text)] hover:border-[var(--cf-accent)]">Open Desk without signing in</Link>
+        <Link data-site-content-slug="auth.sign-in.guest-action" href="/account" prefetch={false} className="inline-flex min-h-11 items-center border border-[var(--cf-border-strong)] px-5 font-bold text-[var(--cf-accent-text)] hover:border-[var(--cf-accent)]">{content['auth.sign-in.guest-action']}</Link>
       </div>
     </main>
   );

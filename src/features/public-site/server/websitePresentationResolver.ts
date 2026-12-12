@@ -6,7 +6,7 @@ import { getSiteContentBlocks } from './contentStore';
 import { getSiteMedia } from './siteMediaStore';
 import { readLiveWebsiteRevision, readWebsiteRevision, WebsiteEditionStoreError } from './websiteEditionStore';
 import { DEFAULT_SITE_MEDIA, getDefaultSiteMedia, type SiteMediaAsset } from '../model/siteMedia';
-import { DEFAULT_SITE_CONTENT_BLOCKS, getDefaultSiteContentBlock, type SiteContentBlock } from '../model/siteContent';
+import { completeSiteContentBlocks, DEFAULT_SITE_CONTENT_BLOCKS, type SiteContentBlock } from '../model/siteContent';
 import { DEFAULT_PUBLIC_SITE_CONFIGURATION, type PublicSiteConfiguration } from '../model/siteConfiguration';
 import type { WebsitePresentationManifest } from '../model/websitePresentation';
 
@@ -23,7 +23,7 @@ const projectRevision = (revisionId: string, manifest: WebsitePresentationManife
   privatePreview: false,
   generation: null,
   configuration: manifest.configuration,
-  content: manifest.content.map((block) => ({ ...getDefaultSiteContentBlock(block.slug), ...block, updatedAt: null })),
+  content: completeSiteContentBlocks(manifest.content),
   media: manifest.media.map((ref) => ({ ...getDefaultSiteMedia(ref.slot), ...ref, previousVersion: null, updatedAt: null })),
 });
 

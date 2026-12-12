@@ -36,7 +36,7 @@ export const getOwnerSitePageContext = (
 ): OwnerSitePageContext => {
   if (currentPath === '/plans') return { label: 'Plans', contentGroups: ['plans', 'shell'], mediaGroups: ['brand'], authoredPage: null, mediaSlots: [] };
   if (currentPath === '/about') return { label: 'About', contentGroups: ['about', 'shell'], mediaGroups: ['brand'], authoredPage: null, mediaSlots: [] };
-  if (currentPath === '/how-it-works') return { label: 'How it works', contentGroups: ['shell'], mediaGroups: ['brand'], authoredPage: null, mediaSlots: [] };
+  if (currentPath === '/how-it-works') return { label: 'How it works', contentGroups: ['how-it-works', 'shell'], mediaGroups: ['brand'], authoredPage: null, mediaSlots: [] };
   if (currentPath === '/cameron') return { label: 'Founder', contentGroups: ['founder', 'shell'], mediaGroups: ['brand', 'founder'], authoredPage: null, mediaSlots: [] };
   if (currentPath === '/contributors') return { label: 'Contributor Program', contentGroups: ['contributor', 'shell'], mediaGroups: ['brand'], authoredPage: null, mediaSlots: [] };
   if (currentPath === '/updates') return {label:'Updates',contentGroups:['shell'],mediaGroups:['brand'],authoredPage:null,mediaSlots:[]};

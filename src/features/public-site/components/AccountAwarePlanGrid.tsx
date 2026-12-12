@@ -1,13 +1,13 @@
 "use client";
 
 import { useAccountEntitlement } from '@/features/account/client';
-import { PlanChoiceGrid, type McpAllowance, type McpUsagePlanKey } from '@/features/mcp-usage/client/plans';
+import { PlanChoiceGrid, type McpAllowance, type McpUsagePlanKey, type PlanLimitsNote } from '@/features/mcp-usage/client/plans';
 
 /**
  * Plan cards that know who is looking: a signed-in account sees its own plan
  * marked current and the right action on every other card.
  */
-export function AccountAwarePlanGrid({ plans }: { plans: McpAllowance[] }) {
+export function AccountAwarePlanGrid({ plans, limitsNote }: { plans: McpAllowance[]; limitsNote?: PlanLimitsNote }) {
   const account = useAccountEntitlement();
   const signedIn = account.isSignedIn && account.entitlementStatus === 'ready';
   const special = account.authorities.owner || account.authorities.contributor;
@@ -21,6 +21,7 @@ export function AccountAwarePlanGrid({ plans }: { plans: McpAllowance[] }) {
       currentPlanKey={currentPlanKey}
       accessAlreadyActive={signedIn && !hasSubscription && account.canExportClean}
       hasSubscription={hasSubscription}
+      limitsNote={limitsNote}
     />
   );
 }

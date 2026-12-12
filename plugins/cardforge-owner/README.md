@@ -17,6 +17,8 @@ The developer surface includes:
 
 Site-copy publication requires the exact `updatedAt` revision returned by the Owner snapshot. A stale browser or agent is rejected instead of overwriting newer work. In production that command publishes live; in Preview it changes staging only.
 
+After website adoption, public copy lives in Website Edition revisions. `owner_website_revision` returns the exact saved manifest plus `unsetContent`, the registry copy slugs that revision does not set yet (with group, section, label, `maxLength` and the default body that currently renders). Add a `{slug, body}` entry to `manifest.content` and save a new draft revision to change one; activation stays a separate explicit step.
+
 Use `get_owner_site_fields` before `publish_owner_site_field`. Supply the exact settings `updatedAt`; navigation edits also require an item id returned by the read. These tools change text only: link destinations, visibility and announcement enabled state remain contextual reads. A null settings revision cannot be published. After a conflict, reload and review current settings. A committed receipt is terminal even if refresh or activity recording is incomplete; verify state before further changes rather than repeating the write.
 
 It does not expose repository editing or generic database operations. Additional live mutation tools should be added only through the canonical feature-owned Owner command layer so the browser and agent remain peer clients of one state model.

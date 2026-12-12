@@ -11,7 +11,7 @@ import { getOwnerActivity } from '@/features/owner/server/ownerActivityStore';
 import { getOwnerIntegrationStatus } from '@/features/owner/server/ownerIntegrationStatus';
 import { getOwnerSiteControlPayload, getOwnerOperationsOverviewPayload } from '@/features/owner/lib/ownerOperationsStore';
 import { publishOwnerSiteContentBlock, publishOwnerSiteConfigurationField, publishOwnerSiteConfigurationPatch, publishOwnerSitePage, publishOwnerBusinessIdentity, publishOwnerFounderProfile, publishOwnerExperienceSettings, publishOwnerLegalDocument, publishOwnerRoadmapSettings, publishOwnerRoadmapStatus, publishOwnerWebsiteRelease } from '@/features/owner/server/ownerSiteCommands';
-import { getPublicSiteConfiguration, getFounderProfile, getSiteMedia, getSiteContentBlocks, createSiteContentMap, completeSiteMediaForSections, PublicSiteConfigurationStoreError, SiteMediaStoreError, type PublicSiteConfiguration } from '@/features/public-site/server';
+import { getPublicSiteConfiguration, getFounderProfile, getSiteMedia, getSiteContentBlocks, createSiteContentMap, listUnsetSiteContentBlocks, completeSiteMediaForSections, PublicSiteConfigurationStoreError, SiteMediaStoreError, type PublicSiteConfiguration } from '@/features/public-site/server';
 import {
   createLegacyHomepageShowcaseStages,
   HOMEPAGE_SHOWCASE_SCREENSHOT_SLOTS,
@@ -655,14 +655,15 @@ export const registerOwnerReadTools = ({
   }));
   server.registerTool('owner_website_revision', {
     title:'Read a saved edition revision for private review',
-    description:'Read exact immutable manifest and edition identity, without changing the active website. This does not issue a browser preview cookie.',
+    description:'Read exact immutable manifest and edition identity, without changing the active website. This does not issue a browser preview cookie. unsetContent lists site-copy slugs the manifest does not set (each renders its listed default body, group, section, label and maxLength); to change one, add a {slug, body} entry to manifest.content in the next Save.',
     inputSchema:ownerEditionPreviewInputSchema,outputSchema:ownerEditionResultOutputSchema,
     annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:false},
   }, async ({revisionId}) => runObserved({toolName:'owner_website_revision',input:{revisionId},
     execute:async () => {
       const [manifest,identity]=await Promise.all([readWebsiteRevision(revisionId),readWebsiteRevisionIdentity(revisionId)]);
       return {content:[{type:'text' as const,text:'Read immutable edition revision; not activated.'}],
-        structuredContent:{environment:deploymentEnvironment(),action:'preview-read',revisionId,identity,manifest} };
+        structuredContent:{environment:deploymentEnvironment(),action:'preview-read',revisionId,identity,manifest,
+          unsetContent:listUnsetSiteContentBlocks(manifest.content)} };
     },
   }));
   server.registerTool('owner_website_save_operation_status', {

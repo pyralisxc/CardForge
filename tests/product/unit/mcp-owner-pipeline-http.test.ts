@@ -19,7 +19,7 @@ const request = (id: number, method: string, params: object) => cardForgeOwnerMc
 const initialize = () => request(1, 'initialize', { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'owner-pipeline-protocol', version: '1' } });
 it('serializes six explicit Owner tool contracts and calls the exact canonical read through real HTTP handler', async () => {
   const initialized = await read(await initialize());
-  expect(initialized.result.serverInfo).toEqual({ name: 'cardforge-owner', version: '1.18.0' });
+  expect(initialized.result.serverInfo).toEqual({ name: 'cardforge-owner', version: '1.19.0' });
   const listed = await read(await request(2, 'tools/list', {}));
   const names = ['get_pipeline_source_review_evidence','record_pipeline_source_review_evidence','get_pipeline_editorial_review','save_pipeline_editorial_review','get_pipeline_publication_decision','save_pipeline_publication_override'];
   expect(listed, JSON.stringify(listed)).toHaveProperty("result.tools");
