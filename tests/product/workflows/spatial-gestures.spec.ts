@@ -230,9 +230,25 @@ test.describe('spatial touch workspace', () => {
     await expect(card).toBeVisible();
     await expect(tile).toHaveAttribute('style', originalPosition!);
 
-    // Fit Work intentionally makes this 100-card board too dense for a finger to
-    // acquire one Artifact confidently. A tap clarifies the local neighborhood
-    // without guessing selection or changing authored geometry.
+    // Fit Work never shrinks a card below a readable thumbnail: this 100-card board
+    // is panned instead, so each card there is already a direct touch target.
+    const fitWorkCardBox = (await card.boundingBox())!;
+    expect(Math.min(fitWorkCardBox.width, fitWorkCardBox.height)).toBeGreaterThanOrEqual(32);
+
+    // Whole Set still shows the entire board, too dense for a finger to acquire one
+    // Artifact confidently. A tap clarifies the local neighborhood without guessing
+    // selection or changing authored geometry.
+    await page.getByRole('button', { name: 'Whole Set', exact: true }).click();
+    await expect(stage).toHaveAttribute('data-camera-mode', 'whole');
+    await expect.poll(async () => {
+      const zoom = await stage.getAttribute('data-zoom');
+      await page.waitForTimeout(150);
+      return zoom === await stage.getAttribute('data-zoom') && Number(zoom) < fitWorkZoom;
+    }).toBe(true);
+    await expect.poll(async () => {
+      const bounds = await card.boundingBox();
+      return Boolean(bounds && Math.min(bounds.width, bounds.height) < 32);
+    }).toBe(true);
     const clarityZoomBefore = Number(await stage.getAttribute('data-zoom'));
     await card.tap();
     await expect(card).toHaveAttribute('aria-pressed', 'false');

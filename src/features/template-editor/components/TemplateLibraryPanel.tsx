@@ -185,8 +185,8 @@ export function TemplateLibraryPanel({
               onClick={() => onOpenTemplate(template)}
             >
               <TemplateLibraryPreview template={template} showCardWatermark={showCardWatermark} richTextHighlightColor={richTextHighlightColor} />
-              <span className="min-w-0">
-                <span className="block truncate text-xs font-semibold text-[#d8d1c4] group-hover:text-[var(--cf-accent-text)]">{template.name}</span>
+              <span className="min-w-0 flex-1">
+                <span className="line-clamp-2 break-words text-xs font-semibold leading-snug text-[#d8d1c4] group-hover:text-[var(--cf-accent-text)]" title={template.name}>{template.name}</span>
                 <span className="block truncate text-[10px] uppercase tracking-[0.12em] text-[#757d8c]">{template.templateCategory || getTemplateLibraryDescription(template)}</span>
                 <span className="block text-[10px] text-[#9a8f7c]">{getTemplateCardMeasurement(template, 'mm').label}</span>
               </span>
@@ -217,8 +217,8 @@ export function TemplateLibraryPanel({
                 onClick={() => onOpenTemplate(template)}
               >
                 <TemplateLibraryPreview template={template} showCardWatermark={showCardWatermark} richTextHighlightColor={richTextHighlightColor} />
-                <span className="min-w-0">
-                  <span className="block truncate text-xs font-semibold text-[#d8d1c4] group-hover:text-[#b9f3ff]">{template.name}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="line-clamp-2 break-words text-xs font-semibold leading-snug text-[#d8d1c4] group-hover:text-[#b9f3ff]" title={template.name}>{template.name}</span>
                   <span className="block truncate text-[10px] uppercase tracking-[0.12em] text-[#757d8c]">{template.templateCategory || 'Card back'}</span>
                   <span className="block text-[10px] text-[#9a8f7c]">{getTemplateCardMeasurement(template, 'mm').label}</span>
                 </span>
