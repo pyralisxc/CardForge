@@ -10,6 +10,12 @@ const viewports = [
   { name: 'iPhone 13', use: iPhone13 },
 ] as const;
 
+// On a phone the Guide folds to one line when it would cover the lit control: open it before pressing its buttons.
+const unfold = async (panel: ReturnType<Page['locator']>) => {
+  const folded = panel.locator('button[aria-expanded="false"]');
+  if (await folded.isVisible()) await folded.dispatchEvent('click');
+};
+
 const chip = (page: Page) => page.locator('[data-environment-status-items]').getByRole('button', { name: /^(?:Quick Start · \d of 5|Learn)$/ });
 
 for (const { name, use } of viewports) {
@@ -40,8 +46,10 @@ for (const { name, use } of viewports) {
       const panel = page.getByRole('complementary', { name: 'CardForge Guide', exact: true });
       await expect(panel).toBeVisible();
       await expect(panel).toContainText('Quick Start · 0 of 5');
+      await unfold(panel);
       await panel.getByRole('button', { name: 'Skip', exact: true }).click();
       await expect(panel).toContainText('Open a Set');
+      await unfold(panel);
       await panel.getByRole('button', { name: 'Learn', exact: true }).click();
       await expect(panel.getByRole('button', { name: 'Make a Set (skipped)' })).toBeVisible();
       await panel.getByRole('button', { name: 'Minimize the Guide', exact: true }).click();
@@ -110,6 +118,7 @@ for (const { name, use } of viewports) {
       }).toBe(true);
 
       // A step that happens inside a Set opens the Set.
+      await unfold(panel);
       await panel.getByRole('button', { name: 'Learn', exact: true }).click();
       await panel.getByRole('button', { name: 'Change a card', exact: true }).dispatchEvent('click');
       await expect(page.locator('[data-desk-context-rail]')).toBeVisible();
@@ -117,19 +126,14 @@ for (const { name, use } of viewports) {
       await expect(chip(page)).toHaveText(/Quick Start · 2 of 5/);
 
       // A finished step can be replayed: it goes back to the Desk and lights the control again.
-      // On a phone the sheet folds to one line when it would cover the lit card: open it first.
-      const unfold = async () => {
-        const folded = panel.locator('button[aria-expanded="false"]');
-        if (await folded.isVisible()) await folded.dispatchEvent('click');
-      };
-      await unfold();
+      await unfold(panel);
       await panel.getByRole('button', { name: 'Learn', exact: true }).dispatchEvent('click');
       await panel.getByRole('button', { name: 'Make a Set (done)' }).dispatchEvent('click');
       await expect(page.locator('[data-desk-context-rail]')).toHaveCount(0);
       await expect(panel).toContainText('Done');
       await expect(page.locator('[data-guide-highlighted]')).toHaveAttribute('data-guide-anchor', /set\.(new|starter)/);
       // Continue leaves the replay for the first unfinished step.
-      await unfold();
+      await unfold(panel);
       await panel.getByRole('button', { name: 'Continue', exact: true }).click();
       await expect(panel).toContainText('Change a card');
       journey.assertClean();
