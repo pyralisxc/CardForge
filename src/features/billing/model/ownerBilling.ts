@@ -1,6 +1,6 @@
 import { getBillingConfigStatus, type BillingConfigStatus } from '@/features/billing/lib/billing';
 import type { BillingOffering, ClassifiedBillingPurpose } from '@/features/billing/lib/billingPurpose';
-import type { BillingLedgerMetrics } from '@/features/billing/lib/billingEventStore';
+import type { BillingAttentionEvent, BillingLedgerMetrics } from '@/features/billing/lib/billingEventStore';
 
 type StripeObjectRef = string | {
   id?: string;
@@ -112,6 +112,10 @@ export interface OwnerBillingMetrics {
   unmatchedRecords: number;
   failedEvents: number;
   pendingEvents: number;
+  /** Failed events, open disputes and duplicate plans: each needs the Owner. */
+  attentionEvents: number;
+  /** Refunds and lost disputes that ended paid access. */
+  accessEndedEvents: number;
 }
 
 export interface OwnerBillingSnapshot {
@@ -119,6 +123,8 @@ export interface OwnerBillingSnapshot {
   recentCheckoutSessions: OwnerCheckoutSessionSummary[];
   recentSubscriptions: OwnerSubscriptionSummary[];
   recentRefunds: OwnerRefundSummary[];
+  /** Refund, dispute, duplicate-plan, deleted-account and failed webhook records, newest first. */
+  attentionEvents: BillingAttentionEvent[];
   metrics: OwnerBillingMetrics;
   historySettings: OwnerBillingHistorySettings;
 }
@@ -282,6 +288,8 @@ export const buildOwnerBillingMetrics = ({
   ),
   failedEvents: ledgerMetrics.failedEvents,
   pendingEvents: ledgerMetrics.pendingEvents,
+  attentionEvents: ledgerMetrics.attentionEvents ?? ledgerMetrics.failedEvents,
+  accessEndedEvents: ledgerMetrics.accessEndedEvents ?? 0,
 });
 
 export const buildOwnerBillingSnapshot = ({
@@ -292,7 +300,9 @@ export const buildOwnerBillingSnapshot = ({
   historySettings = buildOwnerBillingHistorySettings(),
   existingClerkUserIds,
   ledgerMetrics,
+  attentionEvents = [],
 }: {
+  attentionEvents?: BillingAttentionEvent[];
   config?: BillingConfigStatus;
   checkoutSessions: Parameters<typeof mapStripeCheckoutSessionSummary>[0][];
   subscriptions: Parameters<typeof mapStripeSubscriptionSummary>[0][];
@@ -311,6 +321,7 @@ export const buildOwnerBillingSnapshot = ({
     recentCheckoutSessions,
     recentSubscriptions,
     recentRefunds,
+    attentionEvents,
     metrics: buildOwnerBillingMetrics({
       checkoutSessions: recentCheckoutSessions,
       subscriptions: recentSubscriptions,

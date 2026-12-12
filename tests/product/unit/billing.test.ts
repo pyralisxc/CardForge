@@ -103,7 +103,7 @@ describe('billing', () => {
       customer_email: 'maker@example.com',
       client_reference_id: 'user_123',
       line_items: [{ price: 'price_123', quantity: 1 }],
-      success_url: 'https://cardforge.example/account?section=profile&utility=billing&checkout=success',
+      success_url: 'https://cardforge.example/account?section=profile&utility=billing&checkout=success&checkout_session={CHECKOUT_SESSION_ID}',
       cancel_url: 'https://cardforge.example/account?section=profile&utility=billing&checkout=cancelled',
       metadata: {
         clerkUserId: 'user_123',
@@ -131,7 +131,7 @@ describe('billing', () => {
       userId: 'user_123',
     });
 
-    expect(session.success_url).toBe('https://cardforge.example/account?focus=set%3Aalpha&tool=output&checkout=success#artifact');
+    expect(session.success_url).toBe('https://cardforge.example/account?focus=set%3Aalpha&tool=output&checkout=success&checkout_session={CHECKOUT_SESSION_ID}#artifact');
     expect(session.cancel_url).toBe('https://cardforge.example/account?focus=set%3Aalpha&tool=output&checkout=cancelled#artifact');
   });
 
