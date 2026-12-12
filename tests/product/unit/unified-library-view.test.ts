@@ -45,6 +45,24 @@ describe('unified Library view', () => {
     expect(items).toEqual(before);
   });
 
+  it.each([['recent', true], ['kind', true], ['name', false]] as const)('leads the default shared order with flagship work: sort=%s', (sort, featuredFirst) => {
+    const published = (id: string, name: string) => ({ id: `published:set:${id}`, name, kindLabel: 'Set', sourceLabel: 'CardForge', accessLabel: 'Starter Library', description: '', sizeBytes: null, previewUrl: null, fontFamily: null, specialtyTags: [], useCaseTags: [], compatibilityTags: [] });
+    const publishedItems = [published('alpha-deck', 'Alpha deck'), published('standard-playing-card-deck', 'Standard 52-card deck'), published('zeta-deck', 'Zeta deck')];
+    const capture: { current?: ReturnType<typeof useUnifiedLibraryView> } = {};
+    function Harness() {
+      capture.current = useUnifiedLibraryView({
+        activeScope: 'pipeline', pipelineAccess: false, sharedType: 'all',
+        projection: { items: [], visibleItems: [], query: '', sort, failures: [], isLoading: false } as never,
+        shared: { publishedItems, pipelineItems: [] } as never,
+      });
+      return null;
+    }
+    renderToStaticMarkup(createElement(Harness));
+    expect(capture.current?.viewItems.map((item) => item.name)).toEqual(featuredFirst
+      ? ['Standard 52-card deck', 'Alpha deck', 'Zeta deck']
+      : ['Alpha deck', 'Standard 52-card deck', 'Zeta deck']);
+  });
+
   it('does not invent revision 1 for legacy rows and keeps their immutable ids distinguishable', () => {
     expect(getPipelineRevisionLabel({ id: 'legacy-first-identity', revisionNumber: null })).toBe('Unnumbered submission · legacy-f');
     expect(getPipelineRevisionLabel({ id: 'legacy-second-identity', revisionNumber: null })).toBe('Unnumbered submission · legacy-s');

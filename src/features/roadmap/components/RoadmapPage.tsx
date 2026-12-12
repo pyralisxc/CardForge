@@ -1,8 +1,12 @@
 "use client";
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useUser } from '@clerk/nextjs';
-import { History } from 'lucide-react';
+import { History, Mail } from 'lucide-react';
+
+import { Button } from '@/components/ui/button';
+import { createRoadmapFeedbackMailto } from '@/features/contact/client/links';
+import { createAuthRouteHref } from '@/infrastructure/auth/clerk';
 
 import { GuideStepRecorder } from '@/features/guide/client';
 import { createProjectPersistenceScope } from '@/features/project/client/persistence-workspace';
@@ -29,6 +33,16 @@ export function RoadmapPage({
     ? clerkIdentity.isSignedIn || entitlement.isSignedIn
     : entitlement.isSignedIn;
   const accountEmail = clerkIdentity.email ?? entitlement.accountEmail ?? null;
+  const roadmapFeedbackMailto = useMemo(
+    () => createRoadmapFeedbackMailto({ accountEmail, supportEmail }),
+    [accountEmail, supportEmail]
+  );
+  // Offer sign-in only once the visitor is known to be signed out, so a signed-in visitor never
+  // sees the prompt flash while identity is still loading.
+  const identitySettled = clerkIdentity.isLoaded || !entitlement.isLoadingEntitlement;
+  const signInHref = entitlement.authConfigured && identitySettled && !effectiveSignedIn
+    ? createAuthRouteHref('/sign-in', '/roadmap')
+    : null;
   const isContributor = entitlement.authConfigured
     && effectiveSignedIn
     && entitlement.ownerAccess.isOwner;
@@ -56,6 +70,12 @@ export function RoadmapPage({
           <p data-site-content-slug="roadmap.hero.body" className="mt-2 max-w-3xl text-sm leading-6 text-[var(--cf-text-muted)]">
             {siteContent['roadmap.hero.body']}
           </p>
+          <Button asChild variant="outline" className="mt-4 border-[var(--cf-accent)]/70 bg-transparent text-[var(--cf-accent-text)] hover:bg-[var(--cf-surface-hover)] hover:text-[var(--cf-text-strong)]">
+            <a href={roadmapFeedbackMailto}>
+              <Mail className="mr-2 h-4 w-4" />
+              Share detailed feedback
+            </a>
+          </Button>
         </div>
       </section>
 
@@ -65,8 +85,7 @@ export function RoadmapPage({
         isOwner={entitlement.ownerAccess.isOwner}
         canEditRoadmap={entitlement.ownerAccess.isOwner || hasContributionScope(contribution.scopes, 'roadmap.edit')}
         isSignedIn={effectiveSignedIn}
-        accountEmail={accountEmail}
-        supportEmail={supportEmail}
+        signInHref={signInHref}
       />
     </div>
   );
