@@ -117,12 +117,19 @@ for (const { name, use } of viewports) {
       await expect(chip(page)).toHaveText(/Quick Start · 2 of 5/);
 
       // A finished step can be replayed: it goes back to the Desk and lights the control again.
+      // On a phone the sheet folds to one line when it would cover the lit card: open it first.
+      const unfold = async () => {
+        const folded = panel.locator('button[aria-expanded="false"]');
+        if (await folded.isVisible()) await folded.dispatchEvent('click');
+      };
+      await unfold();
       await panel.getByRole('button', { name: 'Learn', exact: true }).dispatchEvent('click');
       await panel.getByRole('button', { name: 'Make a Set (done)' }).dispatchEvent('click');
       await expect(page.locator('[data-desk-context-rail]')).toHaveCount(0);
       await expect(panel).toContainText('Done');
       await expect(page.locator('[data-guide-highlighted]')).toHaveAttribute('data-guide-anchor', /set\.(new|starter)/);
       // Continue leaves the replay for the first unfinished step.
+      await unfold();
       await panel.getByRole('button', { name: 'Continue', exact: true }).click();
       await expect(panel).toContainText('Change a card');
       journey.assertClean();
