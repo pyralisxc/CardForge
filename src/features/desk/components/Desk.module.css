@@ -894,6 +894,19 @@
   line-height: 1.5;
 }
 
+/* The three parts of making a Set, so an empty Desk shows the whole path before anything exists. */
+.emptySteps {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0;
+  padding-left: 1.1rem;
+  color: var(--cf-text-muted);
+  font-size: 0.74rem;
+  line-height: 1.45;
+  text-align: left;
+  list-style: decimal;
+}
+
 .emptySetCompactActions {
   display: none;
 }

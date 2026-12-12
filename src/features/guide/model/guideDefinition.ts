@@ -1,73 +1,90 @@
 import type { GuideTargetId } from './guideTargets';
 
 /**
- * CardForge Guides: short checklists, each a list of step ids. The first works on the Standard
- * 52-card deck. Step ids are unique across guides, so one progress record and one event bridge
+ * CardForge Guides: short checklists, each a list of step ids. Every guide works on any Desk: an empty one,
+ * a blank Set or a starter. Step ids are unique across guides, so one progress record and one event bridge
  * serve every guide. Each step names one real action. A step completes only when the product reports that
  * action finished (see GuideStepId consumers), never because someone pressed Next.
  */
 export const GUIDE_STEPS = [
   {
-    id: 'start-deck', place: 'desk', title: 'Create your 52 card Set',
-    action: 'Press {set.new}, then pick the 52 card starter deck.',
+    id: 'start-deck', place: 'desk', title: 'Make a Set',
+    action: 'Press {set.new}, then pick a starter deck or a blank Set.',
+    why: 'A Set holds your cards and the look they share.',
     done: 'Your Set is on the Desk.',
-    path: ['set.new', 'set.starter'],
-    prefer: { 'set.starter': /52/ },
+    path: ['set.new', 'set.starter'], also: ['set.fresh'],
     deeper: { guide: 'more' },
   },
   {
-    id: 'open-set', place: 'desk', title: 'Open your Set',
-    action: 'Press Open on your Set.',
+    id: 'open-set', place: 'desk', title: 'Open a Set',
+    action: 'Press Open on a Set.',
+    why: 'Inside a Set you change one card, or every card at once.',
     done: 'You are inside your Set.',
     path: ['set.open'],
   },
   {
     id: 'edit-card', place: 'set', title: 'Change a card',
     action: 'Select a card, press {card.edit}, change its title and save.',
+    why: 'Each card keeps its own words while the look stays shared.',
     done: 'Only that card changed.',
     path: ['card.pick', 'card.edit', 'edit.fields', 'edit.save'],
     also: ['card.selected', 'edit.card'], where: 'Select a card; {card.edit} appears in the bar above.',
+    whenEmpty: {
+      title: 'Add your first cards',
+      action: 'This Set has no cards yet. Press {generate.add} to make cards from a list.',
+      path: ['generate.add'], where: 'Open a Set; {generate.add} is in the bar above.',
+    },
     deeper: { guide: 'more' },
   },
   {
     id: 'output', place: 'set', title: 'Export your Set',
     action: 'Press {output.open} and pick PDF, PNG or JPEG.',
-    done: 'You made and exported your first Set. It stays on your Desk.',
+    why: 'Print it, share it, or load it into Tabletop Simulator.',
+    done: 'You made and exported a Set. It stays on your Desk.',
     path: ['output.open', 'output.export'], also: ['output.type'], where: 'Open a Set; {output.open} is in the bar above.',
     deeper: { guide: 'more' },
   },
   {
     id: 'template-look', place: 'set', title: 'Change every card\'s look',
     action: 'Press {template.design}, change a border color and save.',
-    done: 'Every card changed together and kept its title.',
+    why: 'Change the layout once and every card in the Set follows.',
+    done: 'Every card changed together and kept its own words.',
     path: ['template.design'], where: 'Open a Set; {template.design} is in the bar above.',
   },
   {
     id: 'generate-list', place: 'set', title: 'Make cards from a list',
     action: 'Press {generate.add}, paste a few rows, check the preview and add them.',
+    why: 'One row becomes one card, so a whole deck takes one paste.',
     done: 'New cards were added. Your first cards are unchanged.',
     path: ['generate.add'], where: 'Open a Set; {generate.add} is in the bar above.',
   },
   {
     id: 'keep-copy', place: 'set', title: 'Keep an editable copy',
     action: 'Open {set.more}, then choose {keep.copy}.',
+    why: 'A .cardforge file opens anywhere, even on another device.',
     done: 'Saved. Open it anywhere to keep working.',
     path: ['set.more', 'keep.copy'],
   },
   {
     id: 'tag-work', place: 'desk', title: 'Tag your work',
-    action: 'Select something on the Desk, press Organize in the bar above the Desk, type a tag and press Add tag.',
+    action: 'Select something on the Desk, press {desk.organize}, type a tag and press Add tag.',
+    why: 'Tags group work across Sets, so you can find it later.',
     done: 'Your work carries the tag, ready to filter by.',
+    path: ['desk.organize'], where: 'Select something on the Desk; {desk.organize} appears above the Desk.',
   },
   {
     id: 'filter-desk', place: 'desk', title: 'Filter the Desk',
     action: 'Pick a type, tag or source in the filters above the Desk.',
+    why: 'A busy Desk gets easier when it shows only what you need.',
     done: 'The Desk shows only what matches.',
+    path: ['desk.filters'],
   },
   {
     id: 'save-view', place: 'desk', title: 'Save a view',
-    action: 'With a filter set, press Save view, name it and save.',
+    action: 'With a filter set, press {desk.save-view}, name it and save.',
+    why: 'A saved view brings the same filter back in one press.',
     done: 'Your view is saved. Pick it any time to filter the same way.',
+    path: ['desk.save-view'],
   },
   {
     id: 'heart', title: 'Heart what you love',
@@ -98,6 +115,8 @@ export interface GuideStep {
   id: GuideStepId;
   title: string;
   action: string;
+  /** One line on what the step gets the person, shown under the action. */
+  why?: string;
   done: string;
   path?: readonly GuideTargetId[];
   /** When several controls carry a target (every starter tile), the one whose label matches is pointed at. */
@@ -111,7 +130,13 @@ export interface GuideStep {
   place?: 'desk' | 'set';
   href?: string;
   hrefLabel?: string;
+  /** What the step says instead while the open Set has no cards yet (a blank Set): how to add some first. */
+  whenEmpty?: { title: string; action: string; path: readonly GuideTargetId[]; where?: string };
 }
+
+/** The step as it reads now: an empty Set swaps in its whenEmpty wording and controls. */
+export const stepForSet = (step: GuideStep, setEmpty: boolean): GuideStep =>
+  setEmpty && step.whenEmpty ? { ...step, ...step.whenEmpty, also: undefined } : step;
 export const GUIDE_STEP_IDS: readonly GuideStepId[] = GUIDE_STEPS.map((step) => step.id);
 
 /**
@@ -121,9 +146,9 @@ export const GUIDE_STEP_IDS: readonly GuideStepId[] = GUIDE_STEPS.map((step) => 
 export const GUIDES = [
   {
     id: 'first-set', title: 'Quick Start', short: 'Quick Start',
-    stepIds: ['start-deck', 'open-set', 'edit-card', 'output'],
+    stepIds: ['start-deck', 'open-set', 'edit-card', 'template-look', 'output'],
   },
-  { id: 'more', title: 'Go further with your Set', short: 'Go further', stepIds: ['template-look', 'generate-list', 'keep-copy'] },
+  { id: 'more', title: 'Go further with your Set', short: 'Go further', stepIds: ['generate-list', 'keep-copy'] },
   { id: 'organize', title: 'Organize your Desk', short: 'Organize', stepIds: ['tag-work', 'filter-desk', 'save-view'] },
   { id: 'developer', title: 'Join the community', short: 'Community', stepIds: ['heart', 'roadmap-vote', 'roadmap-suggest'] },
 ] as const satisfies readonly { id: string; title: string; short: string; stepIds: readonly GuideStepId[] }[];

@@ -219,11 +219,11 @@ export function DeskOverviewSurface(props: DeskOverviewSurfaceProps) {
       <Button type="button" size="sm" variant="ghost" onClick={() => void saveView()} disabled={!viewName.trim() || savingView}>{savingView ? 'Saving…' : 'Save'}</Button>
       {saveViewFailed ? <span role="alert">Could not save this view. Try again.</span> : null}
       <Button type="button" size="sm" variant="ghost" disabled={savingView} onClick={() => { setViewName(''); setSaveViewFailed(false); setIsSavingView(false); }}>Cancel</Button>
-    </> : <Button type="button" size="sm" variant="ghost" onClick={() => { setIncludeSearch(true); setIsSavingView(true); }}>Save view</Button>}
+    </> : <Button type="button" size="sm" variant="ghost" data-guide-anchor="desk.save-view" onClick={() => { setIncludeSearch(true); setIsSavingView(true); }}>Save view</Button>}
     <UpdateAttentionFilter active={props.updatesOnly} onChange={props.onUpdatesOnlyChange} />
     <Button type="button" size="sm" variant="ghost" onClick={props.onResetViews}>Reset</Button>
     {props.selectedWorkItems.length ? <>
-      <Button type="button" size="sm" variant="ghost" aria-expanded={isOrganizingSelection} onClick={() => setIsOrganizingSelection((open) => !open)}>
+      <Button type="button" size="sm" variant="ghost" aria-expanded={isOrganizingSelection} data-guide-anchor={!isOrganizingSelection ? 'desk.organize' : undefined} onClick={() => setIsOrganizingSelection((open) => !open)}>
         {isOrganizingSelection ? 'Close organize' : `Organize ${getDeskSelectionLabel(props.selectedWorkItems)}`}
       </Button>
       {isOrganizingSelection ? <div className={styles.deskOrganizer} aria-label="Organize selected work">
@@ -288,9 +288,9 @@ export function DeskOverviewSurface(props: DeskOverviewSurfaceProps) {
         {props.preparationStatus.phase === 'preparing' ? <progress aria-label={`${props.preparationStatus.operation === 'remove' ? 'Removing' : 'Preparing'} ${props.preparationStatus.name}`} /> : <button type="button" onClick={props.onDismissPreparationStatus} aria-label="Dismiss Desk status">Dismiss</button>}
       </div> : null}
       <div ref={deskToolbarRef} className={styles.deskToolbar} data-desk-toolbar>
-        <div className={styles.deskFilterRow} aria-label="Desk views and filters">{renderDeskFilters()}</div>
+        <div className={styles.deskFilterRow} aria-label="Desk views and filters" data-guide-anchor="desk.filters">{renderDeskFilters()}</div>
         <details ref={mobileFiltersRef} className={styles.mobileDeskFilters} data-mobile-desk-filters>
-          <summary aria-label="Open Desk filters"><SlidersHorizontal aria-hidden="true" /><span>Filters</span><span className={styles.mobileDeskFilterSummary}>{props.activeRestrictionsLabel}{props.updatesOnly ? ' · Updates to review' : ''}</span></summary>
+          <summary aria-label="Open Desk filters" data-guide-anchor="desk.filters"><SlidersHorizontal aria-hidden="true" /><span>Filters</span><span className={styles.mobileDeskFilterSummary}>{props.activeRestrictionsLabel}{props.updatesOnly ? ' · Updates to review' : ''}</span></summary>
           <div className={styles.mobileDeskFilterPanel} aria-label="Desk views and filters">{renderDeskFilters()}</div>
         </details>
         {!props.focusedItemId ? <Button type="button" size="sm" variant={touchMultiSelect ? 'secondary' : 'ghost'} aria-pressed={touchMultiSelect} onClick={() => setTouchMultiSelect((enabled) => !enabled)} title="Add items to selection by tapping; tap again to finish">{touchMultiSelect ? 'Done selecting' : 'Select multiple'}</Button> : null}
@@ -371,7 +371,12 @@ export function DeskOverviewSurface(props: DeskOverviewSurfaceProps) {
       }} /></button> : null}</> : <div className={styles.emptyDesk}><div className={styles.emptyDeskInner}>
         <FolderPlus aria-hidden="true" />
         <strong>Your desk is ready</strong>
-        <p className={styles.emptyCopy}>A Set keeps related cards together. Start a new Set to create one, open a .cardforge Set file, or customize a published starter. Library also holds saved work.</p>
+        <p className={styles.emptyCopy}>A Set keeps related cards together and gives them one shared look.</p>
+        <ol className={styles.emptySteps} aria-label="How a Set comes together">
+          <li>Make a Set: start blank, pick a starter, or open a .cardforge file.</li>
+          <li>Change one card, or change every card&apos;s look at once.</li>
+          <li>Export it as PDF, PNG or JPEG, ready to print or share.</li>
+        </ol>
         <div className="flex flex-wrap justify-center gap-2"><Button type="button" onClick={props.onCreate}>Create your first Set</Button><Button type="button" variant="outline" onClick={() => props.onNavigate('/account?section=library')}>Open Library</Button></div>
       </div></div>}
     </section>

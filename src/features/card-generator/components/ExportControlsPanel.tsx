@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { Download } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import { notifyGuideUse } from '@/features/guide/client';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -470,7 +471,7 @@ export function ExportControlsPanel({
                 {fileType === 'png' ? (
                   <div className="space-y-1">
                     <Label htmlFor="png-layout">Layout</Label>
-                    <Select value={pngLayout} onValueChange={(value) => setPngLayout(value as typeof pngLayout)}>
+                    <Select value={pngLayout} onValueChange={(value) => { setPngLayout(value as typeof pngLayout); if (value === 'tabletop') notifyGuideUse('export-tabletop'); }}>
                       <SelectTrigger id="png-layout">
                         <SelectValue />
                       </SelectTrigger>

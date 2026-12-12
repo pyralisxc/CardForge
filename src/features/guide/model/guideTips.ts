@@ -4,7 +4,10 @@
  * Got it retires it, and so does using the control: a tip never explains something the person already does.
  * Each tip has touch and pointer wording because the two ways of working differ.
  */
-export type GuidePlace = 'desk' | 'set' | 'card';
+import type { GuideTargetId } from './guideTargets';
+
+/** Where the person is: the Desk, inside a Set, on one card, or in one of the Set's tools. */
+export type GuidePlace = 'desk' | 'set' | 'card' | 'design' | 'generate' | 'export';
 
 export const GUIDE_TIPS = [
   {
@@ -18,7 +21,7 @@ export const GUIDE_TIPS = [
     pointer: 'Ctrl or Cmd-click to pick several items. Shift-drag empty space to box-select.',
   },
   {
-    id: 'desk-filter', place: 'desk', minItems: 6,
+    id: 'desk-filter', place: 'desk', minItems: 6, anchor: 'desk.filters',
     touch: 'Filters above the Desk find things fast, and Save view keeps a filter for later.',
     pointer: 'Filters above the Desk find things fast, and Save view keeps a filter for later.',
   },
@@ -37,7 +40,52 @@ export const GUIDE_TIPS = [
     touch: 'Swipe to go to the next card. Double tap to edit it.',
     pointer: 'Arrow keys go to the next card. Escape goes back to your Set.',
   },
-] as const satisfies readonly { id: string; place: GuidePlace; minItems?: number; touch: string; pointer: string }[];
+  {
+    id: 'design-actions', place: 'design',
+    touch: 'Actions lists every Design command, like adding text, an image or a shape.',
+    pointer: 'Press Ctrl or Cmd+K to find any Design command, like adding text or an image.',
+  },
+  {
+    id: 'design-move', place: 'design',
+    touch: 'Tap an element to select it, then drag it to move it.',
+    pointer: 'Select an element, then use the arrow keys to nudge it. Hold Shift for bigger steps.',
+  },
+  {
+    id: 'design-save', place: 'design',
+    touch: 'Save when you are done. Every card in this Set takes the new look.',
+    pointer: 'Ctrl or Cmd+S saves. Every card in this Set takes the new look.',
+  },
+  {
+    id: 'generate-rows', place: 'generate',
+    touch: 'Each CSV row, or each text block between --- lines, becomes one card.',
+    pointer: 'Each CSV row, or each text block between --- lines, becomes one card.',
+  },
+  {
+    id: 'generate-example', place: 'generate',
+    touch: 'Not sure of the format? Pick an example under Start with, then edit it.',
+    pointer: 'Not sure of the format? Pick an example under Start with, then edit it.',
+  },
+  {
+    id: 'generate-columns', place: 'generate',
+    touch: 'Check that each column matches a card field before you press Generate.',
+    pointer: 'Check that each column matches a card field before you press Generate.',
+  },
+  {
+    id: 'export-tabletop', place: 'export', anchor: 'output.type',
+    touch: 'For Tabletop Simulator, pick PNG, then Tabletop Simulator under Layout.',
+    pointer: 'For Tabletop Simulator, pick PNG, then Tabletop Simulator under Layout.',
+  },
+  {
+    id: 'export-cut-lines', place: 'export', anchor: 'output.type',
+    touch: 'Printing at home? A PDF can add cut lines so the cards are easy to trim.',
+    pointer: 'Printing at home? A PDF can add cut lines so the cards are easy to trim.',
+  },
+  {
+    id: 'export-backs', place: 'export', anchor: 'output.type',
+    touch: 'Cards with backs? Front/back layout lines them up for two-sided printing.',
+    pointer: 'Cards with backs? Front/back layout lines them up for two-sided printing.',
+  },
+] as const satisfies readonly { id: string; place: GuidePlace; minItems?: number; /** The control the tip sits beside, when it is on screen. */ anchor?: GuideTargetId; touch: string; pointer: string }[];
 
 export type GuideTipId = typeof GUIDE_TIPS[number]['id'];
 export type GuideTip = typeof GUIDE_TIPS[number];
@@ -77,5 +125,25 @@ export const GUIDE_CONTROLS: Record<GuidePlace, readonly { label: string; /** Le
     { label: 'Next card', touch: 'Swipe', pointer: 'Arrow keys', tip: 'card-browse' },
     { label: 'Edit', touch: 'Double tap', pointer: 'Edit in the bar above' },
     { label: 'Back to the Set', touch: 'Back in the bar above', pointer: 'Escape' },
+  ],
+  design: [
+    { label: 'Find a command', touch: 'Actions', pointer: 'Ctrl or Cmd+K', tip: 'design-actions' },
+    { label: 'Move an element', touch: 'Drag it', pointer: 'Arrow keys, Shift for bigger steps', tip: 'design-move' },
+    { label: 'Copy an element', pointer: 'Ctrl or Cmd+D' },
+    { label: 'Remove an element', touch: 'Actions', pointer: 'Delete' },
+    { label: 'Undo', pointer: 'Ctrl or Cmd+Z, add Shift to redo' },
+    { label: 'Grid and preview', pointer: 'G for the grid, P for preview' },
+    { label: 'Save', touch: 'Save', pointer: 'Ctrl or Cmd+S', tip: 'design-save' },
+  ],
+  generate: [
+    { label: 'Your card list', touch: 'One CSV row or text block per card', pointer: 'One CSV row or text block per card', tip: 'generate-rows' },
+    { label: 'See the format', touch: 'Start with an example', pointer: 'Start with an example', tip: 'generate-example' },
+    { label: 'Match columns', touch: 'Review data', pointer: 'Review data', tip: 'generate-columns' },
+  ],
+  export: [
+    { label: 'Print', touch: 'PDF', pointer: 'PDF', tip: 'export-cut-lines' },
+    { label: 'Images', touch: 'PNG or JPEG', pointer: 'PNG or JPEG' },
+    { label: 'Tabletop Simulator', touch: 'PNG, then Layout', pointer: 'PNG, then Layout', tip: 'export-tabletop' },
+    { label: 'Two-sided cards', touch: 'Front/back layout', pointer: 'Front/back layout', tip: 'export-backs' },
   ],
 };

@@ -6,7 +6,7 @@ import { readProjectPreferenceSafely, removeProjectPreference, updateProjectPref
 import { isGuidePathOnScreen } from '../components/GuideCoachMark';
 import { guideAccountIdOf, readAccountGuide, writeAccountGuide } from '../lib/guideAccountStore';
 import { subscribeToGuideSteps, subscribeToGuideUse } from '../lib/guideEvents';
-import { getGuideStep, getGuideStepIds, hasGuide, type GuideId, type GuideStep, type GuideStepId } from '../model/guideDefinition';
+import { getGuideStep, getGuideStepIds, hasGuide, stepForSet, type GuideId, type GuideStep, type GuideStepId } from '../model/guideDefinition';
 import {
   INITIAL_GUIDE_STATE, backFromDeeper, markTip, replayTips, completeStep, goDeeper, dismissWelcome, isBlankGuideState, mergeGuestGuideState, newerGuideState, nextStepId, parseGuideState, reconcileGuideState, reopenStep, restartGuide, selectGuide, setGuideOpen, skipStep, startGuide,
   type GuideState,
@@ -38,8 +38,10 @@ export interface GuideController {
   showList: () => void;
   /** Open the panel straight on Learn, from Actions or a tip. */
   openLearn: () => void;
-  /** Where the person is: the Desk, inside a Set, or on one card. Null inside a tool. */
+  /** Where the person is: the Desk, inside a Set, on one card, or in a Set's tool. */
   place: GuidePlace | null;
+  /** The open Set has no cards yet, so a step that needs one shows how to add cards first. */
+  setEmpty: boolean;
   /** The one tip showing now, or null. */
   tip: GuideTip | null;
   /** Got it: the tip is seen and never shows again. */
@@ -74,12 +76,14 @@ export interface GuideController {
  * `navigate` takes the person to where a step happens (back to the Desk, into a Set, a page) when its
  * control is not on screen. The host owns navigation; the Guide never presses anything itself.
  */
-export function useGuide({ scope, canInvite, hasSet = null, navigate, place = null, itemCount = 0 }: {
+export function useGuide({ scope, canInvite, hasSet = null, navigate, place = null, itemCount = 0, setEmpty = false }: {
   scope: string; canInvite: boolean; hasSet?: boolean | null; navigate?: (step: GuideStep) => void;
   /** Where the person is, so tips and the Learn panel's controls fit the place. */
   place?: GuidePlace | null;
   /** How many items the Desk holds; some tips wait until there is enough to need them. */
   itemCount?: number;
+  /** The open Set has no cards yet. */
+  setEmpty?: boolean;
 }): GuideController {
   const key = guideStorageKey(scope);
   const [state, setState] = useState<GuideState>(INITIAL_GUIDE_STATE);
@@ -94,6 +98,8 @@ export function useGuide({ scope, canInvite, hasSet = null, navigate, place = nu
   latest.current = state;
   const navigateRef = useRef(navigate);
   navigateRef.current = navigate;
+  const setEmptyRef = useRef(setEmpty);
+  setEmptyRef.current = setEmpty;
 
   useEffect(() => {
     let cancelled = false;
@@ -158,7 +164,8 @@ export function useGuide({ scope, canInvite, hasSet = null, navigate, place = nu
   const shownIn = useRef<GuidePlace | null>(null);
   useEffect(() => { if (shownIn.current !== place) { shownIn.current = null; setTipShown(null); } }, [place]);
   // Tips wait until the person has answered the welcome (started or declined), so nobody gets tips they never opted into the Guide for.
-  const tipsWelcome = state.welcome !== 'pending';
+  // They also wait for a Set: an empty Desk teaches through its own empty state and Quick Start instead.
+  const tipsWelcome = state.welcome !== 'pending' && hasSet === true;
   const candidate = readable && tipsWelcome && !welcomeVisible && !panelOpen && shownIn.current !== place ? nextTipFor(state.tips, place, itemCount) : null;
   useEffect(() => {
     if (!candidate || !place) return;
@@ -179,7 +186,8 @@ export function useGuide({ scope, canInvite, hasSet = null, navigate, place = nu
   const stepId = focus ?? nextStepId(state);
 
   const goTo = useCallback((id: GuideStepId) => {
-    const step = getGuideStep(id);
+    const found = getGuideStep(id);
+    const step = found ? stepForSet(found, setEmptyRef.current) : undefined;
     setView((current) => ({ ...current, focus: id, list: false, justDone: null }));
     apply((current) => setGuideOpen(current, true));
     // Already in view: spotlight it where it is. Otherwise the host takes the person there.
@@ -191,6 +199,7 @@ export function useGuide({ scope, canInvite, hasSet = null, navigate, place = nu
     welcomeVisible,
     panelOpen,
     place,
+    setEmpty,
     tip,
     dismissTip: () => { if (tip) apply((current) => markTip(current, tip.id, 'seen')); setTipShown(null); },
     replayTips: () => { shownIn.current = null; setTipShown(null); apply(replayTips); },
@@ -213,5 +222,5 @@ export function useGuide({ scope, canInvite, hasSet = null, navigate, place = nu
     select: (id) => { setView(() => EMPTY_VIEW); apply((current) => selectGuide(current, id)); },
     skip: (id) => { setView((current) => ({ ...current, focus: null, justDone: null })); apply((current) => skipStep(current, id)); },
     reopen: (id) => apply((current) => reopenStep(current, id)),
-  }), [apply, complete, focus, goTo, panelOpen, place, setView, state, stepId, tip, view, welcomeVisible]);
+  }), [apply, complete, focus, goTo, panelOpen, place, setEmpty, setView, state, stepId, tip, view, welcomeVisible]);
 }

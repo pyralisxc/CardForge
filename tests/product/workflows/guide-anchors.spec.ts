@@ -27,7 +27,7 @@ test.describe('Guide anchors on desktop', () => {
     await page.goto('/account', { waitUntil: 'domcontentloaded' });
     await chip(page).click();
     const panel = page.getByRole('complementary', { name: 'CardForge Guide', exact: true });
-    await expect(panel).toContainText('Open your Set'); // a Set on the Desk already finished step 1
+    await expect(panel).toContainText('Open a Set'); // a Set on the Desk already finished step 1
     await openSetFromGuide(page);
     await expectChangeACard(panel);
 
@@ -36,21 +36,23 @@ test.describe('Guide anchors on desktop', () => {
     await expect(panel).toContainText('Each card is one row of the deck. Select this one, or any card.');
 
     // Select a card (keyboard: the mouse click that opened the Set leaves the next pointer click unreliable in this helper):
-    // the ring surrounds the real Edit button and the popover sits beside it, not over it.
+    // the ring surrounds the real Edit button, a short cue sits beside it, and neither the cue nor the panel covers it.
     await page.locator('button[data-artifact-id="scale-card-1"]').focus();
     await page.keyboard.press('Enter');
     const edit = page.locator('[data-desk-context-rail]').getByRole('button', { name: 'Edit', exact: true });
     await expect(page.locator('[data-guide-outline]')).toBeVisible();
-    await expect(panel).toHaveAttribute('data-anchored', 'true');
+    const cue = page.locator('[data-guide="cue"]');
+    await expect(cue).toHaveAttribute('data-anchored', 'true');
     // The card being changed stays lit together with the control. Rings only: the page is never dimmed.
     await expect(page.locator('[data-guide-outline-extra]').first()).toBeVisible();
     await expect(page.locator('[data-guide-dim]')).toHaveCount(0);
-    const [outline, button, card] = await Promise.all([page.locator('[data-guide-outline]').boundingBox(), edit.boundingBox(), panel.boundingBox()]);
+    const [outline, button, card, bubble] = await Promise.all([page.locator('[data-guide-outline]').boundingBox(), edit.boundingBox(), panel.boundingBox(), cue.boundingBox()]);
+    const covers = (box: typeof card) => Boolean(box && button && box.x < button.x + button.width && box.x + box.width > button.x && box.y < button.y + button.height && box.y + box.height > button.y);
     expect(outline && button && outline.x <= button.x && outline.y <= button.y
       && outline.x + outline.width >= button.x + button.width && outline.y + outline.height >= button.y + button.height,
     'spotlight surrounds the Edit button').toBeTruthy();
-    expect(card && button && !(card.x < button.x + button.width && card.x + card.width > button.x && card.y < button.y + button.height && card.y + card.height > button.y),
-      'popover does not cover the spotlighted control').toBeTruthy();
+    expect(covers(bubble), 'the cue does not cover the spotlighted control').toBeFalsy();
+    expect(covers(card), 'the panel does not cover the spotlighted control').toBeFalsy();
 
     // Escape hides the outline without changing progress.
     await page.keyboard.press('Escape');
@@ -94,14 +96,16 @@ test.describe('Guide anchors on desktop', () => {
     await page.goto('/account', { waitUntil: 'domcontentloaded' });
     await page.getByRole('complementary', { name: 'Welcome to your Desk', exact: true }).getByRole('button', { name: 'Start Quick Start', exact: true }).click();
     const panel = page.getByRole('complementary', { name: 'CardForge Guide', exact: true });
-    await panel.getByRole('button', { name: 'Skip', exact: true }).click(); // create the 52 card Set: not part of this check
+    await panel.getByRole('button', { name: 'Skip', exact: true }).click(); // make a Set: not part of this check
     await page.getByRole('button', { name: 'Create your first Set', exact: true }).click();
     await page.getByRole('button', { name: 'Fresh Set', exact: true }).click();
     await page.getByRole('textbox', { name: 'Set name', exact: true }).fill('Look around');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     // One Done line, and the next step is already showing: no Next or Got it to press.
-    await expect(panel).toContainText('Done: Open your Set');
-    await expect(panel).toContainText('Change a card');
+    await expect(panel).toContainText('Done: Open a Set');
+    // A Fresh Set has no cards yet, so the step shows how to add some, and lights Generate.
+    await expect(panel).toContainText('Add your first cards');
+    await expect(page.locator('[data-guide-highlighted]')).toHaveAttribute('data-guide-anchor', 'generate.add');
     await expect(panel.getByRole('button', { name: /^(Next|Got it)$/ })).toHaveCount(0);
     journey.assertClean();
   });
@@ -114,9 +118,12 @@ test.describe('Guide anchors on desktop', () => {
     await chip(page).click();
     const panel = page.getByRole('complementary', { name: 'CardForge Guide', exact: true });
     await openSetFromGuide(page); // completes Explore
-    await expect(chip(page)).toHaveText(/Quick Start · 2 of 4/);
+    await expect(chip(page)).toHaveText(/Quick Start · 2 of 5/);
     await expectChangeACard(panel);
     await panel.getByRole('button', { name: 'Skip', exact: true }).dispatchEvent('click'); // change a card
+    await expect(panel).toContainText("Change every card's look");
+    await panel.getByRole('button', { name: 'Skip', exact: true }).dispatchEvent('click'); // change every card's look
+    await expect(panel).toContainText('Export your Set');
     await page.locator('[data-desk-context-rail]').getByRole('button', { name: 'Export', exact: true }).click();
     await expect(panel).toContainText('Pick a file type, then press Export.');
     await expect(page.locator('[data-guide-outline]')).toBeVisible();

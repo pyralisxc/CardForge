@@ -24,3 +24,11 @@ it('keeps every tip to one short sentence or two and links controls only to real
     if (control.tip) expect(isGuideTipId(control.tip)).toBe(true);
   }
 });
+
+it("follows the person into a Set's tools with tips for each", () => {
+  expect(nextTipFor({}, 'design', 0)?.id).toBe('design-actions');
+  expect(nextTipFor({}, 'generate', 0)?.id).toBe('generate-rows');
+  expect(nextTipFor({}, 'export', 0)?.id).toBe('export-tabletop');
+  expect(GUIDE_TIPS.length).toBeGreaterThanOrEqual(15);
+  for (const place of ['design', 'generate', 'export'] as const) expect(GUIDE_CONTROLS[place].length).toBeGreaterThan(0);
+});

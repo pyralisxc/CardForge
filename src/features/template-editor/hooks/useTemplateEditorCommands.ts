@@ -40,6 +40,7 @@ import { clamp } from '@/features/template-editor/lib/makerGeometry';
 import { withNextStep } from '@/shared/userFacingErrors';
 import { trackCardForgeEvent } from '@/features/analytics/client';
 import { optimizeLocalAssetFile, validateLocalAssetFile } from '@/features/project/client/persistence-storage';
+import { notifyGuideUse } from '@/features/guide/client';
 
 interface UseTemplateEditorCommandsInput {
   acceptTemplate: (submitted: TCGCardTemplate, saved: TCGCardTemplate) => void;
@@ -222,6 +223,7 @@ export function useTemplateEditorCommands({
       if (modifier && key === 'k') {
         event.preventDefault();
         setCommandPaletteOpen(true);
+        notifyGuideUse('design-actions');
         return;
       }
       if (modifier && key === 'z') {
