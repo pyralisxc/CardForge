@@ -7,6 +7,7 @@ import {
   type BoundaryLimit,
 } from '@/shared/boundaryFailure';
 import type { MutationReceipt } from '@/shared/mutationReceipt';
+import { scheduleOperationalErrorReport } from '@/infrastructure/observability/operationalAlerts';
 
 export type ApiErrorCode =
   | 'revision_recovery_invalid'
@@ -189,10 +190,12 @@ const createCorrelationId = (): string => {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID();
   }
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (marker) => {
-    const value = Math.floor(Math.random() * 16);
-    return (marker === 'x' ? value : (value & 0x3) | 0x8).toString(16);
-  });
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 };
 
 export const createApiErrorResponse = (
@@ -223,6 +226,7 @@ export const createApiErrorResponse = (
   if (status >= 500) {
     // The correlation id goes to the client; log it so a reported id can be found in runtime logs.
     console.error(`API error ${status} ${code} correlationId=${correlationId}: ${message}`);
+    scheduleOperationalErrorReport({ source: 'api', code, status, message, correlationId });
   }
 
   const headers = new Headers(options.headers);
@@ -275,6 +279,8 @@ export const createMutationReceiptResponse = <Body extends Record<string, unknow
     return createNoStoreJsonResponse({ ok: true, ...body, receipt });
   }
   const correlationId = createCorrelationId();
+  console.error(`API uncertain outcome 503 ${uncertain.code} correlationId=${correlationId}: ${uncertain.message}`);
+  scheduleOperationalErrorReport({ source: 'api', code: uncertain.code, status: 503, message: uncertain.message, correlationId });
   return NextResponse.json({
     ok: false,
     error: {

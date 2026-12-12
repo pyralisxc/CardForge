@@ -115,4 +115,60 @@ describe('owner integration status', () => {
       'github',
     ]));
   });
+  it('names provider settings that request paths need but base readiness does not cover', () => {
+    vi.stubEnv('NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY', 'pk_test');
+    vi.stubEnv('CLERK_SECRET_KEY', 'sk_test');
+    vi.stubEnv('CLERK_WEBHOOK_SIGNING_SECRET', '');
+    vi.stubEnv('CARDFORGE_GOOGLE_STORAGE_CLIENT_ID', 'client');
+    vi.stubEnv('CARDFORGE_GOOGLE_STORAGE_CLIENT_SECRET', '');
+    vi.stubEnv('CARDFORGE_STORAGE_TOKEN_ENCRYPTION_KEY', 'key');
+    vi.stubEnv('CARDFORGE_GOOGLE_PICKER_API_KEY', '');
+    vi.stubEnv('CARDFORGE_ERROR_ALERT_EMAIL', '');
+
+    const status = getOwnerIntegrationStatus();
+    const services = status.connectedServices;
+
+    expect(status.requiredConfiguration.clerkWebhook).toEqual(['CLERK_WEBHOOK_SIGNING_SECRET']);
+    expect(services.find((service) => service.id === 'clerk')).toMatchObject({
+      status: 'attention',
+      statusLabel: 'Account-deletion webhook: Missing CLERK_WEBHOOK_SIGNING_SECRET',
+    });
+    expect(services.find((service) => service.id === 'google-drive-storage')).toMatchObject({
+      status: 'attention',
+      statusLabel: 'Missing CARDFORGE_GOOGLE_STORAGE_CLIENT_SECRET, CARDFORGE_GOOGLE_PICKER_API_KEY',
+    });
+    expect(services.find((service) => service.id === 'error-alerts')).toMatchObject({
+      status: 'disabled',
+      statusLabel: 'Off until CARDFORGE_ERROR_ALERT_EMAIL is set',
+    });
+  });
+
+  it('flags the scheduled social dispatcher only when native publishing is on', () => {
+    vi.stubEnv('CARDFORGE_META_APP_ID', 'app');
+    vi.stubEnv('CARDFORGE_META_APP_SECRET', 'secret');
+    vi.stubEnv('CARDFORGE_META_LOGIN_CONFIGURATION_ID', 'login');
+    vi.stubEnv('CARDFORGE_META_GRAPH_API_VERSION', 'v23.0');
+    vi.stubEnv('CARDFORGE_SOCIAL_TOKEN_ENCRYPTION_KEY', 'key');
+    vi.stubEnv('CARDFORGE_MARKETING_DISPATCH_SECRET', '');
+    vi.stubEnv('CARDFORGE_META_PUBLISHING_ENABLED', 'false');
+    expect(getOwnerIntegrationStatus().connectedServices.find((service) => service.id === 'meta')?.status).toBe('disabled');
+
+    vi.stubEnv('CARDFORGE_META_PUBLISHING_ENABLED', 'true');
+    expect(getOwnerIntegrationStatus().connectedServices.find((service) => service.id === 'meta')).toMatchObject({
+      status: 'attention',
+      statusLabel: 'Scheduled dispatch: Missing CARDFORGE_MARKETING_DISPATCH_SECRET',
+    });
+  });
+
+  it('reports error alerts as on once a recipient and the Resend sender exist', () => {
+    vi.stubEnv('CARDFORGE_ERROR_ALERT_EMAIL', 'owner@example.test');
+    vi.stubEnv('RESEND_API_KEY', '');
+    expect(getOwnerIntegrationStatus().connectedServices.find((service) => service.id === 'error-alerts')?.status).toBe('attention');
+    vi.stubEnv('RESEND_API_KEY', 're_test');
+    vi.stubEnv('CARDFORGE_EMAIL_FROM', 'CardForge <alerts@example.test>');
+    expect(getOwnerIntegrationStatus().connectedServices.find((service) => service.id === 'error-alerts')).toMatchObject({
+      status: 'ready',
+      statusLabel: 'Alerts on',
+    });
+  });
 });

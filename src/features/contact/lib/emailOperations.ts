@@ -1,3 +1,7 @@
+// The Resend transport lives in infrastructure so server error alerts can share it.
+export { sendResendEmail } from '@/infrastructure/email/resendEmail';
+export type { SendResendEmailInput, SendResendEmailResult } from '@/infrastructure/email/resendEmail';
+
 export type ContactRequestKind = 'support' | 'contributor' | 'business';
 
 export interface ContactRequestInput {
@@ -27,22 +31,6 @@ export interface BuiltEmail {
   text: string;
   html: string;
 }
-
-export interface SendResendEmailInput {
-  apiKey: string;
-  from: string;
-  to: string;
-  replyTo?: string | null;
-  subject: string;
-  text: string;
-  html: string;
-  idempotencyKey: string;
-  fetcher?: typeof fetch;
-}
-
-export type SendResendEmailResult =
-  | { ok: true; id: string | null }
-  | { ok: false; message: string; status?: number };
 
 const normalizeText = (value: unknown, maxLength: number): string =>
   typeof value === 'string' ? value.trim().replace(/[ \t]+/g, ' ').slice(0, maxLength) : '';
@@ -116,44 +104,4 @@ export const buildContactRequestEmail = (request: ContactRequest): BuiltEmail =>
   `.trim();
 
   return { subject, text, html };
-};
-
-export const sendResendEmail = async ({
-  apiKey,
-  from,
-  to,
-  replyTo,
-  subject,
-  text,
-  html,
-  idempotencyKey,
-  fetcher = fetch,
-}: SendResendEmailInput): Promise<SendResendEmailResult> => {
-  if (!apiKey || !from || !to) {
-    return { ok: false, message: 'Transactional email is not configured.' };
-  }
-
-  const response = await fetcher('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      'Content-Type': 'application/json',
-      'Idempotency-Key': idempotencyKey,
-    },
-    body: JSON.stringify({
-      from,
-      to,
-      ...(replyTo ? { reply_to: replyTo } : {}),
-      subject,
-      text,
-      html,
-    }),
-  });
-
-  const body = await response.json().catch(() => ({})) as { id?: string; message?: string; error?: string };
-  if (!response.ok) {
-    return { ok: false, message: body.message ?? body.error ?? 'Unable to send email.', status: response.status };
-  }
-
-  return { ok: true, id: body.id ?? null };
 };

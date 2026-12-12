@@ -24,6 +24,7 @@ Use `.env.example` as the complete catalog.
 - Core: `NEXT_PUBLIC_APP_URL`, Clerk keys, `SUPABASE_URL`, and `SUPABASE_SECRET_KEY`. `SUPABASE_SERVICE_ROLE_KEY` is a temporary compatibility fallback only.
 - Billing: Stripe secret/webhook keys, Creator Pass and Designer Pass Prices, support Prices/currency/portal configuration.
 - Email: `RESEND_API_KEY`, `CARDFORGE_EMAIL_FROM`, `CARDFORGE_EMAIL_REPLY_TO`.
+- Error alerts (optional): `CARDFORGE_ERROR_ALERT_EMAIL`, see [Server error alerts](#server-error-alerts).
 - Access: one canonical `CARDFORGE_OWNER_ACCOUNT_EMAILS` identity plus contributor/paid allowlists where still intentionally used.
 - Analytics: public enable/measurement values plus server-only GA/Search Console/PostHog reporting credentials.
 - Social: Meta app/configuration/Graph version, token-encryption key, dispatch secret, and publishing flag.
@@ -191,7 +192,7 @@ Changing the operator is a legal/operational migration, not a display edit. Requ
 
 Use Profile > Owner operations for cross-product work through three protected groups: Overview, Growth & People, and Governance. `/owner` only translates historical links and provider callbacks into that Profile tool. Owner composes feature-owned controls; it is not a second persistence/configuration owner.
 
-- Overview > Integrations: provider inventory/readiness without secrets.
+- Overview > Integrations: provider inventory/readiness without secrets, including request-path settings the base flags miss (Clerk account-deletion webhook secret, Google Drive storage/Picker keys, the marketing dispatch secret while publishing is on, and whether error alerts are on).
 - Growth & People: current Clerk accounts plus retained contributor profile/scopes/history.
 - Library → Campaigns: strategy, approval, destination connection, scheduling, distribution, and results for campaign packages.
 - Public pages: constrained composition/navigation/SEO/experience settings, canonical copy and managed media publish contextually for a server-confirmed Owner. New first-party pages stay out of public routing and client props until explicitly made public; product/provider/legal routes remain native. A page path change removes its old address, so review the destination before publication.
@@ -200,6 +201,15 @@ Use Profile > Owner operations for cross-product work through three protected gr
 - Governance: append-only owner history and legal/versioned operations.
 
 Deleted provider identities are history, not active users. Retired aliases remain only to display historical attribution accurately.
+
+### Server error alerts
+
+Server failures always go to Vercel runtime logs. When `CARDFORGE_ERROR_ALERT_EMAIL` names one recipient, CardForge also emails that address through the existing Resend sender (`RESEND_API_KEY`, `CARDFORGE_EMAIL_FROM`). Leaving it empty turns the whole path off: nothing is recorded or sent. Scope it per Vercel environment (Production, Preview) to choose where alerts fire; the subject names the environment.
+
+- **What alerts:** every 5xx built by `createApiErrorResponse` and every uncertain write receipt (503); Next `onRequestError` (uncaught render, route, Server Action and Proxy errors, `src/instrumentation.ts`); Stripe and Clerk webhook signature failures, a missing Clerk signing secret and Clerk cleanup failures; marketing dispatch token mismatches and deliveries that stop retrying; unexpected (non-boundary) MCP tool exceptions.
+- **De-duplication:** `cardforge_record_operational_event` keeps one row per failure signature (source, code, status, route file, normalized message) in `cardforge_operational_events`. A signature emails at most once per 15 minutes and at most 12 signatures email per hour. Held-back occurrences are counted and listed in the next alert, so a capped failure still reaches the Owner. If the database is unavailable, de-duplication falls back to one server instance with a cap of 4 per hour. Rows untouched for 30 days are removed.
+- **Privacy:** alerts and rows hold only the code, route file, a redacted message (emails, tokens, keys, query strings and long opaque values removed, 300 characters) and the correlation id or React digest. Search Vercel runtime logs with that id for detail.
+- **Not covered:** Supabase Edge Function crons (`purge-assistant-drafts`, `purge-pipeline-revisions`) run outside Vercel; check their Supabase logs.
 
 ## Roadmap and voting hygiene
 

@@ -13,6 +13,7 @@ import type { BillingOffering, ClassifiedBillingPurpose } from '@/features/billi
 import { createApiErrorResponse, createNoStoreJsonResponse } from '@/infrastructure/http/apiResponses';
 import { getProductAccessPriceConfiguration } from '@/features/billing/server/planCatalogServer';
 import { createStripeClient } from '@/features/billing/server/stripeClient';
+import { scheduleOperationalErrorReport } from '@/infrastructure/observability/operationalAlerts';
 
 const getStripeObjectId = (value: string | { id: string } | null | undefined): string | null => {
   if (!value) return null;
@@ -316,6 +317,14 @@ export async function processStripeWebhook(request: Request) {
     );
   } catch (error) {
     console.error('Invalid Stripe webhook signature:', error);
+    // A rotated or mismatched signing secret rejects every delivery as 400; Stripe only retries quietly.
+    scheduleOperationalErrorReport({
+      source: 'webhook',
+      code: 'stripe_webhook_signature_invalid',
+      status: 400,
+      route: '/api/billing/webhook',
+      message: 'Stripe webhook signature verification failed. Check STRIPE_WEBHOOK_SECRET against the Stripe endpoint.',
+    });
     return createApiErrorResponse(400, 'billing_webhook_invalid', 'Stripe webhook signature is invalid.');
   }
 

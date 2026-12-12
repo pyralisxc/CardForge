@@ -21,6 +21,7 @@ import { RoadmapStoreError } from '@/features/roadmap/server';
 import { WebsiteEditionStoreError } from '@/features/public-site/server/websiteEditionStore';
 import { RateLimitExceededError, RateLimitUnavailableError } from '@/infrastructure/security/abuseProtection';
 import { describeAgentBoundaryFailure } from '@/shared/boundaryFailure';
+import { scheduleOperationalErrorReport } from '@/infrastructure/observability/operationalAlerts';
 
 const isSafeOwnerMcpError = (error: unknown): error is Error => (
   error instanceof RetainedReleaseReadError
@@ -48,7 +49,16 @@ export const createOwnerMcpToolError = (error: unknown) => {
   const message = isSafeOwnerMcpError(error)
     ? error.message
     : 'CardForge Owner could not complete that action.';
-  if (!isSafeOwnerMcpError(error)) console.error('CardForge Owner MCP tool failed:', error);
+  if (!isSafeOwnerMcpError(error)) {
+    console.error('CardForge Owner MCP tool failed:', error);
+    // Known boundary errors are expected answers; only unexpected failures alert.
+    scheduleOperationalErrorReport({
+      source: 'mcp',
+      code: `mcp_tool_unexpected_${error instanceof Error ? error.name : 'Error'}`,
+      route: '/mcp/owner',
+      message: error instanceof Error ? error.message : String(error),
+    });
+  }
   return {
     isError: true,
     content: [{ type: 'text' as const, text: message }],

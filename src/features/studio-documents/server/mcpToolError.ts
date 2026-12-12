@@ -15,6 +15,7 @@ import {
   RateLimitUnavailableError,
 } from '@/infrastructure/security/abuseProtection';
 import { describeAgentBoundaryFailure } from '@/shared/boundaryFailure';
+import { scheduleOperationalErrorReport } from '@/infrastructure/observability/operationalAlerts';
 
 const isSafeMcpError = (error: unknown): error is Error => (
   error instanceof MarketingContentStoreError
@@ -37,7 +38,16 @@ export const createMcpToolError = (error: unknown) => {
   const message = isSafeMcpError(error)
     ? error.message
     : 'CardForge could not complete that action.';
-  if (!isSafeMcpError(error)) console.error('CardForge MCP tool failed:', error);
+  if (!isSafeMcpError(error)) {
+    console.error('CardForge MCP tool failed:', error);
+    // Known boundary errors are expected answers; only unexpected failures alert.
+    scheduleOperationalErrorReport({
+      source: 'mcp',
+      code: `mcp_tool_unexpected_${error instanceof Error ? error.name : 'Error'}`,
+      route: '/mcp',
+      message: error instanceof Error ? error.message : String(error),
+    });
+  }
   return {
     isError: true,
     content: [{ type: 'text' as const, text: message }],
