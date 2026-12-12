@@ -694,8 +694,8 @@ for (const mobile of [false, true]) {
       await openScaleSet(page, 100);
       const stage = page.locator('[data-set-spatial-stage]');
       await page.getByRole('button', { name: 'Fit Work', exact: true }).click();
-      const frontTemplate = stage.getByRole('button', { name: 'Select Template Scale Fixture Template, used by 100 Artifacts', exact: true });
-      const backTemplate = stage.getByRole('button', { name: 'Select back Template Scale Fixture Back, used by 100 Artifacts', exact: true });
+      const frontTemplate = stage.getByRole('button', { name: 'Select Template Scale Fixture Template, used by 100 Cards', exact: true });
+      const backTemplate = stage.getByRole('button', { name: 'Select back Template Scale Fixture Back, used by 100 Cards', exact: true });
       const frontTemplateId = await frontTemplate.getAttribute('data-set-template');
       const backTemplateId = await backTemplate.getAttribute('data-set-template');
       expect(frontTemplateId).toBeTruthy();
@@ -774,7 +774,7 @@ for (const mobile of [false, true]) {
       await expect(restoredTemplates).toHaveCount(2);
       const restoredTemplateIds = await restoredTemplates.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-set-template')));
       expect(restoredTemplateIds).toEqual(expect.arrayContaining([frontTemplateId, backTemplateId]));
-      await expect(stage.getByRole('button', { name: 'Select back Template Scale Fixture Back, used by 100 Artifacts', exact: true })).toBeVisible();
+      await expect(stage.getByRole('button', { name: 'Select back Template Scale Fixture Back, used by 100 Cards', exact: true })).toBeVisible();
       await expect(restoredTemplates.filter({ hasText: /Copy of Scale Fixture Back|Variant/ })).toHaveCount(0);
 
       const secondCard = page.locator('button[data-artifact-id="scale-card-2"]');
