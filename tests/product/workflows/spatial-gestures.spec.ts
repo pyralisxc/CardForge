@@ -395,6 +395,16 @@ test('@golden desktop uses the full viewport and zoom leaves card positions stab
   const secondPosition = await secondTile.evaluate((node) => ({
     left: (node as HTMLElement).style.left, top: (node as HTMLElement).style.top,
   }));
+  // Whole Set eases the camera into place; grab the card only once it has
+  // stopped moving, or the press lands on empty field and pans instead.
+  let settled = '';
+  await expect.poll(async () => {
+    const box = await card.boundingBox();
+    const key = box ? [box.x, box.y, box.width, box.height].map((value) => value.toFixed(1)).join(',') : '';
+    const stable = key !== '' && key === settled;
+    settled = key;
+    return stable;
+  }, { intervals: [100, 150, 200, 250] }).toBe(true);
   const first = (await card.boundingBox())!;
   await page.mouse.move(first.x + first.width / 2, first.y + first.height / 2);
   await page.mouse.down();
