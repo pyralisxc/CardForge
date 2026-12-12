@@ -7,6 +7,8 @@ import { Button } from '@/components/ui/button';
 import { createAuthRouteHref } from '@/infrastructure/auth/clerk';
 import { useSafeCurrentReturnPath } from '@/infrastructure/auth/useSafeCurrentReturnPath';
 
+import { cardforgeClerkAppearance } from '../lib/clerkAppearance';
+
 /** Where "use a different account" sends the person: sign in, then back to this same consent request. */
 export const createConsentAccountSwitchHref = (consentReturnPath: string): string => (
   createAuthRouteHref('/sign-in', consentReturnPath, '/oauth-consent')
@@ -56,7 +58,7 @@ export function OAuthConsentAccountChoice() {
           {switching ? 'Signing out…' : 'Use a different account'}
         </Button>
       </section>
-      <OAuthConsent />
+      <OAuthConsent appearance={cardforgeClerkAppearance} />
     </div>
   );
 }
