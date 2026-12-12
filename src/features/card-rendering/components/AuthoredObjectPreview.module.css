@@ -61,6 +61,11 @@
   inline-size: 100%;
   min-block-size: 0;
   block-size: 100%;
+  /* A positioned Desk tile reserves the fan's reach in its footprint
+     (deskSetFootprint.ts) and pins the front card below the raised corners,
+     so the lower cards keep clear of the Set's title. */
+  align-items: var(--desk-stack-align, center);
+  padding-block-start: var(--desk-stack-top, 0px);
   padding-block-end: 0 !important;
 }
 .stack[data-physical-scale='true'] .card[data-card-position='1'] { transform: translate(-20%, 5%) rotate(var(--inline-fan-angle, 0deg)); }

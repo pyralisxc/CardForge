@@ -81,7 +81,7 @@ export interface DeskOverviewSurfaceProps {
   onRunWorkAction?: (item: AccountLibraryItem, action: ActionDescriptor) => void;
   renderWorkPreview: (item: AccountLibraryItem, featured: boolean, focused: boolean, face: CardFace) => ReactNode;
   previewArtifactIds: (item: AccountLibraryItem) => string[];
-  presentationSize: (item: AccountLibraryItem) => { width: number; height: number; visualHeight: number; physical: boolean };
+  presentationSize: (item: AccountLibraryItem) => { width: number; height: number; visualHeight: number; stackTop?: number; physical: boolean };
   canFlipWork: (item: AccountLibraryItem) => boolean;
   renderFocusedSurface: (item: AccountLibraryItem) => ReactNode;
   beginDrag: (itemId: string, event: ReactPointerEvent<HTMLButtonElement>, options?: { additive?: boolean }) => void;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { reconstructMinimalTemplateObject } from '@/domain/templates';
-import { getDeskSetPresentationFootprint } from '@/features/desk/model/deskSetFootprint';
+import { getDeskFanBlockExtents, getDeskSetPresentationFootprint } from '@/features/desk/model/deskSetFootprint';
 
 const card = (id: string, widthMm: number, heightMm: number) => ({
   uniqueId: id,
@@ -30,5 +30,15 @@ describe('Desk Set physical footprint', () => {
     expect(five.width).toBeGreaterThan(one.width);
     expect(five.width).toBeLessThan(one.width * 1.5);
     expect(five.height).toBeLessThan(one.height * 1.5);
+  });
+
+  it('reserves the fan reach so fanned cards stay clear of the Set title', () => {
+    const five = getDeskSetPresentationFootprint(Array.from({ length: 5 }, (_, index) => card(`card-${index}`, 63, 88)));
+    const reach = getDeskFanBlockExtents(5, 63, 88);
+    expect(reach.below).toBeGreaterThan(15);
+    expect(five.stackTop).toBeGreaterThanOrEqual(reach.above);
+    // Front card starts at stackTop; everything below it must fit in the visual.
+    expect(five.visualHeight - (five.stackTop ?? 0) - 88).toBeGreaterThanOrEqual(reach.below);
+    expect(getDeskFanBlockExtents(1, 63, 88)).toEqual({ above: 0, below: 0 });
   });
 });
