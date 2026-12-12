@@ -31,7 +31,7 @@ test.describe('spatial touch workspace', () => {
     await expect(page.getByRole('dialog', { name: 'Quick actions menu' }).getByRole('region', { name: 'Desktop quick actions' })).toContainText('Arrow keys');
     await expect(page.getByRole('dialog', { name: 'Quick actions menu' }).getByRole('region', { name: 'Touch quick actions' })).toContainText('Swipe');
     await actions.click();
-    const controls = workspace.locator('[aria-label="Focused Artifact tools"]');
+    const controls = workspace.locator('[aria-label="Focused Card tools"]');
     await expect(controls).toBeVisible();
     await expect(controls.getByRole('button', { name: 'Browse this Set', exact: true })).toBeVisible();
     await expect(page.locator('[data-desk-context-rail]').getByRole('button', { name: 'Edit', exact: true })).toBeVisible();
@@ -44,7 +44,7 @@ test.describe('spatial touch workspace', () => {
       await page.locator('[data-desk-context-rail]').getByRole('button', { name: 'Edit', exact: true }).click();
       const done = controls.getByRole('button', { name: 'Done', exact: true });
       await expect(done).toBeInViewport({ ratio: 1 });
-      await expect(controls.getByRole('button', { name: 'More focused Artifact actions', exact: true })).toBeInViewport({ ratio: 1 });
+      await expect(controls.getByRole('button', { name: 'More focused Card actions', exact: true })).toBeInViewport({ ratio: 1 });
       expect(await controls.evaluate((node) => node.scrollWidth <= node.clientWidth + 2)).toBe(true);
       await done.click();
     }
@@ -54,7 +54,7 @@ test.describe('spatial touch workspace', () => {
     await page.waitForTimeout(700);
     const focusedCard = workspace.locator('button[data-artifact-id]');
     await expect(focusedCard).toHaveAttribute('data-artifact-id', 'scale-card-1');
-    const stage = page.getByLabel('100 Card Scale Set focused Artifact viewport');
+    const stage = page.getByLabel('100 Card Scale Set focused Card viewport');
     const box = (await stage.boundingBox())!;
     const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
     const cdp = await context.newCDPSession(page);
@@ -75,7 +75,7 @@ test.describe('spatial touch workspace', () => {
     await focusedCard.press('ArrowRight');
     await expect(focusedCard).toHaveAttribute('data-artifact-id', 'scale-card-3');
 
-    await controls.getByRole('button', { name: 'More focused Artifact actions', exact: true }).click();
+    await controls.getByRole('button', { name: 'More focused Card actions', exact: true }).click();
     await page.getByRole('menuitem', { name: 'Zoom in', exact: true }).click();
     await expect(stage).toHaveAttribute('data-auto-fit', 'false');
     await touch('touchStart', [{ ...point, id: 2 }]);
@@ -83,10 +83,10 @@ test.describe('spatial touch workspace', () => {
     await touch('touchEnd', []);
     await expect(focusedCard).toHaveAttribute('data-artifact-id', 'scale-card-3');
 
-    await controls.getByRole('button', { name: 'More focused Artifact actions', exact: true }).click();
-    await page.getByRole('menuitem', { name: 'Fit Artifact', exact: true }).click();
+    await controls.getByRole('button', { name: 'More focused Card actions', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Fit Card', exact: true }).click();
     await workspace.getByRole('button', { name: 'Browse this Set', exact: true }).click();
-    await page.getByRole('button', { name: 'Open Artifact to the left', exact: true }).click();
+    await page.getByRole('button', { name: 'Open Card to the left', exact: true }).click();
     await expect(focusedCard).toHaveAttribute('data-artifact-id', 'scale-card-2');
     // Browsing creates artifact history; open space is a direct return affordance
     // and must leave focus without replaying previous Artifact history.
@@ -395,6 +395,16 @@ test('@golden desktop uses the full viewport and zoom leaves card positions stab
   const secondPosition = await secondTile.evaluate((node) => ({
     left: (node as HTMLElement).style.left, top: (node as HTMLElement).style.top,
   }));
+  // Whole Set eases the camera into place; grab the card only once it has
+  // stopped moving, or the press lands on empty field and pans instead.
+  let settled = '';
+  await expect.poll(async () => {
+    const box = await card.boundingBox();
+    const key = box ? [box.x, box.y, box.width, box.height].map((value) => value.toFixed(1)).join(',') : '';
+    const stable = key !== '' && key === settled;
+    settled = key;
+    return stable;
+  }, { intervals: [100, 150, 200, 250] }).toBe(true);
   const first = (await card.boundingBox())!;
   await page.mouse.move(first.x + first.width / 2, first.y + first.height / 2);
   await page.mouse.down();

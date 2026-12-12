@@ -7,7 +7,7 @@ export async function GET() {
     const entitlement = await getCurrentCardforgeEntitlement();
     return createNoStoreJsonResponse(await getCachedCardForgeStudioAssets(entitlement.accessMode));
   } catch (error) {
-    console.error('Failed to load CardForge Studio assets:', error);
-    return createApiErrorResponse(500, 'asset_library_unavailable', 'Unable to load the CardForge Studio assets.');
+    console.error('Failed to load CardForge assets:', error);
+    return createApiErrorResponse(500, 'asset_library_unavailable', 'Unable to load the CardForge assets.');
   }
 }

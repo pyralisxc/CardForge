@@ -572,7 +572,7 @@ test.describe('mobile Library location tools', () => {
     await expect.poll(async () => page.evaluate(() => {
       const workspace = document.querySelector('[data-focused-artifact-workspace]');
       const stage = workspace?.querySelector('[data-desk-artifact-stage]')?.getBoundingClientRect();
-      const controls = workspace?.querySelector('[aria-label="Focused Artifact tools"]')?.getBoundingClientRect();
+      const controls = workspace?.querySelector('[aria-label="Focused Card tools"]')?.getBoundingClientRect();
       return Boolean(
         stage
         && controls
@@ -600,7 +600,7 @@ test.describe('mobile Library location tools', () => {
 
     const workspace = page.locator('[data-focused-artifact-workspace]');
     await page.getByRole('button', { name: 'Browse this Set' }).click();
-    await page.getByRole('button', { name: 'Open Artifact to the right' }).click();
+    await page.getByRole('button', { name: 'Open Card to the right' }).click();
     const focusedCard = page.locator('[data-focused-artifact-workspace] button[data-focused="true"][data-artifact-id]');
     const forwardCardId = await focusedCard.getAttribute('data-artifact-id');
     expect(forwardCardId).not.toBe('scale-card-1');
@@ -621,7 +621,7 @@ test.describe('mobile Library location tools', () => {
     await expect(titleInput).toHaveValue('Scale Card 0001');
     await titleInput.fill('Draft Mobile Artifact');
     await expect(page.locator('[data-scene-depth="edit"]')).toContainText('Draft Mobile Artifact');
-    await page.getByLabel('Focused Artifact tools', { exact: true }).getByRole('button', { name: /Show back of/ }).click();
+    await page.getByLabel('Focused Card tools', { exact: true }).getByRole('button', { name: /Show back of/ }).click();
     await page.getByRole('button', { name: 'All fields', exact: true }).click();
     await expect(titleInput).toHaveValue('Back · Scale Card 0001');
     await titleInput.fill('Draft Back Artifact');
@@ -631,7 +631,7 @@ test.describe('mobile Library location tools', () => {
     await expect(workspace).toHaveAttribute('data-editing', 'true');
     await page.getByRole('button', { name: 'All fields', exact: true }).click();
     await expect(titleInput).toHaveValue('Draft Back Artifact');
-    await page.getByLabel('Focused Artifact tools', { exact: true }).getByRole('button', { name: /Show front of/ }).click();
+    await page.getByLabel('Focused Card tools', { exact: true }).getByRole('button', { name: /Show front of/ }).click();
     await page.locator('[data-field-element-id="scale-template-title"]').tap();
     await expect(titleInput).toHaveValue('Draft Mobile Artifact');
     await page.goBack();
@@ -663,8 +663,8 @@ test.describe('mobile Library location tools', () => {
 
     expect(await workspace.evaluate((element) => {
       const stage = element.querySelector('[data-desk-artifact-stage]')?.getBoundingClientRect();
-      const inspector = element.querySelector('[aria-label="Artifact field inspector"]')?.getBoundingClientRect();
-      const controls = element.querySelector('[aria-label="Focused Artifact tools"]')?.getBoundingClientRect();
+      const inspector = element.querySelector('[aria-label="Card field inspector"]')?.getBoundingClientRect();
+      const controls = element.querySelector('[aria-label="Focused Card tools"]')?.getBoundingClientRect();
       return Boolean(
         stage
         && inspector

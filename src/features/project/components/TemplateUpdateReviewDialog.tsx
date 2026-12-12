@@ -130,9 +130,9 @@ export function TemplateUpdateReviewDialog({ review, cards = [], renderPreview, 
           </div>
           {samples.length > 1 ? <label className="block text-xs text-muted-foreground">Preview using
             <select className="mt-1 w-full rounded border bg-background p-2 text-sm text-foreground" value={sampleId} onChange={(event) => setSampleId(event.target.value)}>
-              {samples.map((card, index) => <option key={card.uniqueId} value={card.uniqueId}>{String(card.data.cardName || card.data.title || card.data.name || `Artifact ${index + 1}`)}</option>)}
+              {samples.map((card, index) => <option key={card.uniqueId} value={card.uniqueId}>{String(card.data.cardName || card.data.title || card.data.name || `Card ${index + 1}`)}</option>)}
             </select>
-          </label> : <p className="text-xs text-muted-foreground">{sample ? 'Both designs use the same Artifact values.' : 'Template sample. No Artifact uses this design yet.'}</p>}
+          </label> : <p className="text-xs text-muted-foreground">{sample ? 'Both designs use the same Card values.' : 'Template sample. No Card uses this design yet.'}</p>}
           {selectedChanges ? <p className="flex items-center gap-2 text-sm"><Layers className="h-4 w-4 shrink-0" aria-hidden="true" />{groupName(selectedChanges[0], review)}{highlightedElementId ? <span className="text-xs text-muted-foreground">· outlined where visible</span> : null}</p> : null}
           <details className="text-xs text-muted-foreground">
             <summary className="cursor-pointer">About this comparison</summary>

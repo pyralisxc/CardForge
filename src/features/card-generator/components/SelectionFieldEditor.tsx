@@ -61,7 +61,7 @@ export function SelectionFieldEditor({
   if (!sameFront) {
     return <section className="space-y-3 border border-[var(--cf-border-subtle)] bg-[var(--cf-surface-inset)] p-4">
       <h3 className="font-semibold text-[var(--cf-text-strong)]">Edit one design group at a time</h3>
-      <p className="text-sm leading-6 text-[var(--cf-text-muted)]">The selection uses more than one front Template. CardForge will not guess that same-named fields across different designs mean the same thing. Select Artifacts using one Template, then Edit selected.</p>
+      <p className="text-sm leading-6 text-[var(--cf-text-muted)]">The selection uses more than one front Template. CardForge will not guess that same-named fields across different designs mean the same thing. Select Cards using one Template, then Edit selected.</p>
     </section>;
   }
 
@@ -112,9 +112,9 @@ export function SelectionFieldEditor({
     </div>;
   };
 
-  return <section className="space-y-5" role="group" aria-label={`Edit ${cards.length} selected Artifacts`}>
+  return <section className="space-y-5" role="group" aria-label={`Edit ${cards.length} selected Cards`}>
     <header className="flex flex-wrap items-start justify-between gap-3">
-      <div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Selection edit</p><h3 className="mt-1 text-xl font-semibold">Edit {cards.length} selected Artifact{cards.length === 1 ? '' : 's'}</h3><p className="mt-1 max-w-2xl text-sm text-muted-foreground">Only fields you touch are changed. Mixed values remain different unless you replace them here.</p></div>
+      <div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Selection edit</p><h3 className="mt-1 text-xl font-semibold">Edit {cards.length} selected Card{cards.length === 1 ? '' : 's'}</h3><p className="mt-1 max-w-2xl text-sm text-muted-foreground">Only fields you touch are changed. Mixed values remain different unless you replace them here.</p></div>
       <Button type="button" variant="outline" onClick={onUpdateFromData}><Database className="mr-2 h-4 w-4" />Update from data</Button>
     </header>
     <div className="space-y-3"><h4 className="font-semibold">Front details</h4>{renderFields('front')}</div>

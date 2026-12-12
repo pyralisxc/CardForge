@@ -7,7 +7,7 @@ import { createPageMetadata } from '@/shared/siteMetadata';
 
 export const metadata = createPageMetadata({
   title: 'Terms of Service',
-  description: 'Terms governing CardForge Studio accounts, beta access, user content, exports, and service use.',
+  description: 'Terms governing CardForge accounts, beta access, user content, exports, and service use.',
   path: '/terms',
 });
 

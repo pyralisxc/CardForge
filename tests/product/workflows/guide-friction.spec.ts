@@ -54,12 +54,12 @@ test.describe('Guide friction budgets on desktop', () => {
     // Step 3 at scale: reaching the same editor for every card must stay a few actions, not 52.
     const all = new Interactions();
     await all.click(page.getByRole('button', { name: 'Back to Set', exact: true }), 'Back to Set');
-    await all.click(page.getByRole('button', { name: /Ordered Artifact navigator/ }), 'Cards list');
+    await all.click(page.getByRole('button', { name: /Ordered Card navigator/ }), 'Cards list');
     await all.click(page.getByRole('button', { name: `Select all ${CARD_COUNT}`, exact: true }), 'Select all');
     await page.keyboard.press('Escape');
-    await expect(page.getByText(`${CARD_COUNT} Artifacts selected`, { exact: true })).toBeVisible();
+    await expect(page.getByText(`${CARD_COUNT} Cards selected`, { exact: true })).toBeVisible();
     await all.click(page.getByRole('button', { name: 'Edit selected', exact: true }), 'Edit selected');
-    const group = page.getByRole('group', { name: `Edit ${CARD_COUNT} selected Artifacts` });
+    const group = page.getByRole('group', { name: `Edit ${CARD_COUNT} selected Cards` });
     await expect(group).toBeVisible();
     all.expectWithin(4, `Open the editor for ${CARD_COUNT} cards`);
     journey.assertClean();

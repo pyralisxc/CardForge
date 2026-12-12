@@ -24,7 +24,7 @@ interface DeskWorkObjectProps {
   arrangeMode: boolean;
   obscured: boolean;
   position?: DeskPosition;
-  presentationSize?: { width: number; height: number; visualHeight: number; physical: boolean };
+  presentationSize?: { width: number; height: number; visualHeight: number; stackTop?: number; physical: boolean };
   /** Fly the Desk camera into this tile before the Set opens. */
   canUseProjectFiles: boolean;
   canSubmit: boolean;
@@ -76,6 +76,10 @@ export function DeskWorkObject(props: DeskWorkObjectProps) {
         '--desk-width': `${props.presentationSize?.width ?? 82}px`,
         '--desk-height': `${props.presentationSize?.height ?? 126}px`,
         '--desk-visual-height': `${props.presentationSize?.visualHeight ?? 90}px`,
+        ...(props.presentationSize?.stackTop === undefined ? {} : {
+          '--desk-stack-align': 'start',
+          '--desk-stack-top': `${props.presentationSize.stackTop}px`,
+        }),
       } as CSSProperties)
     : undefined;
 

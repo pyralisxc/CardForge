@@ -13,7 +13,7 @@ for (const mobile of [false, true]) {
       await seedGuestScaleWorkspace(page, 100, { staleToolTemplate: true, templateContent: true });
       await page.goto('/account', { waitUntil: 'domcontentloaded' });
       await openScaleSet(page, 100);
-      await page.getByRole('button', { name: 'Select back Template Scale Fixture Back, used by 100 Artifacts', exact: true }).press('Enter');
+      await page.getByRole('button', { name: 'Select back Template Scale Fixture Back, used by 100 Cards', exact: true }).press('Enter');
       const canvas = page.getByRole('region', { name: 'Template canvas', exact: true });
       await expect(canvas).toBeVisible();
       await expect(canvas.getByText('Scale Fixture Back', { exact: true })).toBeVisible();
@@ -68,7 +68,7 @@ for (const mobile of [false, true]) {
       await page.goto('/account', { waitUntil: 'domcontentloaded' });
       await page.getByRole('button', { name: 'Create your first Set', exact: true }).click();
       await page.getByRole('button', { name: /^Standard 52-card deck A complete editable/ }).click();
-      const templateButton = page.getByRole('button', { name: 'Select Template Standard 52-card deck Template, used by 52 Artifacts', exact: true });
+      const templateButton = page.getByRole('button', { name: 'Select Template Standard 52-card deck Template, used by 52 Cards', exact: true });
       await expect(templateButton).toBeVisible();
       let releaseChunks!: () => void;
       const chunksReady = new Promise<void>((resolve) => { releaseChunks = resolve; });

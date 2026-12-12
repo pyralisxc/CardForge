@@ -48,7 +48,7 @@ export function SetTemplateObject({ entry, onDesign, onSelect, selected, renderP
   interaction?: Pick<ButtonHTMLAttributes<HTMLButtonElement>, 'onPointerDown' | 'onPointerMove' | 'onPointerUp' | 'onPointerCancel' | 'onLostPointerCapture' | 'onKeyDown' | 'onClickCapture' | 'onDoubleClick' | 'aria-describedby'>;
 }) {
   const { template, face, artifactCount } = entry;
-  const usage = artifactCount ? `${artifactCount} ${artifactCount === 1 ? 'Artifact' : 'Artifacts'}` : null;
+  const usage = artifactCount ? `${artifactCount} ${artifactCount === 1 ? 'Card' : 'Cards'}` : null;
   return <button {...interaction} id={id} type="button" className={`${styles.template} ${className}`} style={{ borderColor: accent, ...style }} tabIndex={tabIndex} data-set-template={template.id}
     onClick={() => (onSelect ?? onDesign)(template.id!)} aria-pressed={onSelect ? Boolean(selected) : undefined} aria-label={`${onSelect ? 'Select' : 'Design'} ${face === 'back' ? 'back Template' : 'Template'} ${template.name}, ${usage ? `used by ${usage}` : 'prepared for this Set'}`}>
     <span className={styles.kind}><LayoutTemplate aria-hidden="true" />{face === 'back' ? 'Back Template' : 'Template'}</span>

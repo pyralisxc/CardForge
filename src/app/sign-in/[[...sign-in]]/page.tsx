@@ -61,7 +61,7 @@ export default async function SignInPage({
           <span className="relative grid h-10 w-10 shrink-0 place-items-center overflow-hidden border border-[var(--cf-border)] bg-[var(--cf-surface-raised)]">
             <img src="/brand/cardforge-studio/brand-mark.svg" alt="" className="h-full w-full object-contain p-1.5" />
           </span>
-          CardForge Studio
+          CardForge
         </Link>
         <div>
           <h1 data-site-content-slug="auth.sign-in.heading" className="font-[var(--font-cardforge-spectral)] text-3xl font-semibold text-[var(--cf-text-strong)]">{content['auth.sign-in.heading']}</h1>

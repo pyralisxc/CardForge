@@ -51,7 +51,7 @@ export default async function AboutPage() {
       <ConfiguredPublicSiteShell accountSlot={authConfigured ? <ContributorPublicAuthSlot /> : undefined} businessIdentity={businessIdentity} currentPath="/about" ownerControls={<OwnerPublicSiteControlsSlot currentPath="/about" />}>
       <StructuredData value={createBreadcrumbStructuredData(businessIdentity, [
         { name: 'Home', path: '/' },
-        { name: 'About CardForge Studio', path: '/about' },
+        { name: 'About CardForge', path: '/about' },
       ])} />
 
       <section className="border-b border-[var(--public-border)] bg-[var(--public-obsidian)] px-5 py-10 md:px-8 md:py-14">
