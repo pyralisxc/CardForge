@@ -1,5 +1,5 @@
-import { expect, it } from 'vitest';
-import { overlaps, placePopover } from '@/features/guide/components/GuideSurface';
+import { describe, expect, it } from 'vitest';
+import { overlaps, panelFrame, placePopover } from '@/features/guide/components/GuideSurface';
 
 const view = { width: 1000, height: 700 };
 const size = { width: 320, height: 160 };
@@ -45,4 +45,25 @@ it('never covers its target on a phone, a tablet or a laptop, wherever the contr
       }
     }
   }
+});
+
+describe('panelFrame', () => {
+  const area = { top: 56, left: 0, width: 1180, height: 720 };
+
+  it('docks at the top right of the free area until the person moves it', () => {
+    expect(panelFrame(null, area, 300)).toEqual({ left: 1180 - 336 - 12, top: 56 + 12, width: 336, height: 300 });
+  });
+
+  it('keeps a moved or resized panel inside the free area', () => {
+    const moved = panelFrame({ left: -400, top: 9000, width: 2000, height: 50 }, area, 300);
+    expect(moved.left).toBeGreaterThanOrEqual(area.left + 12);
+    expect(moved.left + moved.width).toBeLessThanOrEqual(area.width - 12);
+    expect(moved.height).toBeGreaterThanOrEqual(160);
+    expect(moved.top + moved.height).toBeLessThanOrEqual(area.height - 12);
+    expect(moved.top).toBeGreaterThanOrEqual(area.top + 12);
+  });
+
+  it('keeps a place the person chose when it fits', () => {
+    expect(panelFrame({ left: 200, top: 120, width: 300, height: 260 }, area, 400)).toEqual({ left: 200, top: 120, width: 300, height: 260 });
+  });
 });

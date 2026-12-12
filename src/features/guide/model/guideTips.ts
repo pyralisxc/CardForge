@@ -4,6 +4,8 @@
  * Got it retires it, and so does using the control: a tip never explains something the person already does.
  * Each tip has touch and pointer wording because the two ways of working differ.
  */
+import type { GuideTargetId } from './guideTargets';
+
 /** Where the person is: the Desk, inside a Set, on one card, or in one of the Set's tools. */
 export type GuidePlace = 'desk' | 'set' | 'card' | 'design' | 'generate' | 'export';
 
@@ -19,7 +21,7 @@ export const GUIDE_TIPS = [
     pointer: 'Ctrl or Cmd-click to pick several items. Shift-drag empty space to box-select.',
   },
   {
-    id: 'desk-filter', place: 'desk', minItems: 6,
+    id: 'desk-filter', place: 'desk', minItems: 6, anchor: 'desk.filters',
     touch: 'Filters above the Desk find things fast, and Save view keeps a filter for later.',
     pointer: 'Filters above the Desk find things fast, and Save view keeps a filter for later.',
   },
@@ -69,21 +71,21 @@ export const GUIDE_TIPS = [
     pointer: 'Check that each column matches a card field before you press Generate.',
   },
   {
-    id: 'export-tabletop', place: 'export',
+    id: 'export-tabletop', place: 'export', anchor: 'output.type',
     touch: 'For Tabletop Simulator, pick PNG, then Tabletop Simulator under Layout.',
     pointer: 'For Tabletop Simulator, pick PNG, then Tabletop Simulator under Layout.',
   },
   {
-    id: 'export-cut-lines', place: 'export',
+    id: 'export-cut-lines', place: 'export', anchor: 'output.type',
     touch: 'Printing at home? A PDF can add cut lines so the cards are easy to trim.',
     pointer: 'Printing at home? A PDF can add cut lines so the cards are easy to trim.',
   },
   {
-    id: 'export-backs', place: 'export',
+    id: 'export-backs', place: 'export', anchor: 'output.type',
     touch: 'Cards with backs? Front/back layout lines them up for two-sided printing.',
     pointer: 'Cards with backs? Front/back layout lines them up for two-sided printing.',
   },
-] as const satisfies readonly { id: string; place: GuidePlace; minItems?: number; touch: string; pointer: string }[];
+] as const satisfies readonly { id: string; place: GuidePlace; minItems?: number; /** The control the tip sits beside, when it is on screen. */ anchor?: GuideTargetId; touch: string; pointer: string }[];
 
 export type GuideTipId = typeof GUIDE_TIPS[number]['id'];
 export type GuideTip = typeof GUIDE_TIPS[number];

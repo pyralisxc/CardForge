@@ -36,21 +36,23 @@ test.describe('Guide anchors on desktop', () => {
     await expect(panel).toContainText('Each card is one row of the deck. Select this one, or any card.');
 
     // Select a card (keyboard: the mouse click that opened the Set leaves the next pointer click unreliable in this helper):
-    // the ring surrounds the real Edit button and the popover sits beside it, not over it.
+    // the ring surrounds the real Edit button, a short cue sits beside it, and neither the cue nor the panel covers it.
     await page.locator('button[data-artifact-id="scale-card-1"]').focus();
     await page.keyboard.press('Enter');
     const edit = page.locator('[data-desk-context-rail]').getByRole('button', { name: 'Edit', exact: true });
     await expect(page.locator('[data-guide-outline]')).toBeVisible();
-    await expect(panel).toHaveAttribute('data-anchored', 'true');
+    const cue = page.locator('[data-guide="cue"]');
+    await expect(cue).toHaveAttribute('data-anchored', 'true');
     // The card being changed stays lit together with the control. Rings only: the page is never dimmed.
     await expect(page.locator('[data-guide-outline-extra]').first()).toBeVisible();
     await expect(page.locator('[data-guide-dim]')).toHaveCount(0);
-    const [outline, button, card] = await Promise.all([page.locator('[data-guide-outline]').boundingBox(), edit.boundingBox(), panel.boundingBox()]);
+    const [outline, button, card, bubble] = await Promise.all([page.locator('[data-guide-outline]').boundingBox(), edit.boundingBox(), panel.boundingBox(), cue.boundingBox()]);
+    const covers = (box: typeof card) => Boolean(box && button && box.x < button.x + button.width && box.x + box.width > button.x && box.y < button.y + button.height && box.y + box.height > button.y);
     expect(outline && button && outline.x <= button.x && outline.y <= button.y
       && outline.x + outline.width >= button.x + button.width && outline.y + outline.height >= button.y + button.height,
     'spotlight surrounds the Edit button').toBeTruthy();
-    expect(card && button && !(card.x < button.x + button.width && card.x + card.width > button.x && card.y < button.y + button.height && card.y + card.height > button.y),
-      'popover does not cover the spotlighted control').toBeTruthy();
+    expect(covers(bubble), 'the cue does not cover the spotlighted control').toBeFalsy();
+    expect(covers(card), 'the panel does not cover the spotlighted control').toBeFalsy();
 
     // Escape hides the outline without changing progress.
     await page.keyboard.press('Escape');
