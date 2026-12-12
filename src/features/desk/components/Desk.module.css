@@ -736,9 +736,16 @@
 }
 
 .workMeta {
+  position: relative;
+  left: 50%;
+  justify-self: start;
   display: grid;
-  width: min(14.5rem, 100%);
-  max-width: 100%;
+  /* Counter-scale past the label's readable zoom (see deskLabelScale.ts). The
+     box widens by the same factor so its on-screen width still matches the tile. */
+  width: calc(min(14.5rem, 100%) / var(--desk-label-scale, 1));
+  max-width: none;
+  transform: translateX(-50%) scale(var(--desk-label-scale, 1));
+  transform-origin: top center;
   justify-items: center;
   gap: 0.16rem;
   margin-top: 0.45rem;
