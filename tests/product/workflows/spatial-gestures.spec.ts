@@ -27,8 +27,9 @@ test.describe('spatial touch workspace', () => {
     await expect(workspace).toBeVisible();
     const actions = page.getByRole('button', { name: 'Quick actions', exact: true });
     await actions.click();
-    // Gestures and keys live in the Guide's Learn panel; Actions links to it.
-    await expect(page.getByRole('dialog', { name: 'Quick actions menu' }).getByRole('button', { name: 'How to move around', exact: true })).toBeVisible();
+    // Actions shows the moves for a card right in the sheet.
+    await expect(page.getByRole('dialog', { name: 'Quick actions menu' }).getByRole('region', { name: 'Desktop quick actions' })).toContainText('Arrow keys');
+    await expect(page.getByRole('dialog', { name: 'Quick actions menu' }).getByRole('region', { name: 'Touch quick actions' })).toContainText('Swipe');
     await actions.click();
     const controls = workspace.locator('[aria-label="Focused Artifact tools"]');
     await expect(controls).toBeVisible();

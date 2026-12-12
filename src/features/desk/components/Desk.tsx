@@ -692,7 +692,7 @@ function DeskContent({
             : contextDepth === 'set'
               ? () => setSelectedCardIds([])
               : undefined}
-          onShowControls={guidePlace ? guide.openLearn : undefined}
+          place={guidePlace}
         />}
         statusContent={<>
           {cardEdit.dirty && artifactEditSession && !artifactEditing ? <EnvironmentStatus
