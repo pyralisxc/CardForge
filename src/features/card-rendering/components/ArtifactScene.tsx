@@ -162,12 +162,13 @@ function SceneArtifactFrame({ item, origin, exitTo, immediate, motionProfile, zo
   const travelling = !immediate && (!present || settledDepth !== item.depth);
   const template = getCardFaceTemplate(item.card, item.face);
   const screenScale = RENDER_WIDTH / item.width;
-  const previewScale = getCardPreviewLayout({
+  const previewLayout = getCardPreviewLayout({
     targetWidthPx: RENDER_WIDTH,
     aspectRatio: template.aspectRatio,
     canvas: getCardFaceCanvas(item.card, item.face),
     isPrintMode: false,
-  }).visualScale;
+  });
+  const previewScale = previewLayout.visualScale;
   const canOwnInlineFlip = item.width >= INLINE_FLIP_MIN_SCREEN_WIDTH;
   return <motion.div style={{ position: 'absolute', inset: 0, clipPath: travelling ? item.travelClip : item.clip, zIndex: priority[item.depth] * 100 + item.order }}>
     <motion.div
@@ -176,6 +177,7 @@ function SceneArtifactFrame({ item, origin, exitTo, immediate, motionProfile, zo
       data-scene-face={item.face}
       data-scene-template={template.id}
       data-scene-moving={travelling}
+      data-scene-painted-inline={inlineSettled ? 'true' : undefined}
       initial={{ x: origin.x, y: origin.y, scale: origin.width / RENDER_WIDTH, rotate: origin.rotation, opacity: 0 }}
       animate={controls}
       // Cards without a stack slot fold into the stack and dissolve on the way
@@ -186,12 +188,17 @@ function SceneArtifactFrame({ item, origin, exitTo, immediate, motionProfile, zo
         setSettledDepth(item.depth);
         onSettled(item.card.uniqueId, item.depth);
       }}
-      style={{ position: 'absolute', left: 0, top: 0, width: RENDER_WIDTH, visibility: inlineSettled ? 'hidden' : 'visible', transformOrigin: '0 0', filter: item.depth === 'board' ? undefined : 'drop-shadow(0 12px 18px rgb(0 0 0 / 24%))', '--artifact-hit-scale': screenScale / Math.max(previewScale, 0.001) } as React.CSSProperties}
+      style={{ position: 'absolute', left: 0, top: 0, width: RENDER_WIDTH, height: previewLayout.visualHeightPx, visibility: inlineSettled ? 'hidden' : 'visible', transformOrigin: '0 0', filter: item.depth === 'board' ? undefined : 'drop-shadow(0 12px 18px rgb(0 0 0 / 24%))', '--artifact-hit-scale': screenScale / Math.max(previewScale, 0.001) } as React.CSSProperties}
     >
-      {item.interactionOverlay && !inlineSettled
+      {/* One copy of a card on screen: once its slot paints the settled card
+          inline, this frame keeps only its box (for the next journey) and
+          drops its own copy. The art URL is shared, so the copy that takes
+          over paints at once. */}
+      {inlineSettled ? null : item.interactionOverlay
         ? <SceneCardContent card={item.card} face={item.face} watermark={item.watermark} interactionOverlay={item.interactionOverlay} />
         : <div aria-hidden="true" inert><SceneCardContent card={item.card} face={item.face} watermark={item.watermark} /></div>}
-      {item.depth !== 'stack' && !travelling ? <span data-artifact-template-border aria-hidden="true" style={{ position: 'absolute', inset: -3 * screenScale, border: `${2 * screenScale}px dashed ${getTemplateAccent(template.id ?? template.name)}`, borderRadius: 4 * screenScale, pointerEvents: 'none' }} /> : null}
+      {/* The Template border travels with the card, so it never blinks off and on around a move. */}
+      {item.depth !== 'stack' && !inlineSettled ? <span data-artifact-template-border aria-hidden="true" style={{ position: 'absolute', inset: -3 * screenScale, border: `${2 * screenScale}px dashed ${getTemplateAccent(template.id ?? template.name)}`, borderRadius: 4 * screenScale, pointerEvents: 'none' }} /> : null}
       {!inlineSettled && canOwnInlineFlip && item.flipLabel && item.opacity === 1 && hasCardBacking(item.card) ? <button
         type="button"
         onClick={() => onFlip(item.card.uniqueId, item.face === 'front' ? 'back' : 'front')}

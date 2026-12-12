@@ -124,7 +124,11 @@ test.describe('large Artifact browser evidence', () => {
 
       const openMs = await openScaleSet(page, cardCount, { expectOpeningMotion: cardCount <= 160 });
       const visualArtifacts = page.locator('[data-desk-artifact-stage] [data-artifact-id]');
-      const expensivePreviews = page.locator('[data-artifact-scene] [data-scene-depth="board"] [id^="card-preview-"]');
+      // Each mounted card paints once: in its travelling scene frame, or inline once it settles.
+      const expensivePreviews = page.locator([
+        '[data-artifact-scene] [data-scene-depth="board"] [id^="card-preview-"]',
+        '[data-desk-artifact-stage] [data-scene-inline-settled="board"] [id^="card-preview-"]',
+      ].join(', '));
       const imageLedThumbnails = page.locator('[data-desk-artifact-stage] [data-card-preview-detail="thumbnail"]');
       const mountedVisuals = await visualArtifacts.count();
       expect(mountedVisuals).toBeGreaterThan(0);

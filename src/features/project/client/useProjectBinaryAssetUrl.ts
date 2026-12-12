@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 
 import {
   createScopedProjectBinaryAssetResolver,
@@ -10,11 +10,17 @@ import {
 import { getProjectPersistenceScope } from '../persistence/projectPersistenceScope';
 
 const scopedResolvers = new Map<string, ProjectBinaryAssetResolver>();
+/**
+ * A card's art is shared by every copy of the card on screen (Desk tile,
+ * travelling scene frame, open Set, editor). The URL outlives its last copy
+ * briefly so the next copy paints it at once rather than reloading.
+ */
+const ART_RELEASE_GRACE_MS = 1_500;
 
 const resolverForScope = (scope: string) => {
   let resolver = scopedResolvers.get(scope);
   if (!resolver) {
-    resolver = createScopedProjectBinaryAssetResolver(scope);
+    resolver = createScopedProjectBinaryAssetResolver(scope, undefined, undefined, ART_RELEASE_GRACE_MS);
     scopedResolvers.set(scope, resolver);
   }
   return resolver;
@@ -25,7 +31,9 @@ export const useProjectBinaryAssetResolution = (source: string | null | undefine
   const scope = getProjectPersistenceScope();
   const [resolution, setResolution] = useState<{ scope: string; source: string; url: string; mimeType: string } | null>(null);
 
-  useEffect(() => {
+  // Held before paint, so an art URL another copy already opened is never
+  // released between this render and this copy's own hold.
+  useLayoutEffect(() => {
     if (!source || !isProjectBinaryAssetReference(source)) return;
 
     let active = true;
@@ -48,7 +56,8 @@ export const useProjectBinaryAssetResolution = (source: string | null | undefine
 
   if (!source) return undefined;
   if (!isProjectBinaryAssetReference(source)) return { url: source, mimeType: '' };
-  return resolution?.scope === scope && resolution.source === source ? resolution : undefined;
+  if (resolution?.scope === scope && resolution.source === source) return resolution;
+  return resolverForScope(scope).peek(source);
 };
 
 /** Compatibility projection; MIME metadata remains owned by the existing resolver. */
@@ -128,7 +137,7 @@ export const useProjectBinaryAssetValueResolution = (value: string | null | unde
   const scope = getProjectPersistenceScope();
   const [resolution, setResolution] = useState<{ scope: string; value: string; resolved: string; vectorUrls: string[] } | null>(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!value) return;
     const references = [...new Set(value.match(BINARY_REFERENCE_PATTERN) ?? [])];
     if (references.length === 0) return;
@@ -157,7 +166,22 @@ export const useProjectBinaryAssetValueResolution = (value: string | null | unde
 
   if (!value) return undefined;
   if (!value.includes('cardforge-browser-asset://')) return { value, vectorUrls: [] };
-  return resolution?.scope === scope && resolution.value === value ? { value: resolution.resolved, vectorUrls: resolution.vectorUrls } : undefined;
+  if (resolution?.scope === scope && resolution.value === value) return { value: resolution.resolved, vectorUrls: resolution.vectorUrls };
+  return peekValue(scope, value);
+};
+
+/** The CSS value with every reference swapped for a URL already open, if all are. */
+const peekValue = (scope: string, value: string): { value: string; vectorUrls: string[] } | undefined => {
+  const resolver = resolverForScope(scope);
+  let resolved = value;
+  const vectorUrls: string[] = [];
+  for (const reference of new Set(value.match(BINARY_REFERENCE_PATTERN) ?? [])) {
+    const open = resolver.peek(reference);
+    if (!open) return undefined;
+    resolved = resolved.replaceAll(reference, open.url);
+    if (open.mimeType === 'image/svg+xml') vectorUrls.push(open.url);
+  }
+  return { value: resolved, vectorUrls };
 };
 
 /** Compatibility projection over the same CSS resolution lifecycle. */

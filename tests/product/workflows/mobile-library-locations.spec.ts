@@ -1,8 +1,14 @@
-import { devices, expect, test, type Locator } from '@playwright/test';
+import { devices, expect, test, type Locator, type Page } from '@playwright/test';
 
 import { openScaleSet, seedGuestScaleWorkspace } from './helpers/projectScaleBrowser';
 import { createProjectScaleFixture } from '../../fixtures/projectScale';
 import { buildCardForgeProjectSnapshot, createCardForgeProjectPackageBlob } from '@/features/project/lib/projectPackageCodec';
+
+/** The one painted copy of the scene card at a depth: its travelling frame, or
+ * the inline copy once it has settled into place. */
+const sceneCard = (page: Page, depth: string) => page.locator(
+  `[data-scene-depth="${depth}"]:not([data-scene-painted-inline]), [data-scene-inline-settled="${depth}"]`,
+);
 
 test.use({ ...devices['Pixel 7'] });
 
@@ -620,7 +626,7 @@ test.describe('mobile Library location tools', () => {
     const titleInput = page.getByRole('textbox', { name: 'Card Name', exact: true });
     await expect(titleInput).toHaveValue('Scale Card 0001');
     await titleInput.fill('Draft Mobile Artifact');
-    await expect(page.locator('[data-scene-depth="edit"]')).toContainText('Draft Mobile Artifact');
+    await expect(sceneCard(page, 'edit')).toContainText('Draft Mobile Artifact');
     await page.getByLabel('Focused Card tools', { exact: true }).getByRole('button', { name: /Show back of/ }).click();
     await page.getByRole('button', { name: 'All fields', exact: true }).click();
     await expect(titleInput).toHaveValue('Back · Scale Card 0001');
@@ -680,14 +686,14 @@ test.describe('mobile Library location tools', () => {
     await expect(page.getByRole('alertdialog', { name: 'Discard unsaved card changes?' })).toContainText('Scale Card 0001');
     await page.getByRole('button', { name: 'Discard changes', exact: true }).click();
     await expect(workspace).toHaveAttribute('data-editing', 'false');
-    await expect(page.locator('[data-scene-depth="focus"]')).toContainText('Scale Card 0001');
+    await expect(sceneCard(page, 'focus')).toContainText('Scale Card 0001');
 
     await page.locator('[data-desk-context-rail]').getByRole('button', { name: 'Edit', exact: true }).click();
     await page.locator('[data-field-element-id="scale-template-title"]').tap();
     await page.getByRole('textbox', { name: 'Card Name', exact: true }).fill('Saved Mobile Artifact');
     await workspace.getByRole('button', { name: 'Save & Done', exact: true }).click();
     await expect(workspace).toHaveAttribute('data-editing', 'false');
-    await expect(page.locator('[data-scene-depth="focus"]')).toContainText('Saved Mobile Artifact');
+    await expect(sceneCard(page, 'focus')).toContainText('Saved Mobile Artifact');
 
     await test.info().attach('mobile-artifact-direct-edit', {
       body: await page.screenshot(),
