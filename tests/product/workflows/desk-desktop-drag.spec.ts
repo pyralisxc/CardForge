@@ -459,7 +459,7 @@ test.describe('Desk desktop spatial interaction', () => {
     await page.keyboard.press('Escape');
     await expect(selectionActionPanel).toHaveCount(0);
     await expect(moreSelectionActions).toBeFocused();
-    await page.getByRole('button', { name: 'Clear Artifact selection', exact: true }).click();
+    await page.getByRole('button', { name: 'Clear Card selection', exact: true }).click();
     await expect(artifact).toHaveAttribute('aria-pressed', 'false');
     await artifact.dblclick();
     const focused = page.locator('[data-focused-artifact-workspace]');

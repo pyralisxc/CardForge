@@ -411,7 +411,7 @@ export function useTemplateLibraryActions({
     void forgetAgentTemplateLink(templateId);
     deleteTemplate(templateId, templateToDelete?.templateSource);
     setTemplatePendingDeleteId(null);
-    toast({ title: 'Template deleted', description: `${frontCount} front-dependent Artifact${frontCount === 1 ? '' : 's'} removed${backCount ? `; ${backCount} back-dependent Artifact${backCount === 1 ? '' : 's'} became front-only` : ''}.` });
+    toast({ title: 'Template deleted', description: `${frontCount} front-dependent Card${frontCount === 1 ? '' : 's'} removed${backCount ? `; ${backCount} back-dependent Card${backCount === 1 ? '' : 's'} became front-only` : ''}.` });
   }, [deleteTemplate, projectCapabilities.canPublishSharedLibrary, storedCards, templatePendingDeleteId, templates, toast]);
 
   const handleCloneTemplate = useCallback((templateId: string): string | null => {

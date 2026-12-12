@@ -8,7 +8,7 @@ const refusalMessages = {
   'not-found': 'This recovery is no longer available in the current workspace. Current work was kept.',
   'newer-removal': 'Undo the newer removal in this Set first. Current work and recovery were kept.',
   'template-unavailable': 'A required Template is unavailable. Restore that Template before retrying. Current work and recovery were kept.',
-  conflict: 'An Artifact already uses a removed identity. Current work and recovery were kept.',
+  conflict: 'A Card already uses a removed identity. Current work and recovery were kept.',
 };
 
 export function CardRemovalUndo({ setId, setName, returnFocusRef }: {

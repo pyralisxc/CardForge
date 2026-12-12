@@ -469,7 +469,7 @@ export function FocusedSetArtifactSurface({
     [visibleEntries],
   );
   // World membership is stable once the Set is opened. Viewport projection may
-  // choose a lighter preview tier, but it must never mount/unmount Artifacts or
+  // choose a lighter preview tier, but it must never mount/unmount Cards or
   // replay their Set-to-Desk entrance as the camera pans.
   const projectedEntries = layout.entries;
   const selectionAnchorId = selectionAnchorRef.current ?? session.selection[0];
@@ -816,7 +816,7 @@ export function FocusedSetArtifactSurface({
     } else if (event.pointerType === 'touch') {
       // Touch UAs synthesize click after pointerup, and that click can arrive
       // after the Set rerenders. Commit the tap selection here and suppress the
-      // synthetic click so it cannot toggle the same Artifact back off.
+      // synthetic click so it cannot toggle the same Card back off.
       handleTouchTap(
         drag.objectId,
         { clientX: event.clientX, clientY: event.clientY },
@@ -920,8 +920,8 @@ export function FocusedSetArtifactSurface({
         aria-hidden={Boolean(focusedEntry)}
         inert={focusedEntry ? true : undefined}
       >
-      <p id={`artifact-field-instructions-${setId}`} className="sr-only">Drag empty space immediately to pan and pinch to zoom. Hold empty space, then drag to select multiple cards. Tap or click a card to select it; use Quick Actions Select Multiple on touch to add or remove cards without replacing the selection. Double tap, double click, or press Enter to focus it when Select Multiple is off. Hold a card then drag to move it. With a mouse, Shift-drag empty space to draw a selection. Moving a card switches to Freeform. Use Tab to reach visible Artifacts and Arrow or WASD keys to move selected Artifacts; hold Shift for a larger step. Open the ordered Artifact navigator to reach every Artifact, including those outside the camera.</p>
-      <p id={`template-movement-${setId}`} className="sr-only">Click, tap, or press Space to select a Template. Choose Open in Design, double click, double tap, or press Enter to design it. Drag to move it; on touch, hold before dragging. Arrow or WASD keys move the focused Template; Shift takes a larger step. Escape cancels a move. Templates move independently of Artifacts.</p>
+      <p id={`artifact-field-instructions-${setId}`} className="sr-only">Drag empty space immediately to pan and pinch to zoom. Hold empty space, then drag to select multiple cards. Tap or click a card to select it; use Quick Actions Select Multiple on touch to add or remove cards without replacing the selection. Double tap, double click, or press Enter to focus it when Select Multiple is off. Hold a card then drag to move it. With a mouse, Shift-drag empty space to draw a selection. Moving a card switches to Freeform. Use Tab to reach visible Cards and Arrow or WASD keys to move selected Cards; hold Shift for a larger step. Open the ordered Card navigator to reach every Card, including those outside the camera.</p>
+      <p id={`template-movement-${setId}`} className="sr-only">Click, tap, or press Space to select a Template. Choose Open in Design, double click, double tap, or press Enter to design it. Drag to move it; on touch, hold before dragging. Arrow or WASD keys move the focused Template; Shift takes a larger step. Escape cancels a move. Templates move independently of Cards.</p>
       {selectedTemplate ? <div className={styles.templateSelectionActions} role="group" aria-label="Selected Template actions">
         <span>Template · {selectedTemplate.name}</span>
         <Button type="button" size="sm" variant="outline" onClick={() => designTemplate(selectedTemplate.id!)}>Open in Design</Button>
@@ -948,7 +948,7 @@ export function FocusedSetArtifactSurface({
           '--artifact-grid-origin-y': `${camera.offsetY}px`,
         } as CSSProperties}
         data-artifact-focus-exclusive="false"
-        aria-label={`${setName} spatial Artifact field`}
+        aria-label={`${setName} spatial Card field`}
         aria-describedby={`artifact-field-instructions-${setId}`}
         data-spatial-history-revision={historyRevision}
         {...camera.gestures}
@@ -1100,7 +1100,7 @@ export function FocusedSetArtifactSurface({
         width: `${camera.minimapViewport.width * 100}%`,
         height: `${camera.minimapViewport.height * 100}%`,
       }} /></button> : null}
-      <div ref={cameraControlsRef} className={styles.cameraControls} data-set-view-controls data-camera-mode={camera.mode} aria-label="Artifact view controls">
+      <div ref={cameraControlsRef} className={styles.cameraControls} data-set-view-controls data-camera-mode={camera.mode} aria-label="Card view controls">
         <Button type="button" size="icon" variant="ghost" disabled={camera.relativeZoom <= 1.0001} onClick={() => camera.changeZoom(camera.camera.zoom - camera.fitZoom * 0.15)} aria-label="Zoom out"><Minus aria-hidden="true" /></Button>
         <span aria-live="polite">{Math.round(camera.relativeZoom * 100)}%</span>
         <Button type="button" size="icon" variant="ghost" onClick={() => camera.changeZoom(camera.camera.zoom + camera.fitZoom * 0.15)} aria-label="Zoom in"><Plus aria-hidden="true" /></Button>

@@ -48,22 +48,22 @@ export function FocusedArtifactNavigator({
   const indexById = useMemo(() => new Map(entries.map((entry, index) => [entry.identity.artifactId, index])), [entries]);
   const activeEntry = entries.find((entry) => entry.identity.artifactId === navigatorFocusId) ?? null;
   return <Popover open={open && !hidden} onOpenChange={(nextOpen) => { if (!hidden) setOpen(nextOpen); }}>
-    <PopoverTrigger asChild><Button type="button" size="sm" variant="outline" hidden={hidden} aria-label={`Ordered Artifact navigator · ${entries.length}`}>Cards · {entries.length}</Button></PopoverTrigger>
+    <PopoverTrigger asChild><Button type="button" size="sm" variant="outline" hidden={hidden} aria-label={`Ordered Card navigator · ${entries.length}`}>Cards · {entries.length}</Button></PopoverTrigger>
     {!hidden ? <PopoverContent className={styles.orderedNavigator} align="end" onCloseAutoFocus={(event) => { if (hidden) event.preventDefault(); }}>
     <strong>Cards in {setName}</strong>
-    <p>Use Arrow keys or W/S to move through the complete Set. Press Space to select and Enter to focus the Artifact on the board.</p>
+    <p>Use Arrow keys or W/S to move through the complete Set. Press Space to select and Enter to focus the Card on the board.</p>
     <div className={styles.orderedNavigatorControls}>
       <Button type="button" size="sm" variant="outline" disabled={entries.length === 0 || selection.length === entries.length} onClick={onSelectAll}>Select all {entries.length}</Button>
       <Button type="button" size="sm" variant="outline" disabled={!activeEntry} onClick={() => activeEntry && onFocusArtifact(activeEntry.identity.artifactId)}><Focus className="mr-1.5 h-4 w-4" />Focus on board</Button>
       {arrangement === 'manual' && activeEntry ? <>
-        <Button type="button" size="icon" variant="ghost" onClick={() => onNudge(activeEntry.identity.artifactId, { x: -24, y: 0 })} aria-label="Move selected Artifacts left"><ArrowLeft aria-hidden="true" /></Button>
-        <Button type="button" size="icon" variant="ghost" onClick={() => onNudge(activeEntry.identity.artifactId, { x: 0, y: -24 })} aria-label="Move selected Artifacts up"><ArrowUp aria-hidden="true" /></Button>
-        <Button type="button" size="icon" variant="ghost" onClick={() => onNudge(activeEntry.identity.artifactId, { x: 0, y: 24 })} aria-label="Move selected Artifacts down"><ArrowDown aria-hidden="true" /></Button>
-        <Button type="button" size="icon" variant="ghost" onClick={() => onNudge(activeEntry.identity.artifactId, { x: 24, y: 0 })} aria-label="Move selected Artifacts right"><ArrowRight aria-hidden="true" /></Button>
+        <Button type="button" size="icon" variant="ghost" onClick={() => onNudge(activeEntry.identity.artifactId, { x: -24, y: 0 })} aria-label="Move selected Cards left"><ArrowLeft aria-hidden="true" /></Button>
+        <Button type="button" size="icon" variant="ghost" onClick={() => onNudge(activeEntry.identity.artifactId, { x: 0, y: -24 })} aria-label="Move selected Cards up"><ArrowUp aria-hidden="true" /></Button>
+        <Button type="button" size="icon" variant="ghost" onClick={() => onNudge(activeEntry.identity.artifactId, { x: 0, y: 24 })} aria-label="Move selected Cards down"><ArrowDown aria-hidden="true" /></Button>
+        <Button type="button" size="icon" variant="ghost" onClick={() => onNudge(activeEntry.identity.artifactId, { x: 24, y: 0 })} aria-label="Move selected Cards right"><ArrowRight aria-hidden="true" /></Button>
       </> : null}
     </div>
-    <div className={styles.orderedArtifactList} role="listbox" aria-label={`Ordered Artifacts in ${setName}`} aria-multiselectable="true">
-      {open ? groups.map((group) => <div key={group.label} className={styles.orderedArtifactGroup} role="group" aria-label={`${group.label}, ${group.entries.length} Artifacts`}>
+    <div className={styles.orderedArtifactList} role="listbox" aria-label={`Ordered Cards in ${setName}`} aria-multiselectable="true">
+      {open ? groups.map((group) => <div key={group.label} className={styles.orderedArtifactGroup} role="group" aria-label={`${group.label}, ${group.entries.length} Cards`}>
         <div className={styles.orderedArtifactGroupHeading} aria-hidden="true"><strong>{group.label}</strong><span>{group.entries.length}</span></div>
         {group.entries.map((entry) => {
           const artifactId = entry.identity.artifactId;

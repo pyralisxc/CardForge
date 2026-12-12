@@ -7,7 +7,7 @@ import { createPageMetadata } from '@/shared/siteMetadata';
 
 export const metadata = createPageMetadata({
   title: 'Privacy Policy',
-  description: 'How CardForge Studio and Cameron Locke handle local project data, accounts, billing, operational records, and contact requests.',
+  description: 'How CardForge and Cameron Locke handle local project data, accounts, billing, operational records, and contact requests.',
   path: '/privacy',
 });
 

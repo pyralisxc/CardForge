@@ -445,10 +445,10 @@ for (const mobile of [false, true]) {
       await page.getByRole('button', { name: 'Add Cards to Set', exact: true }).click();
       await expect(page.getByText(/3 cards added to Creator loop Set/)).toBeVisible();
       await page.getByRole('button', { name: 'View cards on Desk', exact: true }).click();
-      await page.getByRole('button', { name: 'Clear Artifact selection', exact: true }).click();
+      await page.getByRole('button', { name: 'Clear Card selection', exact: true }).click();
       await expect(page.getByRole('toolbar', { name: 'Selection actions', exact: true })).toHaveCount(0);
       await page.getByRole('button', { name: 'Clear all', exact: true }).click();
-      await expect(page.getByRole('button', { name: 'Ordered Artifact navigator · 4', exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Ordered Card navigator · 4', exact: true })).toBeVisible();
 
       if (!mobile) {
         const sourceSummary = page.locator('summary').filter({ hasText: /^One work source needs attention$/ });
@@ -524,13 +524,13 @@ for (const mobile of [false, true]) {
       await expect(output).toHaveCount(0);
       await expect(page).not.toHaveURL(/[?&]tool=output/);
       await expect(page.getByRole('button', { name: 'First card revised. Creator loop Template Variant', exact: true })).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Ordered Artifact navigator · 4', exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Ordered Card navigator · 4', exact: true })).toBeVisible();
 
       await openTool('Generate');
       await data.fill(`cardName,artwork\nUncommitted card,${artwork}`);
       await rail.getByRole('button', { name: 'Review & close', exact: true }).click();
       await page.getByRole('alertdialog').getByRole('button', { name: 'Close Generate', exact: true }).click();
-      await expect(page.getByRole('button', { name: 'Ordered Artifact navigator · 4', exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Ordered Card navigator · 4', exact: true })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Uncommitted card. Creator loop Template Variant', exact: true })).toHaveCount(0);
     });
 
@@ -759,7 +759,7 @@ for (const mobile of [false, true]) {
       await focusedWorkspace.getByRole('button', { name: /^Show back of/ }).click();
       await expect(focusedVisual.locator('[data-artifact-template-border]')).toHaveCSS('border-top-color', backAccent);
       if (mobile) {
-        await rail.getByRole('button', { name: 'More Artifact actions', exact: true }).click();
+        await rail.getByRole('button', { name: 'More Card actions', exact: true }).click();
         await page.getByRole('menuitem', { name: 'Design Template', exact: true }).click();
       } else await rail.getByRole('button', { name: 'Design', exact: true }).click();
       await expectTemplate('Scale Fixture Back');
@@ -767,7 +767,7 @@ for (const mobile of [false, true]) {
 
       await page.getByRole('button', { name: 'Back to Set', exact: true }).click();
       if (mobile) {
-        await page.getByRole('button', { name: 'Clear Artifact selection', exact: true }).click();
+        await page.getByRole('button', { name: 'Clear Card selection', exact: true }).click();
       }
       await expect(page.getByRole('button', { name: /^Templates ·/ })).toHaveCount(0);
       const restoredTemplates = stage.locator('[data-set-template]');
@@ -802,7 +802,7 @@ for (const unavailableSource of [false, true]) {
       await expect(page.getByText('The saved folder index is unreadable. Existing folder links were left unchanged.', { exact: true })).toBeVisible();
     }
     await openScaleSet(page, 100);
-    await expect(page.getByRole('button', { name: 'Ordered Artifact navigator · 100', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Ordered Card navigator · 100', exact: true })).toBeVisible();
   });
 }
 
@@ -898,7 +898,7 @@ test('@golden refuses mixed-Template direct edits instead of guessing field comp
 
   const selectionActions = page.getByRole('toolbar', { name: 'Selection actions', exact: true });
   await selectionActions.getByRole('button', { name: 'Edit selected', exact: true }).click();
-  await expect(page.getByRole('region', { name: 'Edit 2 selected Artifacts', exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Edit 2 selected Cards', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Edit one design group at a time', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Update from data', exact: true })).toHaveCount(0);
 });
@@ -913,10 +913,10 @@ test('@golden surfaces derived Needs Work and clears it after repairing required
   await expect(needsWork).toBeVisible();
   await needsWork.click();
   const selectionActions = page.getByRole('toolbar', { name: 'Selection actions', exact: true });
-  await expect(selectionActions).toContainText('2 Artifacts selected');
+  await expect(selectionActions).toContainText('2 Cards selected');
   await selectionActions.getByRole('button', { name: 'Edit selected', exact: true }).click();
 
-  const editor = page.getByRole('region', { name: 'Edit 2 selected Artifacts', exact: true });
+  const editor = page.getByRole('region', { name: 'Edit 2 selected Cards', exact: true });
   await expect(editor).toBeVisible();
   await editor.getByLabel('Required Fixture', { exact: true }).fill('Ready');
   await editor.getByRole('button', { name: 'Apply to 2', exact: true }).click();

@@ -7,7 +7,7 @@ import { createPageMetadata } from '@/shared/siteMetadata';
 
 export const metadata = createPageMetadata({
   title: 'Contributor Terms',
-  description: 'Terms for submitting and reviewing Contributor assets for CardForge Studio.',
+  description: 'Terms for submitting and reviewing Contributor assets for CardForge.',
   path: '/contributor-terms',
 });
 

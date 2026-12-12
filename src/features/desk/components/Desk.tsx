@@ -490,7 +490,7 @@ function DeskContent({
     if (!compatibleSelection && selected.length > 1) {
       toast({
         title: 'Designing the focused Template',
-        description: 'The selection uses different Templates, so this Design scope starts with the focused Artifact only. Edit one design group at a time to avoid changing unrelated layouts.',
+        description: 'The selection uses different Templates, so this Design scope starts with the focused Card only. Edit one design group at a time to avoid changing unrelated layouts.',
       });
     }
     closeEditDialog();
@@ -937,7 +937,7 @@ function DeskContent({
         <AnimatePresence>{generationSet ? <EnvironmentToolLayer
           id="desk-generate-title"
           eyebrow="Desk tool"
-          title={generationRevisionScopeIds.length ? `Edit ${generationRevisionScopeIds.length} selected Artifact${generationRevisionScopeIds.length === 1 ? '' : 's'}` : `Generate into ${generationSet.name}`}
+          title={generationRevisionScopeIds.length ? `Edit ${generationRevisionScopeIds.length} selected Card${generationRevisionScopeIds.length === 1 ? '' : 's'}` : `Generate into ${generationSet.name}`}
           summary={generationRevisionScopeIds.length ? 'Only fields you touch are changed across this stable selection. Use Update from data when you want to reconcile a structured list.' : 'The Set stays open behind this tool. Generated cards return here as the active selection.'}
           closeLabel={generationRevisionScopeIds.length ? 'Close selection editor' : 'Close Generate'}
           onClose={() => { setGenerationRevisionScopeIds([]); closeGenerate(); }}

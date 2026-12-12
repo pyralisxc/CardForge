@@ -42,16 +42,16 @@ test('@golden @preview cleans confirmed deleted card artwork, saves recovery, an
     await expect(page.locator('button[data-artifact-id="scale-card-1"]')).toBeVisible({ timeout: 2_000 });
   }).toPass({ timeout: 20_000 });
   await page.locator('button[data-artifact-id="scale-card-1"]').press('Enter');
-  await expect(page.getByLabel('100 Card Scale Set focused Artifact viewport', { exact: true }).locator('[data-freeform-element-id="scale-artwork"]')).toHaveCount(1);
+  await expect(page.getByLabel('100 Card Scale Set focused Card viewport', { exact: true }).locator('[data-freeform-element-id="scale-artwork"]')).toHaveCount(1);
   await expect(page.locator('[data-freeform-element-id="scale-template-title"]').filter({ visible: true }).first()).toBeVisible();
-  await expect(page.getByLabel('100 Card Scale Set focused Artifact viewport', { exact: true }).locator('[data-freeform-element-id="scale-artwork"] img')).toHaveCount(0);
+  await expect(page.getByLabel('100 Card Scale Set focused Card viewport', { exact: true }).locator('[data-freeform-element-id="scale-artwork"] img')).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath('blanked-card.png') });
   // The repaired local workspace remains durable before the editor is visible.
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await expect(page.getByLabel('100 Card Scale Set focused Artifact viewport', { exact: true }).locator('[data-freeform-element-id="scale-artwork"]')).toHaveCount(1);
+  await expect(page.getByLabel('100 Card Scale Set focused Card viewport', { exact: true }).locator('[data-freeform-element-id="scale-artwork"]')).toHaveCount(1);
   await page.getByRole('button', { name: 'Back to Set', exact: true }).click();
   await page.locator('button[data-artifact-id="scale-card-2"]').press('Enter');
-  await expect(page.getByLabel('100 Card Scale Set focused Artifact viewport', { exact: true }).locator('[data-freeform-element-id="scale-artwork"]').filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByLabel('100 Card Scale Set focused Card viewport', { exact: true }).locator('[data-freeform-element-id="scale-artwork"]').filter({ visible: true }).first()).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('shared-sibling-preserved.png') });
 });
 
@@ -116,11 +116,11 @@ test('@golden @preview repair save failure gates the editor and retry commits wi
     await expect(page.locator('button[data-artifact-id="scale-card-1"]')).toBeVisible({ timeout: 2_000 });
   }).toPass({ timeout: 20_000 });
   await page.locator('button[data-artifact-id="scale-card-1"]').press('Enter');
-  await expect(page.getByLabel('100 Card Scale Set focused Artifact viewport', { exact: true })
+  await expect(page.getByLabel('100 Card Scale Set focused Card viewport', { exact: true })
     .locator('[data-freeform-element-id="scale-artwork"]')).toHaveCount(1);
-  await expect(page.getByLabel('100 Card Scale Set focused Artifact viewport', { exact: true })
+  await expect(page.getByLabel('100 Card Scale Set focused Card viewport', { exact: true })
     .locator('[data-freeform-element-id="scale-artwork"] img')).toHaveCount(0);
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await expect(page.getByLabel('100 Card Scale Set focused Artifact viewport', { exact: true })
+  await expect(page.getByLabel('100 Card Scale Set focused Card viewport', { exact: true })
     .locator('[data-freeform-element-id="scale-artwork"] img')).toHaveCount(0);
 });

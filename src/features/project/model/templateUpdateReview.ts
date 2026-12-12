@@ -151,7 +151,7 @@ export const previewTemplateUpdateReview = (
   if (validateNativeTemplateStructure(template)) fail('Those choices do not form a valid design. Keep or defer the affected changes and review again.');
   const fields = new Set(extractTemplateFieldDefinitions(template, { includeLegacyStatic: true }).map((field) => field.key));
   const removed = extractTemplateFieldDefinitions(comparison.current, { includeLegacyStatic: true }).filter((field) => !fields.has(field.key));
-  if (removed.length && JSON.parse(comparison.bindings).length) fail('Those choices remove fields used by this Set. Keep or defer the affected changes so authored Artifact data stays intact.');
+  if (removed.length && JSON.parse(comparison.bindings).length) fail('Those choices remove fields used by this Set. Keep or defer the affected changes so authored Card data stays intact.');
   return { template, changesTemplate: !authoredPlanValuesEqual(templateUpdateContent(template), templateUpdateContent(comparison.current)) };
 };
 
@@ -164,7 +164,7 @@ export const resolveTemplateUpdateReview = (
 ): { template: TCGCardTemplate; review: SetUpdateReview; changesTemplate: boolean } => {
   const fresh = createTemplateUpdateComparison(state, comparison.setId, comparison.current.id!, source);
   if (!authoredPlanValuesEqual(fresh.current, comparison.current) || !authoredPlanValuesEqual(fresh.incoming, comparison.incoming)
-    || fresh.bindings !== comparison.bindings) fail('The design, source revision or affected Artifacts changed while review was open. Reopen the review.');
+    || fresh.bindings !== comparison.bindings) fail('The design, source revision or affected Cards changed while review was open. Reopen the review.');
   const allowed = new Set(fresh.changes.map((change) => change.key));
   if (Object.keys(choices).some((key) => !allowed.has(key)) || Object.values(choices).some((choice) => !['keep', 'use', 'defer'].includes(choice))) fail('The review contains an unknown decision.');
   const previous = state.cardSets.find((set) => set.id === comparison.setId)?.updateReviews

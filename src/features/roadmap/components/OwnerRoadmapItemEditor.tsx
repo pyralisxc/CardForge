@@ -65,7 +65,7 @@ export function OwnerRoadmapItemEditor({ item, onSaved }: { item: RoadmapItem; o
     <label className="text-xs">Description<textarea className={field} value={draft.description} maxLength={420} onChange={e => update('description', e.target.value)} /></label>
     <label className="text-xs">Month<input className={field} type="month" value={draft.visibleMonth} onChange={e => update('visibleMonth', e.target.value)} required /></label>
     {item.itemType === 'roi_checkpoint' ? <>
-      <label className="text-xs">Expense status<select className={field} value={draft.expenseState} onChange={e => update('expenseState', e.target.value)}><option value="">Not classified</option><option value="current">Current recurring expense</option><option value="planned">Planned expense</option></select></label>
+      <label className="text-xs">Expense status<select className={field} value={draft.expenseState} onChange={e => update('expenseState', e.target.value)}><option value="">Not set yet</option><option value="current">Current recurring expense</option><option value="planned">Planned expense</option></select></label>
       <label className="text-xs">Monthly cost (USD)<input className={field} inputMode="decimal" value={draft.monthlyCost} onChange={e => update('monthlyCost', e.target.value)} /></label>
       <label className="text-xs">Provider<input className={field} value={draft.expenseProvider} maxLength={80} onChange={e => update('expenseProvider', e.target.value)} /></label>
       <label className="text-xs">Plan<input className={field} value={draft.expensePlan} maxLength={80} onChange={e => update('expensePlan', e.target.value)} /></label>

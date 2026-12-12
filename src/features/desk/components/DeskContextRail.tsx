@@ -85,7 +85,7 @@ interface DeskContextRailProps {
   onInspect: () => void;
   onDeleteWork: () => void;
   onEditArtifact: () => void;
-  /** Compatibility callback while Artifact-origin design is migrated to Save-time forking. */
+  /** Compatibility callback while Card-origin design is migrated to Save-time forking. */
   onDesignArtifactCopy: (face: CardFace) => void;
   onReviseSelected: () => void;
   onDuplicateSelected: () => void;
@@ -193,9 +193,9 @@ export function DeskContextRail(props: DeskContextRailProps) {
 
         {props.depth === 'artifact' ? <>
           {props.selectedArtifactCount > 1 ? <span className={styles.contextStatus}>{props.selectedArtifactCount} selected</span> : null}
-          <Button type="button" size="sm" title={props.selectedArtifactCount > 1 ? 'Edit selected Artifact content' : 'Edit card content'} data-guide-anchor="card.edit" onClick={props.selectedArtifactCount > 1 ? props.onReviseSelected : props.onEditArtifact}><Pencil className="h-4 w-4" aria-hidden="true" /><span>{props.selectedArtifactCount > 1 ? 'Edit selected' : 'Edit'}</span></Button>
+          <Button type="button" size="sm" title={props.selectedArtifactCount > 1 ? 'Edit selected Card content' : 'Edit card content'} data-guide-anchor="card.edit" onClick={props.selectedArtifactCount > 1 ? props.onReviseSelected : props.onEditArtifact}><Pencil className="h-4 w-4" aria-hidden="true" /><span>{props.selectedArtifactCount > 1 ? 'Edit selected' : 'Edit'}</span></Button>
           <Button type="button" size="sm" variant="outline" className="max-[899px]:hidden" title="Design Template" data-guide-anchor="template.design" onClick={() => props.onOpenDesign(artifactFace)}><Layers className="h-4 w-4" aria-hidden="true" /><span>Design</span></Button>
-          <DropdownMenu><DropdownMenuTrigger asChild><Button type="button" size="icon" variant="ghost" data-guide-anchor="actions.more" aria-label="More Artifact actions" title="More Artifact actions"><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger><DropdownMenuContent align="end">
+          <DropdownMenu><DropdownMenuTrigger asChild><Button type="button" size="icon" variant="ghost" data-guide-anchor="actions.more" aria-label="More Card actions" title="More Card actions"><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger><DropdownMenuContent align="end">
             <DropdownMenuItem className={`${compactMenuItemClassName} min-[900px]:hidden`} onSelect={selectMenuAction(() => props.onOpenDesign(artifactFace))}><Layers aria-hidden="true" />Design Template</DropdownMenuItem>
             <DropdownMenuItem className={compactMenuItemClassName} onSelect={props.onDuplicateSelected}><Copy aria-hidden="true" />Duplicate{props.selectedArtifactCount > 1 ? ' selected' : ''}</DropdownMenuItem>
             <DropdownMenuSeparator />

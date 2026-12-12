@@ -71,8 +71,8 @@ export function BulkRevisionLibraryPicker({ currentCards, fieldKey, fieldLabel, 
     purpose: 'artifact.bulk-revision.image-field',
     title: `Replace ${fieldLabel}`,
     description: (targetIds.length === 1
-      ? 'Choose one Library picture for the selected Artifact.'
-      : `Choose one picture for all ${targetIds.length} selected Artifacts, or choose exactly ${targetIds.length} pictures to map them in selection order.`) + (localFailure ? ` ${localFailure}` : ''),
+      ? 'Choose one Library picture for the selected Card.'
+      : `Choose one picture for all ${targetIds.length} selected Cards, or choose exactly ${targetIds.length} pictures to map them in selection order.`) + (localFailure ? ` ${localFailure}` : ''),
     acceptedKinds: ['image'],
     acceptedRoles: ['artwork', 'frame', 'reference'],
     sources: ['project', 'personal', 'pipeline', 'published', 'provider'],
