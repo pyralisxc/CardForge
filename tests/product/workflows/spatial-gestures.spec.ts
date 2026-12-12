@@ -84,7 +84,7 @@ test.describe('spatial touch workspace', () => {
     await expect(focusedCard).toHaveAttribute('data-artifact-id', 'scale-card-3');
 
     await controls.getByRole('button', { name: 'More focused Card actions', exact: true }).click();
-    await page.getByRole('menuitem', { name: 'Fit Artifact', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Fit Card', exact: true }).click();
     await workspace.getByRole('button', { name: 'Browse this Set', exact: true }).click();
     await page.getByRole('button', { name: 'Open Card to the left', exact: true }).click();
     await expect(focusedCard).toHaveAttribute('data-artifact-id', 'scale-card-2');
