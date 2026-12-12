@@ -653,7 +653,7 @@ for (const mobile of [false, true]) {
       const activeActions = page.getByRole('dialog', { name: 'Quick actions menu' });
       await expect(activeActions).toContainText('Design actions');
       await expect(activeActions.getByRole('button', { name: 'Grid', exact: true })).toBeVisible();
-      await expect(activeActions.getByRole('button', { name: 'How to move around', exact: true })).toHaveCount(0);
+      await expect(activeActions.getByRole('region', { name: 'Touch quick actions' })).toHaveCount(0);
       await actionsTrigger.click();
       const spatialPlane = page.locator('[data-desk-plane]');
       await expect(spatialPlane).toBeVisible();
@@ -865,7 +865,9 @@ for (const mobile of [false, true]) {
       const quickActionsTrigger = page.getByRole('button', { name: 'Quick actions', exact: true });
       await quickActionsTrigger.click();
       const quickActions = page.getByRole('dialog', { name: 'Quick actions menu' });
-      await expect(quickActions.getByRole('button', { name: 'How to move around', exact: true })).toBeVisible();
+      // The sheet shows the moves for this place itself; it never sends people to the Guide.
+      await expect(quickActions.getByRole('region', { name: 'Touch quick actions' })).toBeVisible();
+      await expect(quickActions.getByRole('region', { name: 'Desktop quick actions' })).toContainText('WASD');
       await quickActionsTrigger.click();
       await expect(quickActions).toBeHidden();
 
@@ -974,13 +976,13 @@ test('@golden shared Actions follows Desk, Library, Design and Profile', async (
   const trigger = page.getByRole('button', { name: 'Quick actions', exact: true });
   const menu = page.getByRole('dialog', { name: 'Quick actions menu' });
   await trigger.click();
-  await expect(menu.getByRole('button', { name: 'How to move around', exact: true })).toBeVisible();
+  await expect(menu.getByRole('region', { name: 'Touch quick actions' })).toBeVisible();
   await trigger.click();
   await page.getByRole('button', { name: 'Design', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Design', exact: true })).toBeVisible();
   await trigger.click();
   await expect(menu).toContainText('Design actions');
-  await expect(menu.getByRole('button', { name: 'How to move around', exact: true })).toHaveCount(0);
+  await expect(menu.getByRole('region', { name: 'Touch quick actions' })).toHaveCount(0);
   const grid = menu.getByRole('button', { name: 'Grid', exact: true });
   const gridBefore = await grid.getAttribute('aria-pressed');
   await grid.click();
@@ -1022,11 +1024,11 @@ test('@golden shared Actions follows Desk, Library, Design and Profile', async (
   await trigger.click();
   await expect(menu).toContainText('Design actions');
   await expect(menu.getByRole('button', { name: 'Grid', exact: true })).toBeVisible();
-  await expect(menu.getByRole('button', { name: 'How to move around', exact: true })).toHaveCount(0);
+  await expect(menu.getByRole('region', { name: 'Touch quick actions' })).toHaveCount(0);
   await page.goto('/account?section=profile', { waitUntil: 'networkidle' });
   await trigger.click();
   await expect(menu).toContainText('Profile actions');
-  await expect(menu.getByRole('button', { name: 'How to move around', exact: true })).toHaveCount(0);
+  await expect(menu.getByRole('region', { name: 'Touch quick actions' })).toHaveCount(0);
 });
 
 test('@golden Desk and Library save and reset their own search views', async ({ page }) => {
