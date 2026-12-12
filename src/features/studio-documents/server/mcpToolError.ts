@@ -6,6 +6,7 @@ import { AccountToolAccessError } from '@/features/account/server';
 import { ContributorAccessError } from '@/features/contributor-access/server';
 import { McpUsageStoreError } from '@/features/mcp-usage/server';
 import { PersonalLibraryStoreError } from '@/features/personal-library/server';
+import { RenderCapacityError } from '@/features/render-artifacts/server';
 import { ProjectStorageProviderError } from '@/features/project/server';
 import { RoadmapStoreError } from '@/features/roadmap/server';
 import { StudioDocumentStoreError } from './StudioDocumentStoreError';
@@ -29,6 +30,7 @@ const isSafeMcpError = (error: unknown): error is Error => (
   || error instanceof McpUsageStoreError
   || error instanceof PersonalLibraryStoreError
   || error instanceof ProjectStorageProviderError
+  || error instanceof RenderCapacityError
 );
 
 export const createMcpToolError = (error: unknown) => {
