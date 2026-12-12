@@ -854,11 +854,14 @@ for (const width of [320, 390, 800, 1440]) test(`@golden Single shared rails and
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
     continue;
   }
-  const home = rail.getByRole('link', { name: 'Open the CardForge public site' });
+  // From tablet width up the zone rail carries the one CardForge brand link; the top bar keeps no second copy.
+  const home = page.getByRole('complementary', { name: 'CardForge zones' }).getByRole('link', { name: 'Open the CardForge public site' });
+  await expect(page.getByRole('link', { name: 'Open the CardForge public site' })).toHaveCount(1);
+  await expect(rail.getByRole('link', { name: 'Open the CardForge public site' })).toHaveCount(0);
   const search = rail.getByRole('searchbox', { name: `Search ${space}` });
   const account = rail.getByRole('button', { name: 'Profile', exact: true });
   for (const control of [home, search, account]) await expect(control).toBeInViewport();
-  const controls = [home, search, account];
+  const controls = [search, account];
   if (space !== 'profile') controls.push(rail.getByRole('button', { name: 'New Set', exact: true }));
   else await expect(rail.getByRole('button', { name: 'New Set' })).toHaveCount(0);
   const boxes = await Promise.all(controls.map(control => control.boundingBox()));
