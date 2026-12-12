@@ -50,7 +50,7 @@ export function RoadmapPage({
             <History className="h-5 w-5" />
             <span data-site-content-slug="roadmap.hero.eyebrow" className="text-xs font-semibold uppercase tracking-[0.18em]">{siteContent['roadmap.hero.eyebrow']}</span>
           </div>
-          <h1 data-site-content-slug="roadmap.hero.headline" className="mt-3 font-serif text-3xl font-semibold leading-tight text-[var(--cf-text-strong)] md:text-4xl">
+          <h1 data-site-content-slug="roadmap.hero.headline" className="mt-3 font-[var(--public-font-display)] text-3xl font-semibold leading-tight text-[var(--cf-text-strong)] md:text-4xl">
             {siteContent['roadmap.hero.headline']}
           </h1>
           <p data-site-content-slug="roadmap.hero.body" className="mt-2 max-w-3xl text-sm leading-6 text-[var(--cf-text-muted)]">

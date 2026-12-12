@@ -31,11 +31,13 @@ const formatPublishedDate = (value: string | null) => {
 };
 
 export function PublicLegalPage({
+  accountSlot,
   children,
   businessIdentity,
   document,
   siteConfiguration,
 }: {
+  accountSlot?: React.ReactNode;
   children?: React.ReactNode;
   businessIdentity: BusinessIdentity;
   document: LegalDocument;
@@ -43,6 +45,7 @@ export function PublicLegalPage({
 }) {
   return (
     <PublicSiteShell
+      accountSlot={accountSlot}
       businessIdentity={businessIdentity}
       currentPath={`/${document.slug}`}
       mainClassName="bg-[var(--public-obsidian)] text-[var(--public-text)]"
