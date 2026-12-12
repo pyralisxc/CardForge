@@ -11,7 +11,7 @@ export const GUIDE_TARGETS = {
   /** The chooser's blank-Set choice. */
   'set.fresh': { label: 'Fresh Set' },
   /** The Set itself on the Desk. */
-  'set.open': { label: 'Open', lead: 'Open your Set first.' },
+  'set.open': { label: 'Open', lead: 'Open a Set first.' },
   /** Opens a card's content for editing. */
   'card.edit': { label: 'Edit', cue: 'Your tools live in this bar. Press Edit.' },
   /** Opens the shared card layout. */
@@ -42,6 +42,12 @@ export const GUIDE_TARGETS = {
   'output.type': { label: 'File type' },
   /** The button that makes the file, whichever file type is chosen. */
   'output.export': { label: 'Export', cue: 'Pick a file type, then press Export.' },
+  /** The Desk's filters: the row above the Desk, or the Filters button that opens them on a phone. */
+  'desk.filters': { label: 'Filters', cue: 'Pick a type, tag or source.' },
+  /** Saves the Desk's current filter as a view. Inside the Filters menu on a phone. */
+  'desk.save-view': { label: 'Save view', fallback: 'desk.filters' },
+  /** Tags and groups what is selected on the Desk; shown only while something is selected. */
+  'desk.organize': { label: 'Organize' },
 } as const satisfies Record<string, { label: string; fallback?: string; via?: string; cue?: string; lead?: string }>;
 
 export type GuideTargetId = keyof typeof GUIDE_TARGETS;

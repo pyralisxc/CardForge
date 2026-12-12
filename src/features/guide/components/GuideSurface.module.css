@@ -46,6 +46,21 @@
   color: var(--cf-text-muted);
 }
 
+/* One line on what the step gets the person, under its action. */
+.why {
+  margin: 0.25rem 0 0;
+  color: var(--cf-text-muted);
+  font-size: 0.75rem;
+}
+
+/* Quick Start's finish: the line, then the next guide to start. */
+.finish {
+  display: grid;
+  justify-items: start;
+  gap: 0.5rem;
+  margin-bottom: 0.25rem;
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;

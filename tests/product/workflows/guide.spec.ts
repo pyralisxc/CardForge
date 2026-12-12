@@ -10,7 +10,7 @@ const viewports = [
   { name: 'iPhone 13', use: iPhone13 },
 ] as const;
 
-const chip = (page: Page) => page.locator('[data-environment-status-items]').getByRole('button', { name: /^(?:Quick Start · \d of 4|Learn)$/ });
+const chip = (page: Page) => page.locator('[data-environment-status-items]').getByRole('button', { name: /^(?:Quick Start · \d of 5|Learn)$/ });
 
 for (const { name, use } of viewports) {
   test.describe(`Guide on ${name}`, () => {
@@ -39,11 +39,11 @@ for (const { name, use } of viewports) {
       await welcome.getByRole('button', { name: 'Start Quick Start', exact: true }).click();
       const panel = page.getByRole('complementary', { name: 'CardForge Guide', exact: true });
       await expect(panel).toBeVisible();
-      await expect(panel).toContainText('Quick Start · 0 of 4');
+      await expect(panel).toContainText('Quick Start · 0 of 5');
       await panel.getByRole('button', { name: 'Skip', exact: true }).click();
-      await expect(panel).toContainText('Open your Set');
+      await expect(panel).toContainText('Open a Set');
       await panel.getByRole('button', { name: 'Learn', exact: true }).click();
-      await expect(panel.getByRole('button', { name: 'Create your 52 card Set (skipped)' })).toBeVisible();
+      await expect(panel.getByRole('button', { name: 'Make a Set (skipped)' })).toBeVisible();
       await panel.getByRole('button', { name: 'Minimize the Guide', exact: true }).click();
       await expect(panel).toHaveCount(0);
 
@@ -55,7 +55,7 @@ for (const { name, use } of viewports) {
       await expect(panel).toHaveCount(0);
       await chip(page).click();
       await expect(panel).toBeVisible();
-      await expect(panel).toContainText('Open your Set');
+      await expect(panel).toContainText('Open a Set');
       journey.assertClean();
     });
 
@@ -78,16 +78,16 @@ for (const { name, use } of viewports) {
       await welcome.getByRole('button', { name: 'Start Quick Start', exact: true }).click();
       const panel = page.getByRole('complementary', { name: 'CardForge Guide', exact: true });
       await panel.getByRole('button', { name: 'Skip', exact: true }).click();
-      await expect(panel).toContainText('Open your Set');
+      await expect(panel).toContainText('Open a Set');
       // Coming back (reload, new tab, signing in again) resumes where they were, with nothing to press first.
       await page.reload({ waitUntil: 'domcontentloaded' });
       await expect(panel).toBeVisible();
-      await expect(panel).toContainText('Open your Set');
+      await expect(panel).toContainText('Open a Set');
       await expect(welcome).toHaveCount(0);
       await panel.getByRole('button', { name: 'Learn', exact: true }).click();
       await panel.getByRole('button', { name: 'Restart Guide', exact: true }).click();
-      await expect(panel).toContainText('Quick Start · 0 of 4');
-      await expect(panel).toContainText('Create your 52 card Set');
+      await expect(panel).toContainText('Quick Start · 0 of 5');
+      await expect(panel).toContainText('Make a Set');
       await expect(panel.getByRole('button', { name: 'Skip', exact: true })).toBeVisible();
     });
 
@@ -96,13 +96,13 @@ for (const { name, use } of viewports) {
       const journey = watchJourney(page);
       await seedGuestScaleWorkspace(page, 100, { cardLimit: 2 });
       await page.goto('/account', { waitUntil: 'domcontentloaded' });
-      await expect(chip(page)).toHaveText(/Quick Start · 1 of 4/);
+      await expect(chip(page)).toHaveText(/Quick Start · 1 of 5/);
       await chip(page).click();
       const panel = page.getByRole('complementary', { name: 'CardForge Guide', exact: true });
       // Opens on the first unfinished step and lights the Set to open.
-      await expect(panel).toContainText('Open your Set');
+      await expect(panel).toContainText('Open a Set');
       await expect(page.locator('[data-guide-highlighted]')).toHaveAttribute('data-guide-anchor', 'set.open');
-      await expect(panel).toContainText('Press Open on your Set.');
+      await expect(panel).toContainText('Press Open on a Set.');
       // The card never sits over the status row or a phone's bottom bar, so its buttons and the chips stay reachable.
       await expect.poll(async () => {
         const [card, status] = await Promise.all([panel.boundingBox(), page.locator('[data-environment-status-items]').boundingBox()]);
@@ -114,11 +114,11 @@ for (const { name, use } of viewports) {
       await panel.getByRole('button', { name: 'Change a card', exact: true }).dispatchEvent('click');
       await expect(page.locator('[data-desk-context-rail]')).toBeVisible();
       await expect(panel).toContainText('Change a card');
-      await expect(chip(page)).toHaveText(/Quick Start · 2 of 4/);
+      await expect(chip(page)).toHaveText(/Quick Start · 2 of 5/);
 
       // A finished step can be replayed: it goes back to the Desk and lights the control again.
       await panel.getByRole('button', { name: 'Learn', exact: true }).dispatchEvent('click');
-      await panel.getByRole('button', { name: 'Create your 52 card Set (done)' }).dispatchEvent('click');
+      await panel.getByRole('button', { name: 'Make a Set (done)' }).dispatchEvent('click');
       await expect(page.locator('[data-desk-context-rail]')).toHaveCount(0);
       await expect(panel).toContainText('Done');
       await expect(page.locator('[data-guide-highlighted]')).toHaveAttribute('data-guide-anchor', /set\.(new|starter)/);
@@ -131,7 +131,7 @@ for (const { name, use } of viewports) {
     test('@golden a Set already on the Desk finishes step 1 by itself', async ({ page }) => {
       await seedGuestScaleWorkspace(page, 100);
       await page.goto('/account', { waitUntil: 'domcontentloaded' });
-      await expect(page.locator('[data-environment-status-items]').getByRole('button', { name: 'Quick Start · 1 of 4' })).toBeVisible();
+      await expect(page.locator('[data-environment-status-items]').getByRole('button', { name: 'Quick Start · 1 of 5' })).toBeVisible();
     });
 
     test('@golden people who already have work are not interrupted', async ({ page }) => {

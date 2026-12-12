@@ -8,7 +8,7 @@ import { createPortal } from 'react-dom';
 import { Button } from '@/components/ui/button';
 import { GuideOutline, readGuideAnchorLabel, useGuideAnchor, useGuideText, useOpenMenuElsewhere, type Frame } from './GuideCoachMark';
 import { targetCue, targetFallbackLabel, targetLead } from '../model/guideTargets';
-import { GUIDES, getGuide, getGuideStep, getGuideSteps, hasGuide, type GuideStep } from '../model/guideDefinition';
+import { GUIDES, getGuide, getGuideStep, getGuideSteps, hasGuide, stepForSet, type GuideStep } from '../model/guideDefinition';
 import { backLabel, doneCount, guideFinished, nextStepId } from '../model/guideProgress';
 import { GUIDE_CONTROLS, type GuidePlace } from '../model/guideTips';
 import type { GuideController } from '../hooks/useGuide';
@@ -30,7 +30,7 @@ const useCoarsePointer = (): boolean => useSyncExternalStore(
 function GuideWelcome({ guide }: { guide: GuideController }) {
   return <aside className={styles.card} aria-label="Welcome to your Desk" data-guide="welcome">
     <strong className={styles.title}>Welcome to your Desk</strong>
-    <p className={`${styles.text} ${styles.welcomeBody}`}>Make your first Set from a starter deck in about 5 minutes. No account needed.</p>
+    <p className={`${styles.text} ${styles.welcomeBody}`}>Make a Set, change its cards and export it in about 5 minutes. Start blank or from a starter. No account needed.</p>
     <div className={styles.actions}>
       <Button type="button" size="sm" onClick={guide.start}>Start Quick Start</Button>
       <Button type="button" size="sm" variant="outline" onClick={guide.declineWelcome}>I&apos;ll explore</Button>
@@ -143,6 +143,7 @@ function CoachStep({ step, anchor, done, onGoDeeper, onSkip, onList, onResume }:
     <p className={styles.text}><strong>{step.title}</strong>{done ? <span className={styles.badge}> Done</span> : null}</p>
     {/* On a phone the short note beside the lit control is enough; the full sentence shows on wider screens. */}
     <p className={`${styles.text} ${step.path?.length && (anchor.visible ? first : where) ? styles.detail : ''}`}>{action}</p>
+    {step.why ? <p className={`${styles.why} ${styles.detail}`}>{step.why}</p> : null}
     {step.path?.length ? <p className={styles.note}>{anchor.visible ? first : where}</p> : null}
     {step.href ? <p className={styles.note}><Link className={styles.link} href={step.href}>{step.hrefLabel ?? 'Open'}</Link></p> : null}
     <div className={styles.actions}>
@@ -154,7 +155,10 @@ function CoachStep({ step, anchor, done, onGoDeeper, onSkip, onList, onResume }:
   </>;
 }
 
-const PLACE_HEADING: Record<GuidePlace, string> = { desk: 'Controls on the Desk', set: 'Controls in your Set', card: 'Controls on a card' };
+const PLACE_HEADING: Record<GuidePlace, string> = {
+  desk: 'Controls on the Desk', set: 'Controls in your Set', card: 'Controls on a card',
+  design: 'Controls in Design', generate: 'Controls in Generate', export: 'Controls in Export',
+};
 
 /**
  * Learn: everything the Guide offers in one place. The current guide's steps (each row goes to that step),
@@ -165,9 +169,14 @@ function LearnPanel({ guide, coarse }: { guide: GuideController; coarse: boolean
   const steps = getGuideSteps(activeGuide.id);
   const currentId = nextStepId(guide.state);
   const others = GUIDES.filter((entry) => entry.id !== activeGuide.id);
+  // The finish card offers the next guide not yet finished, in the order the guides are listed.
+  const nextGuide = [...GUIDES.slice(GUIDES.indexOf(activeGuide) + 1), ...GUIDES.slice(0, GUIDES.indexOf(activeGuide))].find((entry) => !guideFinished(guide.state, entry.id));
   const place = guide.place ?? 'desk';
   return <>
-    {currentId === null ? <p className={styles.text} role="status">You finished {activeGuide.short}. Pick any step to see it again.</p> : null}
+    {currentId === null ? <div className={styles.finish} role="status">
+      <p className={styles.text}><strong>You finished {activeGuide.short}.</strong> Pick any step to see it again.</p>
+      {nextGuide ? <Button type="button" size="sm" onClick={() => guide.select(nextGuide.id)}>Next: {nextGuide.title}</Button> : null}
+    </div> : null}
     <p className={styles.section}>{activeGuide.title}</p>
     <ol className={styles.steps} aria-label={activeGuide.title}>
       {steps.map((step) => {
@@ -212,7 +221,8 @@ function GuidePanel({ guide }: { guide: GuideController }) {
   const activeGuide = getGuide(guide.state.current);
   const steps = getGuideSteps(activeGuide.id);
   const back = backLabel(guide.state, (id) => getGuide(id).short);
-  const current = steps.find((step) => step.id === guide.stepId);
+  const found = steps.find((step) => step.id === guide.stepId);
+  const current = found ? stepForSet(found, guide.setEmpty) : undefined;
   const finished = guide.justDone ? getGuideStep(guide.justDone) : undefined;
   const listing = guide.listOpen || !current;
   // The spotlight follows the step on its own and never presses anything. Escape hides it.
@@ -259,7 +269,7 @@ function GuidePanel({ guide }: { guide: GuideController }) {
       : collapsed && overlapping === 'top' ? { ...docked, top: stripTop, bottom: 'auto' }
         : collapsed && overlapping === 'hidden' ? { ...docked, visibility: 'hidden' as const }
           : docked;
-  const stepNumber = current ? steps.indexOf(current) + 1 : 0;
+  const stepNumber = found ? steps.indexOf(found) + 1 : 0;
   return <><span ref={hostRef} hidden />{createPortal(<aside ref={cardRef} className={`${styles.card} ${styles.floating}`} aria-label="CardForge Guide" data-guide="panel"
     data-anchored={placement ? 'true' : undefined} data-collapsed={collapsed ? 'true' : undefined}
     style={menuElsewhere ? { ...position, visibility: 'hidden' } : position}>

@@ -448,10 +448,14 @@ function DeskContent({
   // Setting a Desk filter finishes the Organize guide's filter step and retires the filter tip.
   const noteDeskFilter = (values: readonly unknown[]) => { if (values.length) { notifyGuideStep('filter-desk'); notifyGuideUse('desk-filter'); } };
   const guidePlace = contextDepth === 'desk' ? 'desk' : contextDepth === 'set' ? 'set' : contextDepth === 'artifact' ? 'card' : null;
+  // Tips and Learn follow the person into a tool; the Actions sheet keeps the Desk's own gestures and keys.
+  const guideToolPlace = activeTool?.toolId === 'design' ? 'design' : activeTool?.toolId === 'generate' ? 'generate' : activeTool?.toolId === 'output' ? 'export' : null;
   const welcome = useDeskWelcome({ scope: persistenceScope, deskLoaded, deskHasSet, createFromPublishedSet });
   const guide = useGuide({
     scope: persistenceScope, canInvite: deskLoaded && !deskHasSet && !welcome.open && !welcome.deciding, hasSet: deskLoaded ? deskHasSet : null, navigate: navigateForGuide,
-    place: guidePlace, itemCount: workItems.length,
+    place: activeTool ? guideToolPlace : guidePlace, itemCount: workItems.length,
+    // A blank Set has no card to change yet, so Quick Start shows how to add some first.
+    setEmpty: Boolean(focusedLocalSetId) && focusedCards.length === 0,
   });
   const completeGuideStep = guide.complete;
   guideCompleteRef.current = completeGuideStep;

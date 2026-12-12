@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { GUIDES, GUIDE_STEPS, getGuide, getGuideStepIds, getGuideSteps } from '@/features/guide/model/guideDefinition';
+import { GUIDES, GUIDE_STEPS, getGuide, getGuideStepIds, getGuideSteps, stepForSet } from '@/features/guide/model/guideDefinition';
 import {
   INITIAL_GUIDE_STATE, markTip, replayTips, backFromDeeper, backLabel, completeStep, goDeeper, dismissWelcome, doneCount, guideChipLabel, guideFinished, nextStepId, parseGuideState, reconcileGuideState, reopenStep, restartGuide, selectGuide, skipStep, startGuide, unfinishedStepIds, newerGuideState, mergeGuestGuideState, isBlankGuideState, setGuideOpen,
 } from '@/features/guide/model/guideProgress';
@@ -53,17 +53,28 @@ it('keeps one progress record while each guide counts only its own steps', () =>
   expect(parseGuideState(JSON.parse(JSON.stringify(state))).current).toBe('developer');
 });
 
-it('Quick Start is four steps: create the 52 card Set, explore, change a card, export', () => {
-  expect(getGuideStepIds('first-set')).toEqual(['start-deck', 'open-set', 'edit-card', 'output']);
-  expect(getGuideSteps('first-set').every((step) => step.action.length <= 140)).toBe(true);
-  expect(getGuideStepIds('more')).toEqual(['template-look', 'generate-list', 'keep-copy']);
+it('Quick Start is five steps that work on any Desk: make a Set, open it, change a card, change every card, export', () => {
+  expect(getGuideStepIds('first-set')).toEqual(['start-deck', 'open-set', 'edit-card', 'template-look', 'output']);
+  expect(getGuideSteps('first-set').every((step) => step.action.length <= 140 && (step.why?.length ?? 0) <= 80)).toBe(true);
+  // No step assumes a particular starter: an empty Desk, a blank Set and any starter all fit.
+  expect(getGuideSteps('first-set').some((step) => /52/.test(`${step.title} ${step.action} ${step.done}`))).toBe(false);
+  expect(getGuideStepIds('more')).toEqual(['generate-list', 'keep-copy']);
+});
+
+it('an empty Set swaps Change a card for adding cards, and changes back once cards exist', () => {
+  const step = getGuideSteps('first-set').find((entry) => entry.id === 'edit-card')!;
+  expect(stepForSet(step, true).title).toBe('Add your first cards');
+  expect(stepForSet(step, true).path).toEqual(['generate.add']);
+  expect(stepForSet(step, false)).toBe(step);
+  const other = getGuideSteps('first-set').find((entry) => entry.id === 'output')!;
+  expect(stepForSet(other, true)).toBe(other);
 });
 
 it('Go deeper remembers the step and Back to Quick Start returns to it, with no second progress record', () => {
   let state = completeStep(completeStep(INITIAL_GUIDE_STATE, 'start-deck'), 'open-set');
   state = goDeeper(state, 'more', 'edit-card');
   expect(state.current).toBe('more');
-  expect(backLabel(state, (id) => getGuide(id).short)).toBe('Back to Quick Start, step 3 of 4');
+  expect(backLabel(state, (id) => getGuide(id).short)).toBe('Back to Quick Start, step 3 of 5');
   expect(parseGuideState(state).returnTo).toEqual({ guide: 'first-set', step: 'edit-card' });
   state = backFromDeeper(state);
   expect(state.current).toBe('first-set');
@@ -152,7 +163,7 @@ it('a skipped first step is respected on an empty Desk and a finished Guide is n
 
 it('the chip names the current guide while it has steps left, then reads Learn', () => {
   let state = startGuide(INITIAL_GUIDE_STATE);
-  expect(guideChipLabel(state)).toBe('Quick Start · 0 of 4');
+  expect(guideChipLabel(state)).toBe('Quick Start · 0 of 5');
   for (const id of getGuideStepIds('first-set')) state = completeStep(state, id);
   expect(guideChipLabel(state)).toBe('Learn');
 });
