@@ -249,7 +249,7 @@ function TimelineNodeCard({
             {item.expenseProvider} · {item.expensePlan}
           </p>
         ) : null}
-        {item.itemType === 'roi_checkpoint' ? <p className="mt-1 text-xs">Expense status: {item.expenseState === 'current' ? 'Current' : item.expenseState === 'planned' ? 'Planned' : 'Not classified'}</p> : null}
+        {item.itemType === 'roi_checkpoint' ? <p className="mt-1 text-xs">Expense status: {item.expenseState === 'current' ? 'Current' : item.expenseState === 'planned' ? 'Planned' : 'Not set yet'}</p> : null}
         {item.description ? (
           <p className="mt-2 line-clamp-3 text-xs leading-5 text-[var(--cf-text-muted)]">{item.description}</p>
         ) : null}

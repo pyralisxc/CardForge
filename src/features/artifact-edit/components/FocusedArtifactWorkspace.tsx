@@ -301,7 +301,7 @@ export function FocusedArtifactWorkspace({
   }, [artifactId, editing]);
   const handleFocusedArtifactKey = (event: ReactKeyboardEvent<HTMLElement>) => {
     if (editing) return;
-    if (event.target instanceof Element && event.target.closest('[aria-label="Focused Artifact tools"], [role="dialog"]')) return;
+    if (event.target instanceof Element && event.target.closest('[aria-label="Focused Card tools"], [role="dialog"]')) return;
     if (event.metaKey || event.ctrlKey || event.altKey) return;
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
@@ -373,7 +373,7 @@ export function FocusedArtifactWorkspace({
     onDesign(card, face);
   };
 
-  const interactionOverlay = editing && canvas ? <div className={styles.artifactFieldOverlay} aria-label={`${face} Artifact fields`}>
+  const interactionOverlay = editing && canvas ? <div className={styles.artifactFieldOverlay} aria-label={`${face} Card fields`}>
     {fieldMap.targets.map((target) => <button
       key={target.element.id}
       type="button"
@@ -411,7 +411,7 @@ export function FocusedArtifactWorkspace({
       }}
       onContextMenu={viewport.gestures.onContextMenu}
       style={{ overflow: viewport.isAutoFit ? 'hidden' : 'auto', touchAction: 'none' }}
-      aria-label={`${setName} focused Artifact viewport`}
+      aria-label={`${setName} focused Card viewport`}
       aria-describedby={`focused-artifact-browse-${artifactId}`}
     >
       <p id={`focused-artifact-browse-${artifactId}`} className="sr-only">{editing ? 'Card editing is active. Choose a highlighted field on the card, or use All fields for a complete accessible list.' : 'Press Enter or Space to edit this card. When this card is fitted, swipe up, down, left, or right to browse the nearby cards in this Set. Arrow keys offer the same navigation while this card is focused. Use the Browse button for visible direction controls. Tap or click open space outside the card to return to the Set.'}</p>
@@ -449,7 +449,7 @@ export function FocusedArtifactWorkspace({
       </div>
     </div>
 
-    {editing ? <aside ref={inspectorRef} className={styles.artifactFieldInspector} aria-label="Artifact field inspector" data-guide-anchor="edit.fields">
+    {editing ? <aside ref={inspectorRef} className={styles.artifactFieldInspector} aria-label="Card field inspector" data-guide-anchor="edit.fields">
       <header className={styles.artifactInspectorHeader}>
         <div>
           <p>Card edit · {face === 'front' ? 'Front' : 'Back'}</p>
@@ -469,7 +469,7 @@ export function FocusedArtifactWorkspace({
           onHighlightColorChange={setRichTextHighlightColor}
           fileInputRefs={fileInputRefs}
           onImageUpload={handleImageUpload}
-          emptyMessage="This face has no editable Artifact fields."
+          emptyMessage="This face has no editable Card fields."
           singleColumn
         /> : selectedTarget?.kind === 'template-element' ? <div className={styles.templateOwnedNotice}>
           <Layers aria-hidden="true" />
@@ -484,7 +484,7 @@ export function FocusedArtifactWorkspace({
       </div>
     </aside> : null}
 
-    <div ref={controlsRef} className={styles.artifactWorkspaceControls} aria-label="Focused Artifact tools">
+    <div ref={controlsRef} className={styles.artifactWorkspaceControls} aria-label="Focused Card tools">
       {hasCardBacking(card) ? <Button
         type="button"
         size="sm"
@@ -501,10 +501,10 @@ export function FocusedArtifactWorkspace({
           <strong>Browse Set</strong>
           <p>Swipe the fitted card or use these directions.</p>
           <div className={styles.artifactBrowseGrid}>
-            <Button type="button" size="icon" variant="outline" className={styles.artifactBrowseUp} disabled={!availableDirections.up} onClick={() => browse('up')} aria-label="Open Artifact above"><ArrowUp aria-hidden="true" /></Button>
-            <Button type="button" size="icon" variant="outline" className={styles.artifactBrowseLeft} disabled={!availableDirections.left} onClick={() => browse('left')} aria-label="Open Artifact to the left"><ArrowLeft aria-hidden="true" /></Button>
-            <Button type="button" size="icon" variant="outline" className={styles.artifactBrowseRight} disabled={!availableDirections.right} onClick={() => browse('right')} aria-label="Open Artifact to the right"><ArrowRight aria-hidden="true" /></Button>
-            <Button type="button" size="icon" variant="outline" className={styles.artifactBrowseDown} disabled={!availableDirections.down} onClick={() => browse('down')} aria-label="Open Artifact below"><ArrowDown aria-hidden="true" /></Button>
+            <Button type="button" size="icon" variant="outline" className={styles.artifactBrowseUp} disabled={!availableDirections.up} onClick={() => browse('up')} aria-label="Open Card above"><ArrowUp aria-hidden="true" /></Button>
+            <Button type="button" size="icon" variant="outline" className={styles.artifactBrowseLeft} disabled={!availableDirections.left} onClick={() => browse('left')} aria-label="Open Card to the left"><ArrowLeft aria-hidden="true" /></Button>
+            <Button type="button" size="icon" variant="outline" className={styles.artifactBrowseRight} disabled={!availableDirections.right} onClick={() => browse('right')} aria-label="Open Card to the right"><ArrowRight aria-hidden="true" /></Button>
+            <Button type="button" size="icon" variant="outline" className={styles.artifactBrowseDown} disabled={!availableDirections.down} onClick={() => browse('down')} aria-label="Open Card below"><ArrowDown aria-hidden="true" /></Button>
           </div>
         </PopoverContent>
       </Popover>}
@@ -520,11 +520,11 @@ export function FocusedArtifactWorkspace({
         <Button type="button" size="sm" variant="ghost" onClick={viewport.fit}>Fit</Button>
       </span>
       <DropdownMenu>
-        <DropdownMenuTrigger asChild><Button type="button" size="sm" variant="ghost" className="min-[601px]:hidden" aria-label="More focused Artifact actions"><MoreHorizontal aria-hidden="true" />More</Button></DropdownMenuTrigger>
+        <DropdownMenuTrigger asChild><Button type="button" size="sm" variant="ghost" className="min-[601px]:hidden" aria-label="More focused Card actions"><MoreHorizontal aria-hidden="true" />More</Button></DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuItem onSelect={() => viewport.changeZoom(viewport.zoom - 0.15)}><Minus aria-hidden="true" />Zoom out · {Math.round(viewport.zoom * 100)}%</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => viewport.changeZoom(viewport.zoom + 0.15)}><Plus aria-hidden="true" />Zoom in</DropdownMenuItem>
-          <DropdownMenuItem onSelect={viewport.fit}>Fit Artifact</DropdownMenuItem>
+          <DropdownMenuItem onSelect={viewport.fit}>Fit Card</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
       {!editing ? <CardActions card={card} canExportClean={canExportClean} canUseProjectFiles={canUseProjectFiles} compact /> : null}

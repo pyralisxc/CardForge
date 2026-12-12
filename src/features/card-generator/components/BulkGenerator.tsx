@@ -353,8 +353,8 @@ export function BulkGenerator({
     }
     if (operation === 'revise' && revisionScopeIsStale) {
       toast({
-        title: 'Selected Artifacts changed',
-        description: 'Return to the Desk and select the Artifacts again. CardForge will not widen a stale selection to the whole Set.',
+        title: 'Selected Cards changed',
+        description: 'Return to the Desk and select the Cards again. CardForge will not widen a stale selection to the whole Set.',
         variant: 'destructive',
       });
       return;
@@ -534,7 +534,7 @@ export function BulkGenerator({
             {fieldDefinitions.filter((field) => !field.isStaticBaseText && !field.isImage).map((field) => <option key={field.key} value={field.key}>{field.label}</option>)}
           </select>
         </label>
-        {revisionScopeIsStale ? <p className="text-xs text-[var(--cf-danger)]" role="alert">One or more selected Artifacts are no longer in this Set. Return to the Desk and select them again before revising.</p> : hasRequestedRevisionScope ? <p className="text-xs text-[var(--cf-text-muted)]" role="status">Revision scope: {effectiveRevisionScopeIds.length} selected Artifact{effectiveRevisionScopeIds.length === 1 ? '' : 's'}. Matches outside this stable-ID selection are ignored.</p> : <p className="text-xs text-[var(--cf-text-muted)]">Revision scope: all Artifacts in this Set.</p>}
+        {revisionScopeIsStale ? <p className="text-xs text-[var(--cf-danger)]" role="alert">One or more selected Cards are no longer in this Set. Return to the Desk and select them again before revising.</p> : hasRequestedRevisionScope ? <p className="text-xs text-[var(--cf-text-muted)]" role="status">Revision scope: {effectiveRevisionScopeIds.length} selected Card{effectiveRevisionScopeIds.length === 1 ? '' : 's'}. Matches outside this stable-ID selection are ignored.</p> : <p className="text-xs text-[var(--cf-text-muted)]">Revision scope: all Cards in this Set.</p>}
         {!revisionScopeIsStale && effectiveRevisionScopeIds.length && revisionImageFields.length ? <div className="flex flex-wrap items-end gap-2 rounded-md border border-[var(--cf-border-subtle)] p-2"><label className="grid min-w-48 flex-1 gap-1 text-xs text-[var(--cf-text-muted)]">Picture field
           <select className="min-h-9 border border-[var(--cf-border)] bg-[var(--cf-canvas)] px-2 text-sm text-[var(--cf-text-strong)]" value={revisionResourceFieldKey} onChange={(event) => { setRevisionResourceFieldKey(event.target.value); setPendingRevision(null); }}>
             {revisionImageFields.map((field) => <option key={field.key} value={field.key}>{field.label}</option>)}

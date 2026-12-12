@@ -27,7 +27,7 @@ export default async function DownloadsPage() {
       accountSlot={isClerkServerConfigPresent() ? <ContributorPublicAuthSlot /> : undefined}>
       <section className="border-b border-[var(--public-border)] bg-[var(--public-obsidian)] px-5 py-12 text-[var(--public-ivory)] md:px-8">
         <div className="mx-auto max-w-5xl space-y-6">
-          <p className="font-semibold text-[var(--public-brass)]">CardForge Studio</p>
+          <p className="font-semibold text-[var(--public-brass)]">CardForge</p>
           <h1 className="font-[var(--public-font-display)] text-4xl font-semibold">Get the CardForge plugin</h1>
           <p className="max-w-3xl text-[var(--public-muted-text)]">Use CardForge from ChatGPT or Claude to create and change card Sets. Download the plugin below. Downloading it does not install anything, sign you in or give CardForge any permissions.</p>
           <nav aria-label="Download page navigation" className="flex gap-6">

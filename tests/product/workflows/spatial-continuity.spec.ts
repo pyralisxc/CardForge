@@ -81,12 +81,12 @@ test.describe('persistent Artifact scene', () => {
     await expect(workspace).toBeVisible();
     await expect.poll(async () => {
       const header = await page.locator('[data-desk-context-rail]').boundingBox();
-      const controls = await page.getByLabel('Focused Artifact tools').boundingBox();
+      const controls = await page.getByLabel('Focused Card tools').boundingBox();
       return Boolean(header && controls && controls.y >= header.y + header.height && controls.y + controls.height < 585);
     }).toBe(true);
     await expect.poll(async () => {
       const card = await page.locator('[data-scene-artifact="scale-card-1"]').boundingBox();
-      const stage = await page.getByLabel('100 Card Scale Set focused Artifact viewport').boundingBox();
+      const stage = await page.getByLabel('100 Card Scale Set focused Card viewport').boundingBox();
       return Boolean(card && stage && card.y >= stage.y - 1 && card.y + card.height <= stage.y + stage.height + 1);
     }).toBe(true);
     await page.setViewportSize({ width: 390, height: 844 });
@@ -158,7 +158,7 @@ test.describe('persistent Artifact scene', () => {
     await page.keyboard.press('Enter');
     await expect(visual).toHaveAttribute('data-scene-depth', 'focus');
     expect(await original!.evaluate((node) => node.isConnected)).toBe(true);
-    await page.getByLabel('Focused Artifact tools', { exact: true }).getByRole('button', { name: 'Show back of Scale Card 0001', exact: true }).click();
+    await page.getByLabel('Focused Card tools', { exact: true }).getByRole('button', { name: 'Show back of Scale Card 0001', exact: true }).click();
     await expect(visual).toHaveAttribute('data-scene-face', 'back');
     await page.locator('[data-desk-context-rail]').getByRole('button', { name: 'Edit', exact: true }).click();
     await expect(page.locator('[data-artifact-edit-workspace]')).toBeVisible();
@@ -167,9 +167,9 @@ test.describe('persistent Artifact scene', () => {
     expect(await original!.evaluate((node) => node.isConnected)).toBe(true);
     await page.screenshot({ path: testInfo.outputPath('edit.png') });
     const editor = page.locator('[data-artifact-edit-workspace]');
-    await page.getByLabel('Focused Artifact tools', { exact: true }).getByRole('button', { name: 'Show front of Scale Card 0001', exact: true }).click();
+    await page.getByLabel('Focused Card tools', { exact: true }).getByRole('button', { name: 'Show front of Scale Card 0001', exact: true }).click();
     await expect(visual).toHaveAttribute('data-scene-face', 'front');
-    await page.getByLabel('Focused Artifact tools', { exact: true }).getByRole('button', { name: 'Show back of Scale Card 0001', exact: true }).click();
+    await page.getByLabel('Focused Card tools', { exact: true }).getByRole('button', { name: 'Show back of Scale Card 0001', exact: true }).click();
     await expect(visual).toHaveAttribute('data-scene-face', 'back');
     await editor.getByRole('button', { name: 'All fields', exact: true }).click();
     const artwork = editor.getByRole('textbox', { name: /Artwork/ }).first();

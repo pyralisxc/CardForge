@@ -71,9 +71,9 @@ export function StudioConfirmationDialogs({
             <AlertDialogDescription asChild>
               <div className="space-y-2 text-sm leading-6">
                 <p>&quot;{template?.name || templatePendingDeleteId || 'This Template'}&quot; will be permanently removed from this browser.</p>
-                {frontDependentCount > 0 ? <p>{frontDependentCount} Artifact{frontDependentCount === 1 ? '' : 's'} use it as their required front design and will also be removed.</p> : null}
-                {backDependentCount > 0 ? <p>{backDependentCount} other Artifact{backDependentCount === 1 ? '' : 's'} use it only as a back. Those Artifacts will remain and become front-only.</p> : null}
-                {!frontDependentCount && !backDependentCount ? <p>No generated Artifacts currently depend on this Template.</p> : null}
+                {frontDependentCount > 0 ? <p>{frontDependentCount} Card{frontDependentCount === 1 ? '' : 's'} use it as their required front design and will also be removed.</p> : null}
+                {backDependentCount > 0 ? <p>{backDependentCount} other Card{backDependentCount === 1 ? '' : 's'} use it only as a back. Those Cards will remain and become front-only.</p> : null}
+                {!frontDependentCount && !backDependentCount ? <p>No generated Cards currently depend on this Template.</p> : null}
               </div>
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -87,10 +87,10 @@ export function StudioConfirmationDialogs({
             <AlertDialogTitle>Save “{pendingTemplateSaveImpact.templateName}”?</AlertDialogTitle>
             <AlertDialogDescription asChild>
               <div className="space-y-2 text-sm leading-6">
-                <p>{pendingTemplateSaveImpact.affectedArtifactCount} linked Artifact{pendingTemplateSaveImpact.affectedArtifactCount === 1 ? '' : 's'} currently use this design.</p>
-                {pendingTemplateSaveImpact.removedFieldKeys.length ? <p><strong>Remove:</strong> {pendingTemplateSaveImpact.removedFieldKeys.join(', ')}. Those stored values will be removed from the Artifacts that adopt this saved design.</p> : null}
-                {pendingTemplateSaveImpact.addedRequiredFieldKeys.length ? <p><strong>Needs work:</strong> {pendingTemplateSaveImpact.addedRequiredFieldKeys.join(', ')} will be required after this Save. Existing Artifacts without values stay visible and are marked as needing work.</p> : null}
-                {pendingTemplateSaveImpact.selectedArtifactCount > 0 ? <p>The current selection contains {pendingTemplateSaveImpact.selectedArtifactCount} Artifact{pendingTemplateSaveImpact.selectedArtifactCount === 1 ? '' : 's'}.</p> : null}
+                <p>{pendingTemplateSaveImpact.affectedArtifactCount} linked Card{pendingTemplateSaveImpact.affectedArtifactCount === 1 ? '' : 's'} currently use this design.</p>
+                {pendingTemplateSaveImpact.removedFieldKeys.length ? <p><strong>Remove:</strong> {pendingTemplateSaveImpact.removedFieldKeys.join(', ')}. Those stored values will be removed from the Cards that adopt this saved design.</p> : null}
+                {pendingTemplateSaveImpact.addedRequiredFieldKeys.length ? <p><strong>Needs work:</strong> {pendingTemplateSaveImpact.addedRequiredFieldKeys.join(', ')} will be required after this Save. Existing Cards without values stay visible and are marked as needing work.</p> : null}
+                {pendingTemplateSaveImpact.selectedArtifactCount > 0 ? <p>The current selection contains {pendingTemplateSaveImpact.selectedArtifactCount} Card{pendingTemplateSaveImpact.selectedArtifactCount === 1 ? '' : 's'}.</p> : null}
               </div>
             </AlertDialogDescription>
           </AlertDialogHeader>

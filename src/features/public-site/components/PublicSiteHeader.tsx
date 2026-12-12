@@ -20,10 +20,8 @@ import {
   type PublicSiteConfiguration,
 } from '../model/siteConfiguration';
 import { PUBLIC_NAVIGATION } from '../model/publicNavigation';
-import { FounderSocialLinks } from './FounderSocialLinks';
 import { useSiteContent } from './PublicSitePresentationContext';
 import { useBrandPresentation } from '@/features/brand-presentation/client';
-import { useFounderProfile } from './FounderProfileContext';
 
 export interface PublicSiteHeaderProps {
   accountSlot?: ReactNode;
@@ -45,7 +43,6 @@ export function PublicSiteHeader({
   siteConfiguration = DEFAULT_PUBLIC_SITE_CONFIGURATION,
   portalContainer,
 }: PublicSiteHeaderProps) {
-  const founderProfile = useFounderProfile();
   const brand = useBrandPresentation();
   const siteContent = useSiteContent();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -95,10 +92,6 @@ export function PublicSiteHeader({
             </Link>
           ))}
         </nav>
-
-        <div className="hidden xl:block">
-          <FounderSocialLinks profile={founderProfile} brandName={businessIdentity.brandName} compact />
-        </div>
 
         <Link
           data-site-configuration-field="primaryCtaLabel"
@@ -219,10 +212,6 @@ export function PublicSiteHeader({
                 </Link>
               </SheetClose>
             </section>
-            <div className="border-t border-[var(--public-border)] pt-5">
-              <p className="mb-3 text-base font-semibold text-[var(--public-ivory)]">Follow {businessIdentity.brandName}</p>
-              <FounderSocialLinks profile={founderProfile} brandName={businessIdentity.brandName} />
-            </div>
           </SheetContent>
         </Sheet>
       </div>
