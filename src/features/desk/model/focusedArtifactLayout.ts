@@ -224,6 +224,7 @@ export const getFocusedArtifactFrame = ({
   padding = 40,
   includeGroupLabels = false,
   additionalBounds = [],
+  minimumEntryScreenWidth = 0,
 }: {
   layout: FocusedArtifactLayout;
   entries: readonly FocusedArtifactLayoutEntry[];
@@ -232,6 +233,8 @@ export const getFocusedArtifactFrame = ({
   padding?: number;
   includeGroupLabels?: boolean;
   additionalBounds?: readonly SpatialRect[];
+  /** When fitting would shrink the narrowest entry below this many screen pixels, zoom in to that size and anchor the frame at the work's top-left so the rest is reached by panning. */
+  minimumEntryScreenWidth?: number;
 }): FocusedArtifactFrame => {
   const targetBounds = entries.length === 0
     ? layout.bounds
@@ -247,13 +250,52 @@ export const getFocusedArtifactFrame = ({
   const bounds = [targetBounds, ...additionalBounds];
   const left = Math.min(...bounds.map((rect) => rect.x));
   const top = Math.min(...bounds.map((rect) => rect.y));
-  return fitSpatialCameraToRect({
-    bounds: { x: left, y: top, width: Math.max(...bounds.map((rect) => rect.x + rect.width)) - left, height: Math.max(...bounds.map((rect) => rect.y + rect.height)) - top },
+  const frameBounds = { x: left, y: top, width: Math.max(...bounds.map((rect) => rect.x + rect.width)) - left, height: Math.max(...bounds.map((rect) => rect.y + rect.height)) - top };
+  const fitted = fitSpatialCameraToRect({
+    bounds: frameBounds,
     viewport: { width: viewportWidth, height: viewportHeight },
     padding,
     minZoom: 0.04,
     maxZoom: 4,
   });
+  return applyMinimumEntryScreenWidth({ fitted, bounds: frameBounds, entries, viewportWidth, viewportHeight, padding, minimumEntryScreenWidth });
+};
+
+const applyMinimumEntryScreenWidth = ({
+  fitted,
+  bounds,
+  entries,
+  viewportWidth,
+  viewportHeight,
+  padding,
+  minimumEntryScreenWidth,
+}: {
+  fitted: FocusedArtifactFrame;
+  bounds: SpatialRect;
+  entries: readonly FocusedArtifactLayoutEntry[];
+  viewportWidth: number;
+  viewportHeight: number;
+  padding: number;
+  minimumEntryScreenWidth: number;
+}): FocusedArtifactFrame => {
+  if (!(minimumEntryScreenWidth > 0) || entries.length === 0) return fitted;
+  const narrowest = Math.min(...entries.map((entry) => entry.width).filter((width) => Number.isFinite(width) && width > 0));
+  if (!Number.isFinite(narrowest) || fitted.zoom * narrowest >= minimumEntryScreenWidth) return fitted;
+  // The cap leaves room for at least one card on very small stages.
+  const zoom = Math.min(4, minimumEntryScreenWidth / narrowest, Math.max(1, viewportWidth - 16) / narrowest);
+  if (zoom <= fitted.zoom) return fitted;
+  const inset = Math.max(0, Math.min(padding, Math.min(viewportWidth, viewportHeight) / 2 - 1));
+  const anchorAxis = (start: number, extent: number, viewport: number, centre: number): number => {
+    const halfVisible = viewport / 2 / zoom;
+    // Content that still fits on this axis stays centred; larger content starts at its leading edge.
+    if (extent * zoom <= viewport - inset * 2) return centre;
+    return start + halfVisible - inset / zoom;
+  };
+  return {
+    x: anchorAxis(bounds.x, bounds.width, Math.max(1, viewportWidth), fitted.x),
+    y: anchorAxis(bounds.y, bounds.height, Math.max(1, viewportHeight), fitted.y),
+    zoom,
+  };
 };
 
 export const buildFocusedArtifactLayout = ({

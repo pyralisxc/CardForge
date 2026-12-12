@@ -130,6 +130,8 @@ const TOUCH_AMBIGUITY_DISTANCE = 7;
 const TOUCH_CLARITY_SEPARATION = 44;
 const DOUBLE_TAP_INTERVAL = 360;
 const DOUBLE_TAP_DISTANCE = 28;
+// Fit Work never shrinks cards below a readable thumbnail; larger Sets scroll instead.
+const FIT_WORK_MINIMUM_CARD_SCREEN_WIDTH = 64;
 
 const identityFor = (setId: string, card: DisplayCard): ArtifactIdentity => ({
   artifactId: card.uniqueId,
@@ -290,6 +292,7 @@ export function FocusedSetArtifactSurface({
     viewportWidth: viewportSize.width,
     viewportHeight: viewportSize.height,
     includeGroupLabels: organization.arrangement !== 'manual' && organization.groupBy !== 'none',
+    minimumEntryScreenWidth: FIT_WORK_MINIMUM_CARD_SCREEN_WIDTH,
   }), [layout, sceneLayout, templateLayout, organization.arrangement, organization.groupBy, viewportSize.height, viewportSize.width]);
   const wholeFrame = useMemo(() => getFocusedArtifactFrame({
     layout: sceneLayout,

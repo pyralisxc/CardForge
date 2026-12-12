@@ -256,7 +256,17 @@
   padding: 0.85rem 0.75rem 0.7rem 1rem;
 }
 
+/* The eyebrow and field name take the free width; the actions wrap under each other on a phone instead of
+   squeezing "Card edit · Front" onto three lines. */
+.artifactInspectorHeader > div:first-child {
+  min-width: 0;
+  flex: 1 1 8rem;
+}
+
 .artifactInspectorHeader p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--cf-accent-strong);
   font-size: 0.62rem;
   font-weight: 700;
@@ -273,8 +283,11 @@
 
 .artifactInspectorActions {
   display: flex;
-  flex: 0 0 auto;
+  min-width: 0;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: 0.2rem;
 }
 
