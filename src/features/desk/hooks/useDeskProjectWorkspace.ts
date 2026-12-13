@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo } from 'react';
+import { useMemo } from 'react';
 
 import { useEditorPreferences } from '@/features/editor-preferences/client';
 import type { CardSetOrganization } from '@/domain/cards';
@@ -76,6 +76,9 @@ export function useDeskProjectWorkspace(options: DeskProjectWorkspaceOptions) {
   const focusedSet = options.focusedSetId ? cardSets.find((set) => set.id === options.focusedSetId) ?? null : null;
   const generationSet = options.generationSetId ? cardSets.find((set) => set.id === options.generationSetId) ?? null : null;
   const storedOrganization = focusedSet?.organization ?? DEFAULT_FOCUSED_ORGANIZATION;
+  // Older Sets are upgraded once when the workspace loads (normalizeCardSet).
+  // This read-only fallback covers a Set that reached the store another way,
+  // without writing anything while the Desk draws.
   const spatialPositions = useMemo(() => (
     storedOrganization.spatialVersion === SET_SPATIAL_VERSION
       ? storedOrganization.positions
@@ -108,13 +111,6 @@ export function useDeskProjectWorkspace(options: DeskProjectWorkspaceOptions) {
     sort: storedOrganization.sort === 'field-value' && !validSortField ? 'manual' : storedOrganization.sort,
     sortField: storedOrganization.sort === 'field-value' && validSortField ? storedOrganization.sortField : undefined,
   };
-  useEffect(() => {
-    if (!focusedSet || storedOrganization.spatialVersion === SET_SPATIAL_VERSION) return;
-    setCardPositions(focusedSet.id, spatialPositions, {
-      spatialVersion: SET_SPATIAL_VERSION,
-      preserveArrangement: true,
-    });
-  }, [focusedSet, setCardPositions, spatialPositions, storedOrganization.spatialVersion]);
   const visibleCards = focusedCards.filter((card, index) => (
     (options.latestGeneratedIds.length === 0 || options.latestGeneratedIds.includes(card.uniqueId))
     && (!normalizedCardQuery || [

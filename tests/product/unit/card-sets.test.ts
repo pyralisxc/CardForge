@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { reconcileCardSets, resolveActiveCardSet, type CardSet, type StoredDisplayCard } from '@/domain/cards';
+import { reconcileCardSets, resolveActiveCardSet, upgradeLegacySetLayout, type CardSet, type StoredDisplayCard } from '@/domain/cards';
 import type { TCGCardTemplate } from '@/domain/templates';
 import {
   createCardSetTransfer,
@@ -85,5 +85,22 @@ describe('first-class local card sets', () => {
     expect(cardTransfer.templates.map((candidate) => candidate.id)).toEqual(['template-front']);
     expect(cardTransfer.cards[0]?.backingTemplateId).toBe('official-template');
     expect(parseCardForgeTransferValue(cardTransfer)?.cards[0]?.uniqueId).toBe('card-1');
+  });
+});
+
+describe('Set spatial upgrade on load', () => {
+  const organization = { arrangement: 'grid' as const, groupBy: 'none' as const, sort: 'manual' as const, tags: [] };
+
+  it('upgrades an older Set layout to millimetres once, keeping its arrangement', () => {
+    const upgraded = upgradeLegacySetLayout({ id: 'set-old', name: 'Old Set', organization: { ...organization, positions: { a: { x: 176, y: 352 } } } });
+    expect(upgraded.organization).toMatchObject({ spatialVersion: 2, arrangement: 'grid', positions: { a: { x: 63, y: 126 } } });
+    expect(upgradeLegacySetLayout(upgraded)).toBe(upgraded);
+  });
+
+  it('leaves current Sets and Sets without positions untouched', () => {
+    const current: CardSet = { id: 'set-new', name: 'New Set', organization: { ...organization, spatialVersion: 2, positions: { a: { x: 10, y: 20 } } } };
+    const empty: CardSet = { id: 'set-empty', name: 'Empty Set', organization: { ...organization, positions: {} } };
+    expect(upgradeLegacySetLayout(current)).toBe(current);
+    expect(upgradeLegacySetLayout(empty)).toBe(empty);
   });
 });

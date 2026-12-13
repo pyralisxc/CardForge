@@ -607,7 +607,9 @@ test('Library opens an already-local Set on Desk while an unrelated source is st
     await page.getByRole('button', { name: 'Open on Desk', exact: true }).click();
     await expect(page.getByRole('searchbox', { name: 'Search cards in this Set', exact: true })).toBeVisible({ timeout: 15_000 });
     await page.getByRole('button', { name: 'Scale Card 0001. Scale Fixture Template', exact: true }).click();
-    await page.getByRole('button', { name: 'Edit selected', exact: true }).click();
+    // One selected card opens the single-card editor; Edit selected is for several cards.
+    await page.getByRole('toolbar', { name: 'Selection actions' }).getByRole('button', { name: 'Edit', exact: true }).click();
+    await page.getByRole('button', { name: 'All fields', exact: true }).click();
     const artwork = page.getByRole('textbox', { name: 'Artwork (Image URL or Upload)', exact: true });
     await expect(artwork).toBeEditable();
     await artwork.fill('');
