@@ -2,7 +2,7 @@
 
 CardForge is a live service app with local development. This file is the single source of agent rules (`CLAUDE.md` only imports it). A fresh agent must be able to work from the repository and current providers without prior chat history.
 
-Where truth lives: the repository holds code truth, the Drive product Docs hold product intent, and the live release checklist (GitHub issue 409) holds release status. Never record status, release targets, SHAs or progress in repository files.
+Where truth lives: the repository holds code truth, the Drive product Docs hold product intent, and the live release checklist (GitHub issue 409) holds release status. Do not keep release status, targets or progress logs in repository files; evidence may still cite the exact SHA it proves.
 
 ## Orientation
 
@@ -41,9 +41,9 @@ Development Intelligence owns broad code-structure discovery (topology, callers,
 
 ## Quality and merge gates
 
-- Every bug fix lands with a regression test that fails without the fix, placed at the owning boundary per the revision guide's regression lifecycle.
+- Every bug fix lands with a test that fails without the fix, at the owning canonical boundary; extend the canonical parent's test where one exists rather than adding a per-incident test.
 - Before every merge, a fresh-context reviewer that did not write the diff reviews it.
-- Done means the change works on Preview the way a user touches it. Browser checks on Preview are final proof, not a per-step loop.
+- For user-facing changes, done means the change works on Preview the way a user touches it. Browser checks on Preview are final proof, not a per-step loop.
 - Green, reviewed work merges into `vercel-preview` without asking. Merging into `main` needs Cameron's explicit approval of the exact candidate SHA, scope, verification and risks; send the stable Preview link `https://preview.cardforges.com` for accumulated releases, and follow `ORCHESTRATION.md` for Main-based maintenance. A READY deployment is evidence, not approval.
 
 ## Native-first integration rule

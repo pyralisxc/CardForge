@@ -35,7 +35,7 @@ Valid founder input looks like “Drive should feel like another location” or 
 
 Do not ask Cameron to decide an engineering consequence that is already implied by current product or architecture rules. Escalate only a **founder decision**: a choice that would materially change product philosophy, user expectation, ownership, identity, permission, destructive behavior, or another durable rule and cannot be resolved from current authority.
 
-An initial configurable default, save scheduler, revision engine, file schema, or migration mechanism is not automatically a founder decision. Derive it from the agreed interaction, the existing native lifecycle, and `AGENTS.md`'s configurable-choices rule. Bring back a question only when materially different user outcomes remain valid under current authority.
+An initial configurable default, save scheduler, revision engine, file schema, or migration mechanism is not automatically a founder decision. Derive it from the agreed interaction, the existing native lifecycle, and the configurable-choices paragraph of `AGENTS.md`'s Native-first integration rule. Bring back a question only when materially different user outcomes remain valid under current authority.
 
 A **founder decision** is “Should guest work merge into an account that already has work, or remain separate?” An **engineering consequence** is “A failed Move must leave the source recoverable”; resolve those without pushing them back onto Cameron.
 

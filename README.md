@@ -28,7 +28,7 @@ For branch roles, CI cadence, accumulated Preview integration, exact-SHA product
 
 The [CardForge Google Drive product wiki](https://docs.google.com/document/d/1hNuPYfEKKx7BUSW5o08EGO5IStoCG-xoMlemAy6xTDM/edit) owns greater cross-branch future direction and founder decisions; its [version roadmap](https://docs.google.com/document/d/1t9ZTRQpCiTjS5BhgBAgYoWX-rM4sxePDt59WPYugFIg/edit) describes milestone goals and target months, not evidence that they are implemented or released. `docs/product-direction.md` retains the branch-local product and interaction context; `docs/architecture.md` describes this revision's implementation ownership and invariants, subject to source and execution verification. Where future direction differs from this branch, identify the difference rather than rewriting a planned capability as shipped. If the blueprint is unavailable, use this repository's self-contained context and explicitly flag that newer decisions were not checked.
 
-The next intended foundation release is 0.1.0 (in progress), superseding the unreleased 0.0.1 draft. No publication or Main promotion is implied.
+Live release status lives only in GitHub issue 409, not in repository files.
 
 PRs, commits, old migrations, audit reports, and provider history are historical evidence, not current product instructions. Development Intelligence owns rebuildable repository topology/semantic analysis plus durable accepted semantic authority in its canonical persistence; CardForge does not store a parallel machine semantic checkpoint. The live `/roadmap` and its Supabase records own publicly presented future/completed status and votes. Shipped work must be marked `shipped` rather than left looking planned.
 

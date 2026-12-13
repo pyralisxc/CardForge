@@ -5,9 +5,9 @@ description: Use when implementing, refactoring, testing, reviewing, or polishin
 
 # Lean Repository Execution
 
-Load after `AGENTS.md` and any required Founder-to-Feature Resolve step. `AGENTS.md` owns authority, quality and merge gates; `ORCHESTRATION.md` owns branch, Preview and Main boundaries. This skill owns how an approved objective is changed and verified.
+Load after `AGENTS.md` and any required Founder-to-Feature Resolve step, before generic process guidance. `AGENTS.md` owns authority, quality and merge gates; `ORCHESTRATION.md` owns branch, Preview and Main boundaries. This skill owns how an approved objective is changed and verified.
 
-State the risk lane, objective and verification budget in one compact progress update. Write an inline plan only when Cameron asks, material ambiguity blocks work, or the work is high risk. Never write plan, ledger, status or progress files.
+State the risk lane, objective and verification budget in one compact progress update. Write an inline plan only when Cameron asks, material ambiguity blocks work, or the work is high risk. Never write plan, ledger, status or progress files unless Cameron asks.
 
 ## Principle
 
@@ -47,7 +47,7 @@ If question 2 has no concrete answer, add no wrapper, cache, reconciliation laye
 - **Full verification:** the required GitHub `verify` job runs `npm run verify:full` once on the candidate and is authoritative; run it locally only for high-risk work, a local/CI discrepancy, or diagnosis that cannot be isolated.
 - **Review:** self-review every diff, then one fresh-context review before merge; re-review only blocking fixes.
 - **CI:** inspect the final run summary once. Open full logs only to diagnose a failure; reinspect only after a new push or changed check state.
-- **Vercel Preview:** ordinary branches are deployment-disabled; `vercel-preview` owns hosted integration, and its merge SHA is the deployed candidate. `ignoreCommand` may skip safe-only diffs. On a deployment quota block, stop creating provider-triggering refs; never add commits to chase a check.
+- **Vercel Preview:** ordinary branches are deployment-disabled; `vercel-preview` owns hosted integration, and its merge SHA is the deployed candidate. `ignoreCommand` may skip safe-only diffs but does not replace branch-level gating. On a deployment quota block, stop creating provider-triggering refs; never add commits to chase a check.
 - **Providers:** for high-risk changes, one preflight, one approved mutation, one postflight. Do not poll providers during ordinary edits.
 - **Agents:** no fan-out by default. Do not poll; after a meaningful wait, request status once, and if there is still no progress, interrupt and take over.
 
