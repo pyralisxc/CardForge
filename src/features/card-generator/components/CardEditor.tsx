@@ -269,9 +269,9 @@ export function CardEditor({ card, onSave, onDuplicate, onClose, onDirtyChange, 
             <h2 id="artifact-edit-heading" className="truncate font-serif text-lg text-[var(--cf-text-strong)]">{cardIdentifier}</h2>
           </div>
           <div className="flex items-center gap-1" aria-label="Card zoom controls">
-            <Button type="button" size="icon" variant="ghost" onClick={() => artifactViewport.changeZoom(artifactViewport.zoom - 0.15)} aria-label="Zoom out"><Minus aria-hidden="true" /></Button>
+            <Button type="button" size="icon" variant="ghost" onClick={() => artifactViewport.stepZoom(-0.15)} aria-label="Zoom out"><Minus aria-hidden="true" /></Button>
             <span className="w-12 text-center text-xs tabular-nums text-[var(--cf-text-muted)]" aria-live="polite">{Math.round(artifactViewport.zoom * 100)}%</span>
-            <Button type="button" size="icon" variant="ghost" onClick={() => artifactViewport.changeZoom(artifactViewport.zoom + 0.15)} aria-label="Zoom in"><Plus aria-hidden="true" /></Button>
+            <Button type="button" size="icon" variant="ghost" onClick={() => artifactViewport.stepZoom(0.15)} aria-label="Zoom in"><Plus aria-hidden="true" /></Button>
             <Button type="button" size="sm" variant="ghost" onClick={artifactViewport.fit}>Fit</Button>
           </div>
           {hasCardBacking(card) ? <Button type="button" size="sm" variant="outline" onClick={() => setPreviewFace(previewFace === 'front' ? 'back' : 'front')} aria-label={`Show ${previewFace === 'front' ? 'back' : 'front'} of ${cardIdentifier}`}><RefreshCcw className="mr-1.5 h-4 w-4" />{previewFace === 'front' ? 'Back' : 'Front'}</Button> : null}
@@ -296,7 +296,7 @@ export function CardEditor({ card, onSave, onDuplicate, onClose, onDirtyChange, 
       style={{ overflow: artifactViewport.isAutoFit ? 'hidden' : 'auto', touchAction: 'none' }}
             aria-label={`${cardIdentifier} editing viewport`}
           >
-            <div className="relative flex items-center justify-center" style={{ width: artifactViewport.worldWidth, height: artifactViewport.worldHeight }}>
+            <div ref={artifactViewport.worldRef} className="relative flex items-center justify-center" style={{ width: artifactViewport.worldWidth, height: artifactViewport.worldHeight }}>
               <div className="relative shrink-0" style={{ width: artifactViewport.visualWidth, minHeight: artifactViewport.visualHeight }} data-card-face={previewFace}>
                 <ArtifactSlot card={previewCard} face={previewFace} width={artifactViewport.visualWidth} depth="edit" />
 

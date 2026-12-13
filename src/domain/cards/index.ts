@@ -8,6 +8,12 @@ export {
   resolveActiveCardSet,
 } from './cardSets';
 export { normalizeSetUpdateReviews } from './setUpdateReview';
+export {
+  LEGACY_SET_UNITS_PER_MM,
+  migrateLegacySetPositionsToMm,
+  SET_SPATIAL_VERSION,
+  upgradeLegacySetLayout,
+} from './setSpatialLayout';
 export type { SetUpdateDecision, SetUpdateReview } from './setUpdateReview';
 export type {
   CardData,

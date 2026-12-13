@@ -2,17 +2,10 @@ import type { ArtifactIdentity, ArtifactPosition } from '@/domain/artifacts';
 import { fitSpatialCameraToRect, type SpatialRect } from '@/domain/spatial';
 
 export const FOCUSED_ARTIFACT_OVERSCAN = 48;
-export const SET_SPATIAL_VERSION = 2 as const;
 export const DEFAULT_SET_GRID_SIZE_MM = 5;
-/** One-time deterministic bridge from legacy comfortable-card layout units. */
-export const LEGACY_SET_UNITS_PER_MM = 176 / 63;
-
-export const migrateLegacySetPositionsToMm = (
-  positions: Readonly<Record<string, ArtifactPosition>>,
-): Record<string, ArtifactPosition> => Object.fromEntries(Object.entries(positions).map(([id, position]) => [id, {
-  x: Math.round(position.x / LEGACY_SET_UNITS_PER_MM * 1000) / 1000,
-  y: Math.round(position.y / LEGACY_SET_UNITS_PER_MM * 1000) / 1000,
-}]));
+/** The Set spatial version and its one-time upgrade live with the Set model;
+ * the workspace applies the upgrade when it loads. */
+export { LEGACY_SET_UNITS_PER_MM, migrateLegacySetPositionsToMm, SET_SPATIAL_VERSION } from '@/domain/cards';
 
 export type FocusedArtifactArrangement = 'manual' | 'grid' | 'stack';
 export type FocusedArtifactDensity = 'comfortable' | 'compact' | 'dense';

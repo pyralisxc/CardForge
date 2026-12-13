@@ -124,6 +124,7 @@ export function FocusedArtifactWorkspace({
   useOverlayObstacle(controlsRef, 'bottom');
   useOverlayObstacle(inspectorRef, 'auto', editing);
   const openedOnFieldRef = useRef<string | null>(null);
+  const pendingFieldFocusRef = useRef<string | null>(null);
   const selectedTarget = selectedTargetId ? fieldMap.targets.find((target) => target.element.id === selectedTargetId) ?? null : null;
   const inspectorFields = showAllFields ? fieldMap.fields : selectedTarget?.fields ?? [];
   const dirty = !isSameData(frontData, initialFront[1]) || !isSameData(backData, initialBack[1]);
@@ -152,7 +153,20 @@ export function FocusedArtifactWorkspace({
   const editGestureReadyAtRef = useRef(Number.POSITIVE_INFINITY);
   const [swipeOffset, setSwipeOffset] = useState({ x: 0, y: 0, active: false });
 
+  // A workspace refresh can hand over a new copy of the same card, and React
+  // can replay this effect with nothing changed. Only a different card, or
+  // different saved content, starts the card over.
+  const [fieldSession, setFieldSession] = useState(0);
+  const lastResetRef = useRef<{ id: string; front: CardData; back: CardData } | null>(null);
   useEffect(() => {
+    const last = lastResetRef.current;
+    lastResetRef.current = { id: card.uniqueId, front: initialFront[1], back: initialBack[1] };
+    if (last && last.id === card.uniqueId && isSameData(last.front, initialFront[1]) && isSameData(last.back, initialBack[1])) return;
+    // A card that starts over lands on its first field again, as a fresh edit does.
+    if (last) {
+      openedOnFieldRef.current = null;
+      setFieldSession((session) => session + 1);
+    }
     editGestureReadyAtRef.current = Date.now() + FOCUSED_ARTIFACT_EDIT_GESTURE_DELAY_MS;
     setSelectedTargetId(null);
     setShowAllFields(false);
@@ -174,21 +188,36 @@ export function FocusedArtifactWorkspace({
     window.addEventListener('beforeunload', beforeUnload);
     return () => window.removeEventListener('beforeunload', beforeUnload);
   }, [dirty, editing]);
+  // Effects can run again without a change (React replays them when a hidden
+  // surface is shown again), so only a real turn of the card clears the field.
+  const lastFaceRef = useRef(face);
   useEffect(() => {
+    if (lastFaceRef.current === face) return;
+    lastFaceRef.current = face;
     setSelectedTargetId(null);
     setShowAllFields(false);
   }, [face]);
   // After the resets above, so a fresh edit session lands on its first field.
   useEffect(() => {
-    if (!editing) { openedOnFieldRef.current = null; return; }
+    if (!editing) { openedOnFieldRef.current = null; pendingFieldFocusRef.current = null; return; }
     const session = `${artifactId}:${face}`;
-    if (openedOnFieldRef.current === session || !firstFieldTargetId) return;
-    openedOnFieldRef.current = session;
-    setShowAllFields(false);
-    setSelectedTargetId(firstFieldTargetId);
-    const frame = requestAnimationFrame(() => inspectorRef.current?.querySelector<HTMLElement>('input:not([type="file"]):not([type="hidden"]), textarea, [contenteditable="true"]')?.focus({ preventScroll: true }));
+    if (!firstFieldTargetId) return;
+    if (openedOnFieldRef.current !== session) {
+      openedOnFieldRef.current = session;
+      pendingFieldFocusRef.current = session;
+      setShowAllFields(false);
+      setSelectedTargetId(firstFieldTargetId);
+    }
+    // A replayed effect cancels the frame below, so the focus waits until it lands.
+    if (pendingFieldFocusRef.current !== session) return;
+    const frame = requestAnimationFrame(() => {
+      const field = inspectorRef.current?.querySelector<HTMLElement>('input:not([type="file"]):not([type="hidden"]), textarea, [contenteditable="true"]');
+      if (!field) return;
+      field.focus({ preventScroll: true });
+      pendingFieldFocusRef.current = null;
+    });
     return () => cancelAnimationFrame(frame);
-  }, [artifactId, editing, face, firstFieldTargetId]);
+  }, [artifactId, editing, face, fieldSession, firstFieldTargetId]);
 
   const browse = (direction: ArtifactBrowseDirection) => {
     if (!editing && availableDirections[direction]) onBrowse(direction);
@@ -415,7 +444,7 @@ export function FocusedArtifactWorkspace({
       aria-describedby={`focused-artifact-browse-${artifactId}`}
     >
       <p id={`focused-artifact-browse-${artifactId}`} className="sr-only">{editing ? 'Card editing is active. Choose a highlighted field on the card, or use All fields for a complete accessible list.' : 'Press Enter or Space to edit this card. When this card is fitted, swipe up, down, left, or right to browse the nearby cards in this Set. Arrow keys offer the same navigation while this card is focused. Use the Browse button for visible direction controls. Tap or click open space outside the card to return to the Set.'}</p>
-      <div className={styles.focusedArtifactWorld} style={{ width: viewport.worldWidth, height: viewport.worldHeight }}>
+      <div ref={viewport.worldRef} className={styles.focusedArtifactWorld} style={{ width: viewport.worldWidth, height: viewport.worldHeight }}>
         <div
           className={styles.focusedArtifactFrame}
           data-focused-artifact-frame
@@ -514,16 +543,16 @@ export function FocusedArtifactWorkspace({
         <Button type="button" size="sm" variant="outline" onClick={() => { setShowAllFields(true); setSelectedTargetId(null); }}>All fields</Button>
       </> : null}
       <span className="max-[600px]:hidden contents">
-        <Button type="button" size="icon" variant="ghost" onClick={() => viewport.changeZoom(viewport.zoom - 0.15)} aria-label="Zoom out"><Minus aria-hidden="true" /></Button>
+        <Button type="button" size="icon" variant="ghost" onClick={() => viewport.stepZoom(-0.15)} aria-label="Zoom out"><Minus aria-hidden="true" /></Button>
         <span className={styles.artifactZoomValue} aria-live="polite">{Math.round(viewport.zoom * 100)}%</span>
-        <Button type="button" size="icon" variant="ghost" onClick={() => viewport.changeZoom(viewport.zoom + 0.15)} aria-label="Zoom in"><Plus aria-hidden="true" /></Button>
+        <Button type="button" size="icon" variant="ghost" onClick={() => viewport.stepZoom(0.15)} aria-label="Zoom in"><Plus aria-hidden="true" /></Button>
         <Button type="button" size="sm" variant="ghost" onClick={viewport.fit}>Fit</Button>
       </span>
       <DropdownMenu>
         <DropdownMenuTrigger asChild><Button type="button" size="sm" variant="ghost" className="min-[601px]:hidden" aria-label="More focused Card actions"><MoreHorizontal aria-hidden="true" />More</Button></DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuItem onSelect={() => viewport.changeZoom(viewport.zoom - 0.15)}><Minus aria-hidden="true" />Zoom out · {Math.round(viewport.zoom * 100)}%</DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => viewport.changeZoom(viewport.zoom + 0.15)}><Plus aria-hidden="true" />Zoom in</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => viewport.stepZoom(-0.15)}><Minus aria-hidden="true" />Zoom out · {Math.round(viewport.zoom * 100)}%</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => viewport.stepZoom(0.15)}><Plus aria-hidden="true" />Zoom in</DropdownMenuItem>
           <DropdownMenuItem onSelect={viewport.fit}>Fit Card</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>

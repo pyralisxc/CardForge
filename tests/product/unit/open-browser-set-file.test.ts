@@ -1,3 +1,4 @@
+import { upgradeLegacySetLayout } from '@/domain/cards';
 import 'fake-indexeddb/auto';
 import { createHash } from 'node:crypto';
 import JSZip from 'jszip';
@@ -63,7 +64,10 @@ describe('native single-Set file opening', () => {
     const state = useProjectStore.getState();
     expect(new Set(state.cardSets.map((set) => set.id)).size).toBe(3);
     expect(firstId).not.toBe(secondId);
-    expect(state.cardSets.find((set) => set.id === source.cardSets[0]!.id)).toEqual(original.cardSets[0]);
+    // The scale fixture stores positions in the older layout units, which the
+    // workspace upgrades once whenever it loads. Opening a file changes nothing else.
+    const current = state.cardSets.find((set) => set.id === source.cardSets[0]!.id);
+    expect(current && upgradeLegacySetLayout(current)).toEqual(upgradeLegacySetLayout(original.cardSets[0]!));
     expect(state.storedCards.filter((card) => card.setId === source.cardSets[0]!.id)).toEqual(original.storedCards);
     expect(state.userTemplates.find((template) => template.id === source.userTemplates[0]!.id)).toEqual(original.userTemplates[0]);
     expect(state.exportDpi).toBe(600);

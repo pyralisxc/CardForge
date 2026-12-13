@@ -24,7 +24,7 @@ import { UpdateAttentionFilter } from '@/features/project/client/ui';
 import { GuideSurface, type GuideController } from '@/features/guide/client';
 import type { DeskCamera } from '../hooks/useDeskCamera';
 import type { DeskPosition } from '../hooks/useDeskSpatialLayout';
-import { getDeskLabelScale } from '../model/deskLabelScale';
+import { getDeskChromeScale, getDeskLabelScale } from '../model/deskLabelScale';
 import { getDeskSelectionLabel, type DeskOrganizationFacet, type DeskSourceFacet } from '../model/desk';
 import type { DeskSavedView, DeskTagMatch, DeskViewId } from '../hooks/useDeskViewPreferences';
 import type { DeskWorldSize } from '../model/deskSpatialGeometry';
@@ -154,6 +154,7 @@ export function DeskOverviewSurface(props: DeskOverviewSurfaceProps) {
     if (world) {
       world.style.transform = `translate(${frame.offsetX}px, ${frame.offsetY}px) scale(${camera.zoom})`;
       world.style.setProperty('--desk-label-scale', String(getDeskLabelScale(camera.zoom)));
+      world.style.setProperty('--desk-chrome-scale', String(getDeskChromeScale(camera.zoom)));
     }
     const label = zoomLabelRef.current;
     const percent = `${Math.round(frame.relativeZoom * 100)}%`;

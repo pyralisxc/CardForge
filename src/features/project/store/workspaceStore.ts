@@ -3,7 +3,7 @@ import { createStore } from 'zustand/vanilla';
 import type { StateCreator } from 'zustand';
 import { createJSONStorage, devtools, persist, type StateStorage } from 'zustand/middleware';
 
-import { normalizeSetUpdateReviews, normalizeTemplatePositions, reconcileCardSets, resolveActiveCardSet } from '@/domain/cards';
+import { normalizeSetUpdateReviews, normalizeTemplatePositions, reconcileCardSets, resolveActiveCardSet, upgradeLegacySetLayout } from '@/domain/cards';
 import { areTemplateFormatsCompatible } from '@/domain/card-formats';
 import { migrateLegacyEditorPreferences } from '../client/editorPreferenceStorage';
 import {
@@ -145,11 +145,13 @@ const getCompatibleGeneratorBackingId = (
 const createLifecycleSlice: StateCreator<ProjectState, [], [], WorkspaceLifecycleSlice> = (set, get) => ({
   _rehydrateCallback: () => {
     const state = get();
+    // Older Set layouts are upgraded here, once per load, so the Desk only
+    // reads positions and never rewrites them while drawing.
     const cardSets = reconcileCardSets({
       cardSets: Array.isArray(state.cardSets) ? state.cardSets : [],
       activeCardSet: state.activeCardSet,
       storedCards: state.storedCards,
-    });
+    }).map(upgradeLegacySetLayout);
     const activeCardSet = resolveActiveCardSet({
       cardSets,
       preferredId: state.activeCardSet?.id,

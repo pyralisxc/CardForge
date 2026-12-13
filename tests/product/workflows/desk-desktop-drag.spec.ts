@@ -164,6 +164,9 @@ test.describe('Desk desktop spatial interaction', () => {
     await expect(firstPressed).toHaveAttribute('aria-pressed', 'true');
     await expect(secondPressed).toHaveAttribute('aria-pressed', 'true');
     await secondTile.getByRole('button', { name: /^(Select|Selected) Touch Companion Set 2/ }).focus();
+    // The visible Open button comes first in a tile's keyboard order, then Actions.
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('button', { name: 'Open Touch Companion Set 2', exact: true })).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(secondActions).toBeFocused();
     await secondActions.press('Enter');

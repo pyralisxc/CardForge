@@ -561,8 +561,9 @@
 }
 
 .workTile[data-selected="true"] .workTileMain {
-  outline: 2px solid var(--cf-accent-strong);
-  outline-offset: 0.35rem;
+  /* Kept a normal on-screen weight at high zoom (see deskLabelScale.ts). */
+  outline: calc(2px * var(--desk-chrome-scale, 1)) solid var(--cf-accent-strong);
+  outline-offset: calc(0.35rem * var(--desk-chrome-scale, 1));
 }
 
 .workTile[aria-hidden="true"] {
@@ -794,6 +795,9 @@
   top: 0;
   right: 0;
   display: flex;
+  /* Normal-size buttons even when Fit Work zooms a Set in (see deskLabelScale.ts). */
+  transform: scale(var(--desk-chrome-scale, 1));
+  transform-origin: top right;
   gap: 0.15rem;
   opacity: 0;
   pointer-events: none;
@@ -805,6 +809,8 @@
   z-index: 12;
   top: 0;
   left: 0;
+  transform: scale(var(--desk-chrome-scale, 1));
+  transform-origin: top left;
   display: inline-flex;
   width: 2.25rem;
   height: 2.25rem;

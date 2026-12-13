@@ -156,6 +156,10 @@
 }
 
 .environmentRail {
+  /* A rail scrolls its own row. Positioned so hidden labels inside it (screen
+     reader text is absolutely placed) stay within the rail instead of
+     widening the whole app frame on small phones. */
+  position: relative;
   min-width: 0;
   overflow-x: auto;
   overscroll-behavior-inline: contain;
