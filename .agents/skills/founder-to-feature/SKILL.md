@@ -64,7 +64,7 @@ Use Explore when Cameron is brainstorming, comparing approaches, reacting to UX,
 In Explore:
 
 - reason about the experience and consequences;
-- compare the relevant Confluence direction, branch-local Product Direction, and current Architecture; surface conflicts rather than choosing one silently;
+- compare the relevant Drive product direction, branch-local Product Direction, and current Architecture; surface conflicts rather than choosing one silently;
 - surface consequential choices and useful alternatives;
 - use prototypes, Product Design tooling, reference research, or flow audits when helpful;
 - **do not implement merely because an idea is promising.**
@@ -102,7 +102,7 @@ Implementation agents may choose local engineering details inside the contract, 
 
 Follow `AGENTS.md` and `docs/architecture.md#where-work-lives`. Read only the affected slices of the canonical authorities:
 
-- [Confluence blueprint](https://pyralisholdings.atlassian.net/wiki/spaces/PYPH/pages/590018) — cross-branch future direction, founder decisions, and unresolved product questions; its [version roadmap](https://pyralisholdings.atlassian.net/wiki/spaces/PYPH/pages/1966082) sets milestone targets, not shipped status;
+- [Drive product wiki](https://docs.google.com/document/d/1hNuPYfEKKx7BUSW5o08EGO5IStoCG-xoMlemAy6xTDM/edit) — cross-branch future direction, founder decisions, and unresolved product questions; its [version roadmap](https://docs.google.com/document/d/1t9ZTRQpCiTjS5BhgBAgYoWX-rM4sxePDt59WPYugFIg/edit) sets milestone targets, not shipped status;
 - `docs/product-direction.md` — branch-local product model, interaction context, and boundaries, not a second future roadmap;
 - `docs/architecture.md` — shipped ownership and invariants;
 - Development Intelligence — external current-topology evidence plus accepted machine semantic authority when available; CardForge does not store a second machine semantic checkpoint, and current source remains authoritative for implementation;
@@ -224,9 +224,9 @@ Specialist tools may strengthen a phase but never become CardForge's source of t
 - **Product Design** can help during Explore or adversarial UX review.
 - **Linear** can receive the resolved contract and split it into implementation work after semantic freeze.
 - **GitHub** remains the code/history surface and implementation review boundary.
-- Confluence retains cross-branch product direction; CardForge's canonical repository docs retain branch-local context, architecture, integrations, operations, and risk. Link to the relevant authority rather than copying the full plan into both places.
+- The Drive product wiki retains cross-branch product direction; CardForge's canonical repository docs retain branch-local context, architecture, integrations, operations, and risk. Link to the relevant authority rather than copying the full plan into both places.
 
-Do not require an optional external tool for routine work with an established contract. If Confluence is unavailable for a substantial product change, use branch-local context, flag unchecked newer direction, and stop only the affected behavior when a material decision remains unresolved; do not invent it.
+Do not require an optional external tool for routine work with an established contract. If the Drive wiki is unavailable for a substantial product change, use branch-local context, flag unchecked newer direction, and stop only the affected behavior when a material decision remains unresolved; do not invent it.
 
 ## Living Truth Reconciliation
 
@@ -236,7 +236,7 @@ Ask: **What is now durably true about CardForge that a new agent must know witho
 
 Promote only verified durable truth into its existing canonical owner:
 
-- the relevant Confluence blueprint page for changed future direction or founder decisions;
+- the relevant Drive product Doc for changed future direction or founder decisions;
 - `docs/product-direction.md` for verified branch-local product meaning, interaction context, or placement;
 - `docs/architecture.md` for shipped ownership, identity, persistence, and architectural invariants;
 - `docs/integrations.md` for intentional provider seams and supported provider journeys;
