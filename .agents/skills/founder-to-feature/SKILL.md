@@ -11,11 +11,7 @@ Translate founder-level product intent into an implementation-ready behavioral c
 
 Cameron normally communicates through desired experience, analogy, frustration with current behavior, visual/use feedback, and short approvals. That is valid product input. Do not require him to specify state machines, persistence ownership, failure semantics, concurrency behavior, provider edge cases, or implementation structure when those can be derived from CardForge's current authorities.
 
-This skill is CardForge's **repo-local specialization** of the reusable Founder-to-Feature method. Cameron may also have a global/account-level version installed, but CardForge must not depend on it. When global and repo-local guidance differ, follow `AGENTS.md`, this repo skill, current CardForge code/provider state, and the canonical CardForge docs.
-
-This skill is a **pre-execution resolution gate**, not a second execution workflow. Once the feature is ready to build, hand the accepted contract to `.agents/skills/lean-repository-execution/SKILL.md`, which remains CardForge's sole execution workflow.
-
-Do not create a permanent feature-spec layer. Work inline by default. Durable truth belongs only in CardForge's existing canonical docs after the behavior is verified.
+This is a **pre-execution resolution gate**, not a second execution workflow. Once the feature is Ready, hand the accepted contract to `.agents/skills/lean-repository-execution/SKILL.md`. Work inline; no feature-spec files.
 
 ## When to use it
 
@@ -35,25 +31,13 @@ Routine copy, styling, docs, narrow visual polish, contained bug fixes with an a
 
 Treat Cameron's product language as the source of desired outcome, not as an incomplete engineering ticket.
 
-Examples of valid founder input include:
-
-- “Drive should feel like another location.”
-- “Signing in should just keep what I was doing.”
-- “Campaigns should feel more like sets than folders.”
-- “This asks me to resume too often.”
-
-The agent owns the work of deriving the technical and behavioral consequences that follow from established CardForge truth.
+Valid founder input looks like “Drive should feel like another location” or “This asks me to resume too often.” The agent owns the work of deriving the technical and behavioral consequences that follow from established CardForge truth.
 
 Do not ask Cameron to decide an engineering consequence that is already implied by current product or architecture rules. Escalate only a **founder decision**: a choice that would materially change product philosophy, user expectation, ownership, identity, permission, destructive behavior, or another durable rule and cannot be resolved from current authority.
 
-An initial configurable default, save scheduler, revision engine, file schema, or migration mechanism is not automatically a founder decision. Derive it from the agreed interaction and existing native lifecycle. Identify the proper Owner's defaults/policies, the user's preferences, work-specific choices, and non-overridable constraints; do not replace those controls with a hard-coded preference or a new general configuration system. Bring back a question only when materially different user outcomes remain valid under current authority. Manual Save with optional autosave is the desired saving contract in Product Direction; automatic mechanics do not mean automatic saving or incoming Updates.
+An initial configurable default, save scheduler, revision engine, file schema, or migration mechanism is not automatically a founder decision. Derive it from the agreed interaction, the existing native lifecycle, and `AGENTS.md`'s configurable-choices rule. Bring back a question only when materially different user outcomes remain valid under current authority.
 
-A useful distinction:
-
-- **Founder decision:** “Should guest work merge into an account that already has work, or remain separate?”
-- **Engineering consequence:** “A failed Move must leave the source recoverable.”
-
-Resolve engineering consequences without pushing them back onto Cameron.
+A **founder decision** is “Should guest work merge into an account that already has work, or remain separate?” An **engineering consequence** is “A failed Move must leave the source recoverable”; resolve those without pushing them back onto Cameron.
 
 ## Modes
 
@@ -64,7 +48,7 @@ Use Explore when Cameron is brainstorming, comparing approaches, reacting to UX,
 In Explore:
 
 - reason about the experience and consequences;
-- compare the relevant Drive product direction, branch-local Product Direction, and current Architecture; surface conflicts rather than choosing one silently;
+- compare the relevant Drive product Doc, branch-local Product Direction, and current Architecture; surface conflicts rather than choosing one silently;
 - surface consequential choices and useful alternatives;
 - use prototypes, Product Design tooling, reference research, or flow audits when helpful;
 - **do not implement merely because an idea is promising.**
@@ -100,31 +84,13 @@ Implementation agents may choose local engineering details inside the contract, 
 
 ### 1. Orient to current truth once
 
-Follow `AGENTS.md` and `docs/architecture.md#where-work-lives`. Read only the affected slices of the canonical authorities:
-
-- [Drive product wiki](https://docs.google.com/document/d/1hNuPYfEKKx7BUSW5o08EGO5IStoCG-xoMlemAy6xTDM/edit) — cross-branch future direction, founder decisions, and unresolved product questions; its [version roadmap](https://docs.google.com/document/d/1t9ZTRQpCiTjS5BhgBAgYoWX-rM4sxePDt59WPYugFIg/edit) sets milestone targets, not shipped status;
-- `docs/product-direction.md` — branch-local product model, interaction context, and boundaries, not a second future roadmap;
-- `docs/architecture.md` — shipped ownership and invariants;
-- Development Intelligence — external current-topology evidence plus accepted machine semantic authority when available; CardForge does not store a second machine semantic checkpoint, and current source remains authoritative for implementation;
-- `docs/integrations.md` — provider seams;
-- `docs/operations.md` — release/operational truth;
-- `docs/risk-register.md` — unresolved known risk.
-
-Use current code and live provider state where they are authoritative. Git history is evidence, not current specification.
-
-Do not reconstruct a feature contract from old PR prose or historical audit reports when current truth answers the question.
+Follow `AGENTS.md` Orientation: read only the affected slices of the Drive product Docs and the canonical repository owners it lists. Current code and live provider state win where authoritative; do not reconstruct a contract from old PR prose or audit reports.
 
 ### 2. Prove ownership before adding state
 
 For every new or changed datum, identify its canonical owner before implementation.
 
-State explicitly whether each additional representation is:
-
-- the authority;
-- a projection;
-- an ephemeral working value;
-- a provider-owned value;
-- a cache that can be rebuilt.
+State whether each additional representation is the authority, a projection, an ephemeral working value, a provider-owned value, or a rebuildable cache.
 
 Do not add a second persistent owner merely because it makes one implementation path easier.
 
@@ -134,36 +100,19 @@ Before proposing a new store, registry, queue, sync layer, route protocol, abstr
 
 Convert desired experience into rules that survive implementation choices.
 
-Prefer statements such as:
-
-- work identity does not change merely because storage location changes;
-- a provider outage is not equivalent to an empty collection;
-- Copy creates independent identity while Open does not;
-- destructive source removal happens only after verified destination persistence;
-- authored work remains unchanged or recoverable after a boundary failure.
+Prefer statements such as: work identity does not change merely because storage location changes; a provider outage is not an empty collection; Copy creates independent identity while Open does not; destructive source removal happens only after verified destination persistence; authored work remains unchanged or recoverable after a boundary failure.
 
 Do not encode implementation structure as an invariant unless that structure is itself an established architectural rule.
 
 ### 4. Model relevant transitions
 
-Consider the states that can change the user's expectation, including where relevant:
+Consider the states that can change the user's expectation, where relevant:
 
-- first use and existing use;
-- guest → new account;
-- guest → existing account;
-- sign out → same account;
-- account A → account B;
-- first provider connection;
-- same-account reconnect;
-- different-account reconnect;
-- provider unavailable, offline, rate-limited, or timed out;
-- permission revoked or resource missing;
-- clean work vs dirty local edits;
-- reload, restart, navigation away, cancel, and retry;
-- stale revision or concurrent edit;
-- multi-tab or multi-client interaction;
+- first vs existing use; guest → new account; guest → existing account; sign out → same account; account A → account B;
+- first provider connection; same-account and different-account reconnect; provider unavailable, offline, rate-limited or timed out; permission revoked or resource missing;
+- clean vs dirty local edits; reload, restart, navigation away, cancel and retry; stale revision, concurrent edit, multi-tab or multi-client;
 - partial success where a remote mutation succeeds but the response fails;
-- desktop, narrow desktop, mobile, keyboard, pointer, and touch when the interaction model is affected.
+- desktop, narrow desktop, mobile, keyboard, pointer and touch when the interaction model is affected.
 
 Do not manufacture impossible branches. Apply only states supported by a real persistence, I/O, provider, permission, trust, concurrency, validation, navigation, or enforced-limit boundary.
 
@@ -173,31 +122,19 @@ Try to break the proposed behavior from the outside.
 
 For Product or High-risk work, generate at least ten materially different counterexamples across the relevant state transitions. For smaller feature work, cover every meaningful boundary even if fewer examples are necessary.
 
-Counterexamples should test assumptions such as:
-
-- “What if the remote write succeeded but CardForge timed out?”
-- “What if this account already contains durable work?”
-- “What if permission disappears after the object was opened?”
-- “What if another tab saves before this one?”
-- “What if the user retries the same action?”
+Test assumptions such as “What if the remote write succeeded but CardForge timed out?”, “What if this account already contains durable work?”, “What if permission disappears after the object was opened?”, “What if another tab saves first?” and “What if the user retries?”
 
 A counterexample is useful only if it could change the contract, acceptance criteria, or implementation safety. Do not generate edge-case theater.
 
 ### 6. Define black-box acceptance
 
-Acceptance criteria must describe observable creator behavior rather than internal function names, source strings, import locations, or implementation snapshots.
-
-Include normal use, recovery, and the highest-risk relevant transitions.
-
-A person or independent agent should be able to evaluate the criteria without knowing how the feature was implemented.
+Acceptance criteria describe observable creator behavior, not function names, source strings, import locations or implementation snapshots. Include normal use, recovery and the highest-risk transitions, so a person or independent agent can evaluate them without knowing the implementation.
 
 ### 7. Freeze semantics before parallel implementation
 
 Do not parallelize implementation while two agents could still make different valid decisions about identity, ownership, persistence, permissions, destructive behavior, failure meaning, or user-visible transition rules.
 
-Parallel work is appropriate after semantic freeze when tasks have independent owners and share the same accepted contract.
-
-Parallel investigation is acceptable before freeze when agents are collecting independent evidence rather than implementing competing interpretations.
+After freeze, parallel work fits tasks with independent owners sharing the accepted contract. Before freeze, parallel investigation is fine when agents collect independent evidence rather than implement competing interpretations.
 
 ## Definition of Ready
 
@@ -217,16 +154,9 @@ A substantial feature is Ready only when:
 
 If these are not true, stay in Resolve. Do not use implementation as the mechanism for discovering basic product semantics.
 
-## Optional specialist tools
+## Optional tools
 
-Specialist tools may strengthen a phase but never become CardForge's source of truth.
-
-- **Product Design** can help during Explore or adversarial UX review.
-- **Linear** can receive the resolved contract and split it into implementation work after semantic freeze.
-- **GitHub** remains the code/history surface and implementation review boundary.
-- The Drive product wiki retains cross-branch product direction; CardForge's canonical repository docs retain branch-local context, architecture, integrations, operations, and risk. Link to the relevant authority rather than copying the full plan into both places.
-
-Do not require an optional external tool for routine work with an established contract. If the Drive wiki is unavailable for a substantial product change, use branch-local context, flag unchecked newer direction, and stop only the affected behavior when a material decision remains unresolved; do not invent it.
+Product Design, prototypes, reference research or a task tracker may strengthen a phase but never become a source of truth, and routine work with an established contract needs none of them. If the Drive Docs are unavailable for a substantial product change, use branch-local context, flag unchecked newer direction, and stop only the affected behavior when a material decision remains unresolved.
 
 ## Living Truth Reconciliation
 
@@ -234,17 +164,7 @@ After accepted behavior is implemented and verified, reconcile what was learned 
 
 Ask: **What is now durably true about CardForge that a new agent must know without reading this PR?**
 
-Promote only verified durable truth into its existing canonical owner:
-
-- the relevant Drive product Doc for changed future direction or founder decisions;
-- `docs/product-direction.md` for verified branch-local product meaning, interaction context, or placement;
-- `docs/architecture.md` for shipped ownership, identity, persistence, and architectural invariants;
-- `docs/integrations.md` for intentional provider seams and supported provider journeys;
-- `docs/operations.md` for durable operational/release procedure;
-- `docs/risk-register.md` for unresolved material risk;
-- `AGENTS.md` only for repository-wide agent behavior that truly applies across objectives.
-
-Development Intelligence and the generated CardForge wiki are derived structural evidence, not authored destinations for product doctrine. Do not encode desired placement or future intent into repository-intelligence metadata; update the existing product/architecture authority, then let generated tools observe the resulting repository. Check an index's revision before using it to reason about Preview.
+Promote only verified durable truth into the existing owner `AGENTS.md` names for it (the relevant Drive Doc for changed direction or founder decisions; a canonical repository doc for implementation truth; `AGENTS.md` itself only for repository-wide agent behavior). Development Intelligence and DeepWiki are derived evidence, never destinations for product doctrine.
 
 Use **promote, consolidate, replace**:
 
@@ -254,27 +174,10 @@ Use **promote, consolidate, replace**:
 4. do not preserve temporary alternatives, implementation diaries, audit reports, rejected approaches, or feature-specific reasoning as permanent doctrine;
 5. do not create a new permanent document when an existing authority can own the information.
 
-Git history preserves archaeology. Living documentation must describe current truth.
-
-A completed feature should pass this comprehension test:
-
-> Could a fresh agent understand why CardForge now behaves this way from `AGENTS.md`, the routed code, and the canonical living docs without reading the feature's development history?
-
-If not, reconcile the missing durable truth before completion.
-
-If no durable rule changed, make no documentation change merely to prove the reconciliation step happened.
+Comprehension test: could a fresh agent understand why CardForge now behaves this way from `AGENTS.md`, the routed code and the canonical docs, without the feature's history? If not, reconcile before completion. If no durable rule changed, make no documentation change just to prove the step happened.
 
 ## Completion handoff
 
 The lean execution workflow owns implementation, verification, Preview review, PR discipline, and merge boundaries.
 
-When reporting completion, distinguish:
-
-- the accepted outcome;
-- the canonical owners affected;
-- the important invariants proven;
-- verification evidence;
-- durable living-truth changes, if any;
-- unresolved product decisions or risks.
-
-Do not call a feature complete merely because code and tests are green. Completion means the accepted creator behavior is proven and CardForge's living truth still describes the system accurately.
+Completion reports distinguish the accepted outcome, canonical owners affected, invariants proven, verification evidence, durable truth changes, and unresolved decisions or risks. Do not call a feature complete merely because code and tests are green. Completion means the accepted creator behavior is proven and CardForge's living truth still describes the system accurately.
