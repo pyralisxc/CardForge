@@ -1,6 +1,6 @@
 # CardForge Product Direction
 
-Branch-local product context for the revision containing this file. Cross-version direction lives in the [Google Drive product wiki](https://drive.google.com/file/d/1NSS0PQHyjsM18-kHEyTbWdaM6_QH1OXG/view); this document keeps only what the repository uniquely owns, and points at Drive for everything else. It is not a second roadmap, a second UX protocol, or a status ledger.
+Branch-local product context for the revision containing this file. Cross-version direction lives in the [Google Drive product wiki](https://docs.google.com/document/d/1hNuPYfEKKx7BUSW5o08EGO5IStoCG-xoMlemAy6xTDM/edit); this document keeps only what the repository uniquely owns, and points at Drive for everything else. It is not a second roadmap, a second UX protocol, or a status ledger.
 
 The Drive wiki records an explicit instruction: the prior branch document remains a source of prior direction and must not be erased by omission. Anything this revision previously decided that Drive has since changed is named under [Reconciliation](#reconciliation) rather than quietly dropped.
 
@@ -8,11 +8,11 @@ The Drive wiki records an explicit instruction: the prior branch document remain
 
 | Question | Owner |
 | --- | --- |
-| Product outcome, product shape, delivery slices, Marketplace, credits, Pipeline policy | [Product and Direction](https://drive.google.com/file/d/13cEScZjOKqvdjmasvwe3y8z_BWP-RnrF/view) |
-| Surface geography, authority projection, placement rules, shared state language, Desk and Library parity | [Experience, Surfaces and Authority](https://drive.google.com/file/d/1dfufpYGOjjkv0ioCXgv0mztwmi3aenCh/view) |
-| Proposed fact and operation authority, transitions, cross-boundary recovery | [Technical Contracts](https://drive.google.com/file/d/1Ks0cCvd8Bg4P1MpUKPMPckkJY2g2O2Kn/view) |
-| Save, reopen, recovery and optional Update behaviour | [Studio and Sets](https://drive.google.com/file/d/1JhvMCB-bTRrDQBZyRfEIFy-94CmNX_bm/view) |
-| Milestones and version targets | [Version Roadmap](https://drive.google.com/file/d/149L5wVHbkQDKDF5Ysb8X3AfrKXHiWCFe/view) |
+| Product outcome, product shape, delivery slices, Marketplace, credits, Pipeline policy | [Product and Direction](https://docs.google.com/document/d/15MtwKLVp6x5qd4FhrnL_kIPJVowZtgsOr_qsX9hK4AA/edit) |
+| Surface geography, authority projection, placement rules, shared state language, Desk and Library parity | [Experience and Walkthroughs](https://docs.google.com/document/d/1x7BRAfBUTlUUg6A1YhvhMBNquEpS4gtsYsSzmxMwKB4/edit) |
+| Proposed fact and operation authority, transitions, cross-boundary recovery | [Technical Contracts](https://docs.google.com/document/d/1C2Jtk6R-OqRrzEo61l14RqFt_DLxt-twjd5khuIXn2g/edit) |
+| Save, reopen, recovery and optional Update behaviour | [Studio and Sets](https://docs.google.com/document/d/1s012XQmDTSFos4jDxQ_H7D7ORg5p96TPw4GrZdtkz4Y/edit) |
+| Milestones and version targets | [Version Roadmap](https://docs.google.com/document/d/1t9ZTRQpCiTjS5BhgBAgYoWX-rM4sxePDt59WPYugFIg/edit) |
 | What this revision actually implements | [architecture.md](architecture.md) |
 | Procedures, provider setup and recovery steps | [operations.md](operations.md) |
 | Accepted risks and the walls we design against | [risk-register.md](risk-register.md), [constraints](architecture.md#constraints-we-design-against) |
@@ -62,8 +62,8 @@ Two prior decisions in this document were superseded by Drive, and are named her
 
 ## Open product questions
 
-Owned by [Evidence and Open Work](https://drive.google.com/file/d/1InWmC39Eu5scK1VAXkxmV1SRORGcAEdO/view) and the topic pages it links. Do not maintain another open-question list here.
+Open questions are the [?] items in the Drive topic Docs listed on [START-HERE](https://docs.google.com/document/d/1hNuPYfEKKx7BUSW5o08EGO5IStoCG-xoMlemAy6xTDM/edit). Do not maintain another open-question list here.
 
 ## Historical provenance
 
-The Drive migration replaced the authority of the earlier Confluence sources. These links are retained only as provenance and are not authoritative: [blueprint](https://pyralisholdings.atlassian.net/wiki/spaces/PYPH/pages/590018), [roadmap](https://pyralisholdings.atlassian.net/wiki/spaces/PYPH/pages/1966082), [Product and Direction](https://pyralisholdings.atlassian.net/wiki/spaces/PYPH/pages/917505), [Experience, Surfaces and Authority](https://pyralisholdings.atlassian.net/wiki/spaces/PYPH/pages/2785295), [Studio and Sets](https://pyralisholdings.atlassian.net/wiki/spaces/PYPH/pages/622613), [Technical Contracts](https://pyralisholdings.atlassian.net/wiki/spaces/PYPH/pages/917545), [Delivery and Verification](https://pyralisholdings.atlassian.net/wiki/spaces/PYPH/pages/983041).
+The Drive migration replaced the authority of the earlier Confluence sources. These links are retained only as provenance and are not authoritative: [blueprint](https://pyralisholdings.atlassian.net/wiki/spaces/PYPH/pages/590018), [roadmap](https://pyralisholdings.atlassian.net/wiki/spaces/PYPH/pages/1966082), [Product and Direction](https://pyralisholdings.atlassian.net/wiki/spaces/PYPH/pages/917505), [Experience and Walkthroughs](https://pyralisholdings.atlassian.net/wiki/spaces/PYPH/pages/2785295), [Studio and Sets](https://pyralisholdings.atlassian.net/wiki/spaces/PYPH/pages/622613), [Technical Contracts](https://pyralisholdings.atlassian.net/wiki/spaces/PYPH/pages/917545), [Delivery and Verification](https://pyralisholdings.atlassian.net/wiki/spaces/PYPH/pages/983041).
