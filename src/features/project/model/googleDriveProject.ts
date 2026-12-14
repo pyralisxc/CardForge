@@ -68,10 +68,20 @@ export const getGoogleDriveAccessLevel = (
  * through drive.google.com that Google typed as zip or binary. The package
  * decoder stays authoritative before anything is opened for editing.
  */
-export const isCardForgeDriveProjectFile = (file: { mimeType?: string | null; name?: string | null }): boolean => (
-  file.mimeType === GOOGLE_DRIVE_PROJECT_MIME_TYPE
-  || (typeof file.name === 'string' && file.name.trim().toLowerCase().endsWith(GOOGLE_DRIVE_PROJECT_FILE_EXTENSION))
-);
+/** Types Google may give a `.cardforge` file uploaded outside CardForge. */
+export const GOOGLE_DRIVE_PROJECT_ALIAS_MIME_TYPES: readonly string[] = [
+  'application/zip',
+  'application/x-zip-compressed',
+  'application/octet-stream',
+];
+
+export const isCardForgeDriveProjectFile = (file: { mimeType?: string | null; name?: string | null }): boolean => {
+  const mimeType = file.mimeType?.trim().toLowerCase() ?? '';
+  if (mimeType === GOOGLE_DRIVE_PROJECT_MIME_TYPE) return true;
+  return GOOGLE_DRIVE_PROJECT_ALIAS_MIME_TYPES.includes(mimeType)
+    && typeof file.name === 'string'
+    && file.name.trim().toLowerCase().endsWith(GOOGLE_DRIVE_PROJECT_FILE_EXTENSION);
+};
 
 export interface GoogleDriveProjectConnectionSummary {
   provider: typeof GOOGLE_DRIVE_PROJECT_PROVIDER;
@@ -141,8 +151,6 @@ export interface GoogleDrivePickerConfiguration {
   contributorKey: string;
   appId: string;
   initialFolderId: string | null;
-  /** Full access browses with CardForge's own Drive browser instead of Google's Picker. */
-  accessLevel?: GoogleDriveAccessLevel;
 }
 
 /** Where CardForge's own Drive browser is looking. */

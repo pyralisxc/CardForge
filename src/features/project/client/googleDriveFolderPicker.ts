@@ -10,6 +10,7 @@ import {
 } from '../model/googleDriveProject';
 import { PROJECT_LIBRARY_CHANGE_EVENT } from './assets';
 import { disconnectGoogleDriveProjectBinding } from './googleDriveProjectTransfer';
+import { loadGoogleDriveConnection } from './googleDriveConnect';
 import { pickGoogleDriveItems } from './googleDrivePicker';
 
 const notifyProjectLibraryChanged = () => {
@@ -89,4 +90,21 @@ export const createGoogleDriveProjectFolder = async (name: string): Promise<Goog
   const created = await response.json() as GoogleDriveFolderSelection;
   await finishDestinationChange();
   return created;
+};
+
+/**
+ * Choose the Sets folder from a prompt outside Locations. Narrow links then
+ * offer the same "pick Sets already in it" step Locations does, because
+ * drive.file can't see a folder's existing files until they are picked.
+ */
+export const chooseGoogleDriveFolderForSets = async (): Promise<{
+  folder: GoogleDriveFolderSelection;
+  existingAdded: number | null;
+} | null> => {
+  const folder = await chooseGoogleDriveProjectFolder();
+  if (!folder) return null;
+  const connection = await loadGoogleDriveConnection().catch(() => null);
+  if (connection?.accessLevel === 'full') return { folder, existingAdded: null };
+  const existingAdded = await authorizeExistingGoogleDriveProjects(folder.id).catch(() => null);
+  return { folder, existingAdded };
 };

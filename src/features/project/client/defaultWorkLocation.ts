@@ -4,6 +4,7 @@ import type { ProjectDocumentV1 } from '../model/projectDocument';
 import type { GoogleDriveProjectConnectionSummary } from '../model/googleDriveProject';
 import { DEFAULT_WORK_LOCATION_PREFERENCE } from '../model/workLocations';
 import { readProjectPreference } from '../persistence/preferences';
+import { loadGoogleDriveConnection } from './googleDriveConnect';
 import { saveCardSetToGoogleDrive } from './googleDriveProjectTransfer';
 import { saveNewSetToDefaultHome } from './localProjectFolder';
 
@@ -34,7 +35,9 @@ export const saveNewSetToDefaultLocation = async ({
 }): Promise<SaveNewSetToDefaultLocationResult> => {
   const preference = await readProjectPreference<unknown>(DEFAULT_WORK_LOCATION_PREFERENCE).catch(() => null);
   if (preference === 'google-drive') {
-    if (!isDriveReady(driveConnection)) {
+    // The page may still be loading the link; read it rather than guess.
+    const connection = driveConnection ?? await loadGoogleDriveConnection().catch(() => null);
+    if (!isDriveReady(connection)) {
       return { saved: false, reason: 'drive-unavailable', message: 'Google Drive needs attention in Locations before new Sets can save there.' };
     }
     try {

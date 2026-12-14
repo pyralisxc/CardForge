@@ -33,7 +33,8 @@ export const GOOGLE_DRIVE_LIST_PAGE_SIZE = 100;
 export type ProjectStorageProviderErrorCode =
   | 'google_drive_disconnect_unconfirmed'
   | 'google_drive_offline_access_missing'
-  | 'google_drive_scope_missing';
+  | 'google_drive_scope_missing'
+  | 'google_drive_account_mismatch';
 
 export class ProjectStorageProviderError extends Error {
   status: number;
@@ -393,6 +394,18 @@ export const connectGoogleDriveProjectStorage = async ({
   const displayName = userInfo.email?.trim() || userInfo.name?.trim() || 'Google Drive';
   if (!externalAccountId) {
     throw new ProjectStorageProviderError('Google did not return a stable account identifier.', 401, { kind: 'authentication' });
+  }
+  const existing = await getConnectionRow(ownerUserId);
+  if (existing && existing.external_account_id !== externalAccountId) {
+    // One link per CardForge account for now. Replacing it here would drop the
+    // project folder and strand every Set saved through the linked account,
+    // so a switch goes through disconnect, with its review and receipt.
+    const linked = existing.display_name || 'another Google account';
+    throw new ProjectStorageProviderError(
+      `CardForge is linked to ${linked}, and Google's screen picked ${displayName}. Nothing changed. To use ${displayName} instead, disconnect ${linked} in Library → Locations first.`,
+      409,
+      { kind: 'conflict', code: 'google_drive_account_mismatch' },
+    );
   }
   const refreshToken = tokens.refresh_token?.trim();
   if (!refreshToken) {

@@ -411,6 +411,10 @@ Use the current Google Auth Platform surfaces deliberately:
 
 The setting is also a runtime guard. If Google returns, or a stored connection records, any `https://www.googleapis.com/auth/drive*` scope the environment does not allow (for example `drive` where the setting is unset, or `drive.appdata` anywhere), CardForge refuses to use or store that connection and tells the owner to align the Google client with the environment's setting. A link made with `drive.file` keeps working after an environment allows full access; Locations offers "Allow CardForge to browse all of Drive" to upgrade it with one Google screen.
 
+Each CardForge account links one Google account. Connecting never replaces it: if Google's screen returns a different account than the one linked, the callback saves nothing and says so, and switching goes through Disconnect (with its review and receipt) first.
+
+Google's Picker needs an access token held in the browser, so the Picker configuration route serves only `drive.file` links. A full-access token never leaves the server; full links browse through `/api/project-sources/google-drive/browse`.
+
 Connecting takes one Google screen: the account is preselected (`login_hint`, from the Google sign-in or the linked account), and consent is not forced after the first grant. If Google returns a grant without offline access, the callback retries once with the consent screen. Cancelling on Google's screen returns `storage=google-drive-cancelled` with plain copy, never `access_denied`.
 
 ### Drive "Open with"
@@ -422,7 +426,7 @@ Needs `CARDFORGE_GOOGLE_DRIVE_OPEN_WITH=on` and the Drive UI integration in the 
 - **Default file extensions** — `cardforge`. **Default MIME types** — `application/vnd.cardforge.project+zip`.
 - **Creating files / Importing** — off. **Shared drives support** — on.
 
-The Open URL treats every open as a sign-in: signed-out people sign in first; a CardForge account whose linked Google account differs from Drive's `userId` (or has none) connects that account once, then the Desk opens the Set and saves go back to the same file. A second mismatch stops with a notice instead of looping.
+The Open URL treats every open as a sign-in: signed-out people sign in first; a CardForge account with no Drive link, or a link Google no longer accepts, connects Drive's `userId` account once; then the Desk opens the Set and saves go back to the same file. A file from a Google account other than the linked one stops with a notice and changes nothing.
 
 ### OAuth Web application client
 
@@ -577,7 +581,7 @@ After deployment:
 14. Disconnect Google Drive and confirm project files remain in Drive while CardForge revokes/deletes only its connection state. Separately remove one Drive project from CardForge and confirm the provider file moves to recoverable Google Drive Trash rather than being permanently deleted.
 15. Repeat the file/folder path with a file explicitly authorized by another collaborator and with a read-only role; CardForge must preserve the provider's actual capability instead of inferring write access from folder membership.
 16. Run the overlapping-write acceptance separately before claiming simultaneous external-write safety: session A reads/preflights, session B writes, then session A attempts its write. Keep source-deleting Drive Move disabled until that race has a proven safe outcome.
-17. Reconnect the **same Google account** after selecting a non-default personal/shared project folder. Confirm CardForge verifies and preserves that exact folder id. A first-time connection or genuinely different Google account must remain connected with no project folder selected until the creator explicitly chooses an existing folder or creates a new one. If a previously selected folder is no longer authorized or available, retain that destination as needing attention until the user explicitly chooses another folder.
+17. Reconnect the **same Google account** after selecting a non-default personal/shared project folder. Confirm CardForge verifies and preserves that exact folder id. A first-time connection must remain connected with no project folder selected until the creator explicitly chooses an existing folder or creates a new one. Choosing a different Google account on Google's screen while another is linked must save nothing and leave the existing link and folder as they were. If a previously selected folder is no longer authorized or available, retain that destination as needing attention until the user explicitly chooses another folder.
 18. For a link-shared folder whose Picker result includes a `resourceKey`, select it, reload the page, close/reopen the browser, reconnect the same Google account, list existing CardForge projects, and save a new Set into the folder. Every later folder-referencing request must continue to work from the persisted resource key; success only during the initial Picker callback is not sufficient acceptance.
 19. Share one writable project folder with a second Google account. On the second account, choose that same shared folder and explicitly authorize the existing `.cardforge` file through Picker; do not broaden the Drive scope.
 20. Open the same Set in both accounts with clean browser copies. Save from account A and confirm account B refreshes the newer saved revision within the 30-second active-file window; returning focus to B should trigger the check immediately.

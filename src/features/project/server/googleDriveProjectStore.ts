@@ -7,6 +7,7 @@ import {
 import {
   GOOGLE_DRIVE_PROJECT_MIME_TYPE,
   GOOGLE_DRIVE_PROJECT_PROVIDER,
+  GOOGLE_DRIVE_PROJECT_ALIAS_MIME_TYPES,
   isCardForgeDriveProjectFile,
   isGoogleDriveFileId,
   createGoogleDriveProviderRevision,
@@ -52,9 +53,7 @@ import {
 /** Sets CardForge wrote, plus `.cardforge` uploads Google typed as zip or binary (filtered by name after listing). */
 const GOOGLE_DRIVE_PROJECT_LISTING_MIME_QUERY = [
   GOOGLE_DRIVE_PROJECT_MIME_TYPE,
-  'application/zip',
-  'application/x-zip-compressed',
-  'application/octet-stream',
+  ...GOOGLE_DRIVE_PROJECT_ALIAS_MIME_TYPES,
 ].map((mimeType) => `mimeType = '${mimeType}'`).join(' or ');
 
 const normalizeDriveProjectName = (value: string): string => {

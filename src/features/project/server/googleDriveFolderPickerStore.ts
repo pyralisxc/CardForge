@@ -239,6 +239,14 @@ export const getGoogleDrivePickerConfiguration = async (
   ownerUserId: string,
 ): Promise<GoogleDrivePickerConfiguration> => {
   const row = await getPickerConnection(ownerUserId);
+  if (getGoogleDriveAccessLevel(row.granted_scopes, getGoogleDriveScopePolicy()) === 'full') {
+    // Google's Picker needs a browser-held access token. A full-Drive token
+    // never leaves the server; full links browse through CardForge instead.
+    throw new ProjectStorageProviderError('This Drive link browses through CardForge rather than Google’s file chooser.', 409, {
+      kind: 'conflict',
+      nextAction: 'Reload the page and choose from Drive again.',
+    });
+  }
   const accessToken = await refreshPickerAccessToken(row);
   const picker = requirePickerEnvironment();
   return {
@@ -246,7 +254,6 @@ export const getGoogleDrivePickerConfiguration = async (
     contributorKey: picker.contributorKey,
     appId: picker.appId,
     initialFolderId: row.root_folder_id && isGoogleDriveFileId(row.root_folder_id) ? row.root_folder_id : null,
-    accessLevel: getGoogleDriveAccessLevel(row.granted_scopes, getGoogleDriveScopePolicy()),
   };
 };
 

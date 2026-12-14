@@ -6,6 +6,7 @@ import {
   trackProviderBoundaryFailure,
 } from '@/features/analytics/client/tracking';
 import type { GoogleDrivePickerConfiguration } from '../model/googleDriveProject';
+import { loadGoogleDriveConnection } from './googleDriveConnect';
 
 const GOOGLE_PICKER_SCRIPT_SRC = 'https://apis.google.com/js/api.js';
 
@@ -147,20 +148,20 @@ export const pickGoogleDriveItems = async ({
   multiselect = false,
   initialFolderId,
 }: GoogleDrivePickerRequest): Promise<GoogleDrivePickerItem[] | null> => {
+  // One Drive connection: what it may reach decides how it is browsed. Full
+  // access uses CardForge's own browser, so its token stays on the server;
+  // narrow access needs Google's Picker, because picking is what grants
+  // CardForge each file.
+  const connection = await loadGoogleDriveConnection();
+  if (connection.accessLevel === 'full') {
+    const { browseGoogleDriveWithCardForge } = await import('./googleDriveBrowser');
+    return await browseGoogleDriveWithCardForge({ title, mimeTypes, includeFolders, selectFolders, multiselect, initialFolderId });
+  }
   const pickerLoad = loadPickerLibrary().catch((error: unknown) => {
     trackProviderBoundaryFailure('google_drive', 'picker_load');
     throw error;
   });
-  // Settle the load in the background so a full-access browse never reports it as unhandled.
-  pickerLoad.catch(() => undefined);
   const config = await loadGoogleDrivePickerConfiguration();
-  // One Drive connection: what it may reach decides how it is browsed. Full
-  // access uses CardForge's own browser; narrow access needs Google's Picker,
-  // because picking is what grants CardForge each file.
-  if (config.accessLevel === 'full') {
-    const { browseGoogleDriveWithCardForge } = await import('./googleDriveBrowser');
-    return await browseGoogleDriveWithCardForge({ title, mimeTypes, includeFolders, selectFolders, multiselect, initialFolderId });
-  }
   const picker = await pickerLoad;
 
   return await new Promise<GoogleDrivePickerItem[] | null>((resolve, reject) => {

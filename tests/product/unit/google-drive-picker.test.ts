@@ -60,12 +60,16 @@ describe('Google Drive Picker browser bridge', () => {
         },
       },
     });
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({
-      accessToken: 'drive-access-token',
-      contributorKey: 'restricted-picker-key',
-      appId: '1234567890',
-      initialFolderId: null,
-    })));
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => (
+      String(input).includes('connection=1')
+        ? Response.json({ connected: true, accessLevel: 'file' })
+        : Response.json({
+          accessToken: 'drive-access-token',
+          contributorKey: 'restricted-picker-key',
+          appId: '1234567890',
+          initialFolderId: null,
+        })
+    )));
     return builder;
   };
 

@@ -7,7 +7,7 @@ import { Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/use-toast';
 
-import { chooseGoogleDriveProjectFolder, createGoogleDriveProjectFolder } from '../client/googleDriveFolderPicker';
+import { chooseGoogleDriveFolderForSets, createGoogleDriveProjectFolder } from '../client/googleDriveFolderPicker';
 import {
   createGoogleDriveConnectHref,
   createSignInHref,
@@ -78,8 +78,8 @@ function SignedInGoogleDriveSaveOffer({ driveLinked, driveNeedsReconnect, linked
           }}>{busy === 'create' ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}Make a CardForge folder</Button>
           <Button type="button" size="sm" variant="outline" disabled={busy !== null} onClick={() => {
             setBusy('choose');
-            void chooseGoogleDriveProjectFolder()
-              .then((folder) => { if (folder) finish(`Sets will go in “${folder.name}”`); })
+            void chooseGoogleDriveFolderForSets()
+              .then((chosen) => { if (chosen) finish(`Sets will go in “${chosen.folder.name}”`); })
               .catch((error: unknown) => toast({ title: 'Drive folder was not chosen', description: error instanceof Error ? error.message : 'Try again from Locations.', variant: 'destructive' }))
               .finally(() => setBusy(null));
           }}>{busy === 'choose' ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}Choose a folder</Button>

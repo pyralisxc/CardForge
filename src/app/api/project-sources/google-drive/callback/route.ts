@@ -43,6 +43,7 @@ const accountRedirect = (status: 'connected' | 'cancelled' | 'error', returnTo: 
   if (message) url.searchParams.set('message', message.slice(0, 240));
   const response = NextResponse.redirect(url);
   clearCookie(response, 'cardforge_google_drive_consent_retry');
+  clearCookie(response, 'cardforge_google_drive_login_hint');
   response.cookies.set('cardforge_google_drive_oauth_state', '', {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
@@ -78,6 +79,7 @@ export async function GET(request: Request) {
   const expectedOwner = cookieStore.get('cardforge_google_drive_owner')?.value ?? '';
   const returnTo = cookieStore.get('cardforge_google_drive_return_to')?.value;
   const consentRetried = cookieStore.get('cardforge_google_drive_consent_retry')?.value === '1';
+  const loginHint = cookieStore.get('cardforge_google_drive_login_hint')?.value ?? '';
   if (providerError) {
     if (providerError !== 'access_denied') console.warn('Google Drive authorization returned an error:', providerError, providerErrorDescription);
     const described = describeProviderError(providerError);
@@ -99,8 +101,12 @@ export async function GET(request: Request) {
       // Google returns a refresh token only from a consent screen. Ask once more with consent shown.
       const retry = new URL('/api/project-sources/google-drive/connect', getPublicAppUrl());
       retry.searchParams.set('consent', '1');
+      if (loginHint) retry.searchParams.set('hint', loginHint);
       retry.searchParams.set('returnTo', getSafeLocalReturnPath(returnTo, '/account?section=library&tool=locations'));
       return NextResponse.redirect(retry);
+    }
+    if (error instanceof ProjectStorageProviderError && error.code === 'google_drive_account_mismatch') {
+      return accountRedirect('error', returnTo, error.message);
     }
     if (error instanceof ProjectStorageProviderError && error.code === 'google_drive_scope_missing') {
       return accountRedirect('error', returnTo, `Google Drive wasn't connected because Drive access was left unticked on Google's screen. ${UNCHANGED}`);

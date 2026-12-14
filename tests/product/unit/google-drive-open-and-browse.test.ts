@@ -1,9 +1,31 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { readDriveOpenState } from '@/features/project/model/googleDriveOpen';
+import { isCardForgeDriveProjectFile } from '@/features/project/model/googleDriveProject';
+import { getGoogleDriveScopePolicy } from '@/features/project/server/googleDriveAccessPolicy';
 import { normalizeBrowseMimeTypes } from '@/features/project/server/googleDriveBrowseStore';
 
 describe('Google Drive "Open with" and full-access browsing boundaries', () => {
+  afterEach(() => { vi.unstubAllEnvs(); });
+
+  it('asks for full Drive only where the environment says so exactly, and stays narrow otherwise', () => {
+    vi.stubEnv('CARDFORGE_GOOGLE_DRIVE_ACCESS', '');
+    vi.stubEnv('CARDFORGE_GOOGLE_DRIVE_OPEN_WITH', '');
+    expect(getGoogleDriveScopePolicy()).toMatchObject({ allowFull: false, openWith: false });
+    vi.stubEnv('CARDFORGE_GOOGLE_DRIVE_ACCESS', 'fully');
+    expect(getGoogleDriveScopePolicy()).toMatchObject({ allowFull: false });
+    vi.stubEnv('CARDFORGE_GOOGLE_DRIVE_ACCESS', 'FULL');
+    vi.stubEnv('CARDFORGE_GOOGLE_DRIVE_OPEN_WITH', 'on');
+    expect(getGoogleDriveScopePolicy()).toMatchObject({ allowFull: true, openWith: true });
+  });
+
+  it('treats a file as a Set only by CardForge\'s type, or a .cardforge name on a zip or binary upload', () => {
+    expect(isCardForgeDriveProjectFile({ mimeType: 'application/vnd.cardforge.project+zip', name: 'Deck' })).toBe(true);
+    expect(isCardForgeDriveProjectFile({ mimeType: 'application/zip', name: 'Deck.cardforge' })).toBe(true);
+    expect(isCardForgeDriveProjectFile({ mimeType: 'application/vnd.google-apps.document', name: 'Deck.cardforge' })).toBe(false);
+    expect(isCardForgeDriveProjectFile({ mimeType: 'application/zip', name: 'Deck.zip' })).toBe(false);
+  });
+
   it('reads only an open action for a valid Drive file id, with the Google user when present', () => {
     expect(readDriveOpenState(JSON.stringify({ ids: ['1AbCdEfGhIjKlMn'], action: 'open', userId: '1234567890' })))
       .toEqual({ fileId: '1AbCdEfGhIjKlMn', googleUserId: '1234567890' });

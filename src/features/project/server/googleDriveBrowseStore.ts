@@ -1,5 +1,6 @@
 import {
   GOOGLE_DRIVE_FOLDER_MIME_TYPE,
+  GOOGLE_DRIVE_PROJECT_ALIAS_MIME_TYPES,
   GOOGLE_DRIVE_PROJECT_MIME_TYPE,
   getGoogleDriveAccessLevel,
   isCardForgeDriveProjectFile,
@@ -20,8 +21,6 @@ const BROWSE_PAGE_SIZE = 100;
 const MAX_SEARCH_LENGTH = 80;
 const MAX_CURSOR_LENGTH = 2048;
 
-/** Set uploads Google may have typed as a zip or plain bytes; kept only when named `.cardforge`. */
-const PROJECT_ALIAS_MIME_TYPES = ['application/zip', 'application/x-zip-compressed', 'application/octet-stream'] as const;
 
 
 type DriveListFile = {
@@ -119,7 +118,7 @@ export const browseGoogleDrive = async ({
   const typeClauses = [
     `mimeType = '${GOOGLE_DRIVE_FOLDER_MIME_TYPE}'`,
     ...wanted.map((mimeType) => `mimeType = '${escapeQueryValue(mimeType)}'`),
-    ...(wantedSet.has(GOOGLE_DRIVE_PROJECT_MIME_TYPE) ? PROJECT_ALIAS_MIME_TYPES.map((mimeType) => `mimeType = '${mimeType}'`) : []),
+    ...(wantedSet.has(GOOGLE_DRIVE_PROJECT_MIME_TYPE) ? GOOGLE_DRIVE_PROJECT_ALIAS_MIME_TYPES.map((mimeType) => `mimeType = '${mimeType}'`) : []),
   ];
   const clauses = ['trashed = false', `(${typeClauses.join(' or ')})`];
   const url = new URL(`${GOOGLE_DRIVE_API}/files`);

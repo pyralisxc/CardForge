@@ -50,6 +50,14 @@ export async function GET(request: Request) {
       path: '/api/project-sources/google-drive',
       maxAge: 10 * 60,
     });
+    // Kept so the one consent retry asks for the same Google account.
+    cookieStore.set('cardforge_google_drive_login_hint', loginHint ?? '', {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      path: '/api/project-sources/google-drive',
+      maxAge: loginHint ? 10 * 60 : 0,
+    });
     // Marks the one consent retry so a grant that still lacks offline access cannot loop.
     cookieStore.set('cardforge_google_drive_consent_retry', forceConsent ? '1' : '', {
       httpOnly: true,

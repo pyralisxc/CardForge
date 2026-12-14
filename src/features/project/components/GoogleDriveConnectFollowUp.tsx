@@ -15,7 +15,7 @@ import {
 import { useToast } from '@/components/ui/use-toast';
 
 import { loadGoogleDriveConnection, readGoogleDriveConnectResult } from '../client/googleDriveConnect';
-import { chooseGoogleDriveProjectFolder, createGoogleDriveProjectFolder } from '../client/googleDriveFolderPicker';
+import { chooseGoogleDriveFolderForSets, createGoogleDriveProjectFolder } from '../client/googleDriveFolderPicker';
 import { GOOGLE_DRIVE_ROOT_FOLDER_NAME, type GoogleDriveProjectConnectionSummary } from '../model/googleDriveProject';
 import { DEFAULT_WORK_LOCATION_PREFERENCE } from '../model/workLocations';
 import { writeProjectPreference } from '../persistence/preferences';
@@ -54,6 +54,14 @@ export function GoogleDriveConnectFollowUp({ announceResult = true }: { announce
         : { title: 'Google Drive wasn’t connected', description: params.get('message')?.slice(0, 240) || UNCHANGED, variant: 'destructive' });
       clearResultFromAddress();
       return;
+    }
+    // Where a page notice keeps the result in the address, ask once per return, not on every reload.
+    const shownKey = `cardforge-drive-follow-up:${window.location.search}`;
+    if (!announceResult) {
+      try {
+        if (window.sessionStorage.getItem(shownKey)) return;
+        window.sessionStorage.setItem(shownKey, '1');
+      } catch { /* Without session storage the question may repeat; nothing is lost. */ }
     }
     let cancelled = false;
     void loadGoogleDriveConnection()
@@ -103,8 +111,8 @@ export function GoogleDriveConnectFollowUp({ announceResult = true }: { announce
             }}>{busy === 'create' ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}Make a “{GOOGLE_DRIVE_ROOT_FOLDER_NAME}” folder in My Drive</Button>
             <Button type="button" variant="outline" disabled={busy !== null} onClick={() => {
               setBusy('choose');
-              void chooseGoogleDriveProjectFolder()
-                .then((folder) => { if (folder) folderReady(); else setBusy(null); })
+              void chooseGoogleDriveFolderForSets()
+                .then((chosen) => { if (chosen) folderReady(); else setBusy(null); })
                 .catch((error: unknown) => { setBusy(null); toast({ title: 'Drive folder wasn’t chosen', description: error instanceof Error ? error.message : 'Try again from Locations.', variant: 'destructive' }); });
             }}>{busy === 'choose' ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}Choose a folder</Button>
             <Button type="button" variant="ghost" disabled={busy !== null} onClick={close}>Later</Button>
