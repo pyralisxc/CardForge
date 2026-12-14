@@ -14,11 +14,14 @@ import {
   getLocalProjectWorkBinding,
 } from '../client/localProjectFolder';
 import type { ProjectDocumentV1 } from '../model/projectDocument';
-import type { WorkLocationId } from '../model/workLocations';
+import { getDriveLocationState, type WorkLocationId } from '../model/workLocations';
 import { ProjectWorkLocationDialog } from './ProjectWorkLocationDialog';
 
 interface StudioLocationState {
   driveConnected: boolean;
+  driveLinked: boolean;
+  driveNeedsReconnect: boolean;
+  driveLinkedEmail: string | null;
   driveConflictMessage: string | null;
   driveAvailabilityMessage: string | null;
   localFolderSupported: boolean;
@@ -50,6 +53,10 @@ export const describeGoogleDriveLibraryFailure = (error: unknown) => {
   return 'Google Drive is temporarily unavailable. The existing browser and Drive copies were left unchanged; retry when Drive is reachable.';
 };
 
+export const isGoogleDriveReconnectFailure = (error: unknown): boolean => (
+  error instanceof ApiClientError && (error.status === 401 || error.code === 'google_drive_auth_required')
+);
+
 const readGoogleDriveBinding = async (setId: string) => {
   try {
     return { binding: await getGoogleDriveWorkBinding(setId), failure: null };
@@ -80,6 +87,9 @@ export function StudioSaveMoveDialog({
 }) {
   const [locationState, setLocationState] = useState<StudioLocationState>({
     driveConnected: false,
+    driveLinked: false,
+    driveNeedsReconnect: false,
+    driveLinkedEmail: null,
     driveConflictMessage: null,
     driveAvailabilityMessage: null,
     localFolderSupported: false,
@@ -92,9 +102,12 @@ export function StudioSaveMoveDialog({
     void Promise.all([
       isSignedIn
         ? loadGoogleDriveProjectLibrary()
-          .then((library) => ({ library, failure: null }))
-          .catch((error: unknown) => ({ library: null, failure: describeGoogleDriveLibraryFailure(error) }))
-        : Promise.resolve({ library: null, failure: null }),
+          .then((library) => ({ library, failure: null, needsReconnect: false }))
+          .catch((error: unknown) => (isGoogleDriveReconnectFailure(error)
+            // An expired or revoked link is offered as Reconnect, not as a Drive review.
+            ? { library: null, failure: null, needsReconnect: true }
+            : { library: null, failure: describeGoogleDriveLibraryFailure(error), needsReconnect: false }))
+        : Promise.resolve({ library: null, failure: null, needsReconnect: false }),
       getLocalProjectFolderStatus().then((result) => result.supported).catch(() => false),
       readGoogleDriveBinding(setId),
       getLocalProjectWorkBinding(setId).catch(() => null),
@@ -112,8 +125,11 @@ export function StudioSaveMoveDialog({
       const driveConflictMessage = remoteRevisionChanged && driveBinding
         ? await resolveGoogleDriveConflictMessage(() => hasGoogleDriveWorkingChanges(driveBinding))
         : null;
+      const driveState = driveRead.needsReconnect
+        ? { driveConnected: false, driveLinked: true, driveNeedsReconnect: true, driveLinkedEmail: null }
+        : getDriveLocationState(driveLibrary?.connection);
       if (!cancelled) setLocationState({
-        driveConnected: Boolean(driveLibrary?.connection.connected && driveLibrary.connection.rootFolderId),
+        ...driveState,
         driveConflictMessage,
         driveAvailabilityMessage: driveRead.failure ?? driveBindingRead.failure,
         localFolderSupported,
@@ -136,6 +152,9 @@ export function StudioSaveMoveDialog({
       isSignedIn={isSignedIn}
       canUseProjectFiles={canUseProjectFiles}
       driveConnected={locationState.driveConnected}
+      driveLinked={locationState.driveLinked}
+      driveNeedsReconnect={locationState.driveNeedsReconnect}
+      driveLinkedEmail={locationState.driveLinkedEmail}
       driveConflictMessage={locationState.driveConflictMessage}
       driveAvailabilityMessage={locationState.driveAvailabilityMessage}
       localFolderSupported={locationState.localFolderSupported}

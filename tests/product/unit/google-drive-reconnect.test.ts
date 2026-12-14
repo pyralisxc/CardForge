@@ -145,8 +145,6 @@ describe('Google Drive reconnect destination safety', () => {
     await expect(connectGoogleDriveProjectStorage({ ownerUserId: 'user-1', code: 'fresh-code' })).rejects.toMatchObject({
       status: 409,
       kind: 'conflict',
-      message: 'Google granted Drive permissions broader than CardForge permits. The connection was not saved.',
-      nextAction: 'CardForge owner must remove broad Drive scopes from the Google Auth Platform client before retrying.',
     });
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(store.query.upsert).not.toHaveBeenCalled();
@@ -163,30 +161,20 @@ describe('Google Drive reconnect destination safety', () => {
     });
   });
 
-  it('leaves folder selection explicit when a different Google account is connected', async () => {
+  it('never replaces the link when Google\'s screen picks a different account', async () => {
     const store = installConnectionStore();
     const fetch = vi.fn()
       .mockResolvedValueOnce(tokenResponse())
       .mockResolvedValueOnce(userInfoResponse('google-user-2'));
     vi.stubGlobal('fetch', fetch);
 
-    const result = await connectGoogleDriveProjectStorage({ ownerUserId: 'user-1', code: 'fresh-code' });
-
-    expect(result).toMatchObject({
-      connected: true,
-      rootFolderId: null,
-      status: 'active',
-      statusNote: 'Choose or create a project folder before saving to Google Drive.',
+    await expect(connectGoogleDriveProjectStorage({ ownerUserId: 'user-1', code: 'fresh-code' })).rejects.toMatchObject({
+      status: 409,
+      kind: 'conflict',
+      code: 'google_drive_account_mismatch',
     });
-    expect(store.getUpsertPayload()).toMatchObject({
-      external_account_id: 'google-user-2',
-      root_folder_id: null,
-      root_folder_resource_key: null,
-      status: 'active',
-      status_note: 'Choose or create a project folder before saving to Google Drive.',
-    });
+    expect(store.query.upsert).not.toHaveBeenCalled();
     expect(fetch).toHaveBeenCalledTimes(2);
-    expect(fetch.mock.calls.some(([url, init]) => String(url).includes('/drive/v3/files') && (init as RequestInit | undefined)?.method === 'POST')).toBe(false);
   });
 
   it('preserves an intentionally empty destination on same-account reconnect', async () => {

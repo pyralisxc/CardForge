@@ -30,6 +30,7 @@ import {
   type GoogleDriveProjectListResult,
   type GoogleDriveDisconnectReview,
 } from '@/features/project/client/provider-google-drive';
+import { createGoogleDriveConnectHref, GOOGLE_DRIVE_TRUST_LINE } from '@/features/project/client/googleDriveConnect';
 import { hydrateProjectLibraryWorkspaceForScope, useProjectLibraryWorkspace } from '@/features/project/client/libraryWorkspace';
 import { type ProjectPersistenceScope } from '@/features/project/client/persistence-workspace';
 
@@ -256,12 +257,15 @@ export function GoogleDriveProjectStoragePanel({
   const chooseProjectFolder = useCallback(() => void run('choose-folder', async () => {
     const selected = await chooseGoogleDriveProjectFolder();
     if (!selected) return;
+    const fullAccess = library?.connection.accessLevel === 'full';
     toast({
       title: 'Google Drive folder selected',
-      description: `“${selected.name}” is now the CardForge project folder. Choose any existing projects in the next Picker so CardForge can authorize them without broad Drive access.`,
+      description: fullAccess
+        ? `“${selected.name}” is now the CardForge project folder. Sets already in it appear in your Library.`
+        : `“${selected.name}” is now the CardForge project folder. Next, pick any Sets already in it so CardForge can open them.`,
     });
-    await authorizeExistingProjects(selected.id);
-  }), [authorizeExistingProjects, run, toast]);
+    if (!fullAccess) await authorizeExistingProjects(selected.id);
+  }), [authorizeExistingProjects, library?.connection.accessLevel, run, toast]);
 
   const addExistingProjects = useCallback(() => {
     const folderId = library?.selectedFolder?.id ?? library?.connection.rootFolderId;
@@ -337,7 +341,7 @@ export function GoogleDriveProjectStoragePanel({
           <div role="alert" className="mt-4 space-y-3 border border-[var(--cf-border)] p-3 text-sm">
             <p>{loadError.message}</p>
             {loadError instanceof ApiClientError && loadError.kind === 'authentication' ? (
-              <Button size="sm" disabled={!disconnectCheckReady || !canUseProjectFiles || Boolean(disconnectNotice)} onClick={() => router.push(`/api/project-sources/google-drive/connect?returnTo=${encodeURIComponent(returnTo)}`)}>Reconnect Google Drive</Button>
+              <Button size="sm" disabled={!disconnectCheckReady || !canUseProjectFiles || Boolean(disconnectNotice)} onClick={() => router.push(createGoogleDriveConnectHref({ returnTo, hint: connection?.displayName ?? null }))}>Reconnect Google Drive</Button>
             ) : (
               <div className="flex flex-wrap gap-2">
                 {canReplaceUnavailableFolder ? (
@@ -363,13 +367,13 @@ export function GoogleDriveProjectStoragePanel({
           </div>
         ) : !connection.connected ? (
           <div className="mt-4 border border-[var(--cf-border-subtle)] bg-[var(--cf-surface)] p-3">
-            <p className="text-sm text-[var(--cf-text-muted)]">Connect only the Google Drive files CardForge creates or you explicitly choose for CardForge. The integration uses Google’s per-file <code>drive.file</code> permission rather than broad Drive access.</p>
+            <p className="text-sm text-[var(--cf-text-muted)]">{GOOGLE_DRIVE_TRUST_LINE}</p>
             <Button
               type="button"
               className="mt-3"
               size="sm"
               disabled={!disconnectCheckReady || !canUseProjectFiles || Boolean(disconnectNotice)}
-              onClick={() => router.push(`/api/project-sources/google-drive/connect?returnTo=${encodeURIComponent(returnTo)}`)}
+              onClick={() => router.push(createGoogleDriveConnectHref({ returnTo }))}
             >
               <Link2 className="mr-2 h-4 w-4" /> Connect Google Drive
             </Button>
@@ -387,6 +391,17 @@ export function GoogleDriveProjectStoragePanel({
                   {disconnectNotice ? 'The saved connection needs review before using Google Drive.' : connection.statusNote || (connection.status === 'active' ? 'This Drive location is ready for Set saves and opens.' : 'This connection needs attention.')}
                 </p>
                 {!disconnectNotice && connection.status === 'active' ? <p className="mt-1 text-xs text-[var(--cf-text-muted)]">Save from Desk or Library. Optional autosave applies only to the focused linked Set on Desk and is configured in Profile.</p> : null}
+                {connection.accessLevel ? <p className="mt-1 text-xs text-[var(--cf-text-muted)]">
+                  {connection.accessLevel === 'full'
+                    ? 'CardForge can browse your whole Drive, and still only opens Sets, art and fonts.'
+                    : 'CardForge can open only files it made or that you pick for it.'}
+                </p> : null}
+                {connection.upgradeAvailable && !disconnectNotice ? (
+                  <Button type="button" size="sm" variant="outline" className="mt-2" disabled={Boolean(busyAction) || !canUseProjectFiles}
+                    onClick={() => router.push(createGoogleDriveConnectHref({ returnTo, hint: connection.displayName }))}>
+                    Allow CardForge to browse all of Drive
+                  </Button>
+                ) : null}
               </div>
               <div className="flex flex-wrap gap-2">
                 {bindingError ? <p role="alert" className="w-full text-sm text-[var(--cf-warning)]">{bindingError} Open a Set in Desk or Library to manage its file.</p> : null}
@@ -394,10 +409,10 @@ export function GoogleDriveProjectStoragePanel({
                   {busyAction === 'choose-folder' ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FolderCog className="mr-2 h-4 w-4" />}
                   Choose project folder
                 </Button>
-                <Button type="button" size="sm" variant="outline" disabled={Boolean(busyAction) || Boolean(disconnectNotice) || !canUseProjectFiles || !hasProjectFolder} onClick={addExistingProjects}>
+                {connection.accessLevel !== 'full' ? <Button type="button" size="sm" variant="outline" disabled={Boolean(busyAction) || Boolean(disconnectNotice) || !canUseProjectFiles || !hasProjectFolder} onClick={addExistingProjects}>
                   {busyAction === 'authorize-existing' ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FilePlus2 className="mr-2 h-4 w-4" />}
                   Add existing projects
-                </Button>
+                </Button> : null}
                 <Button type="button" size="sm" variant="outline" disabled={Boolean(busyAction) || Boolean(disconnectNotice) || !canUseProjectFiles} onClick={() => setCreateFolderOpen(true)}>
                   <FolderPlus className="mr-2 h-4 w-4" /> Create project folder
                 </Button>

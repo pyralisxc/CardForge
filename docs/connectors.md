@@ -73,7 +73,7 @@ Owner of every connector below: **Cameron (Pyralis)**, who signs in by hand. Age
 
 ## Google Drive and Picker
 
-- **Owns:** user Drive OAuth (`drive.file`, `openid`, `email` only) and the native folder/file Picker. Detailed setup and the verification checklist stay in `docs/operations.md` → "Google Drive setup and reconnect".
+- **Owns:** user Drive OAuth (`openid`, `email`, plus `drive.file` by default or `drive` where `CARDFORGE_GOOGLE_DRIVE_ACCESS=full`, plus `drive.install` where `CARDFORGE_GOOGLE_DRIVE_OPEN_WITH=on`), the native folder/file Picker for narrow access, CardForge's own Drive browser for full access, and Drive's "Open with CardForge". Detailed setup and the verification checklist stay in `docs/operations.md` → "Google Drive setup and reconnect".
 - **Where configured:** console.cloud.google.com, one project per environment (`CardForge Preview`, `CardForge Production`). Menu names below come from that runbook and Google's Auth Platform layout; re-confirm them on screen when you next open the console.
   - OAuth client: **Google Auth Platform → Clients → CardForge Connected Storage Preview → Authorized JavaScript origins / Authorized redirect URIs**.
   - Picker key: **APIs & Services → Credentials → API keys → CardForge Google Picker Preview → Application restrictions → Websites** and **API restrictions → Google Picker API**.
@@ -84,12 +84,14 @@ Owner of every connector below: **Cameron (Pyralis)**, who signs in by hand. Age
   - Authorized redirect URI: `https://preview.cardforges.com/api/project-sources/google-drive/callback` (built from `NEXT_PUBLIC_APP_URL` in `googleDriveProjectStore.ts`, so it must match exactly, no trailing slash)
   - Picker key website restrictions: `https://preview.cardforges.com/*` and `https://docs.google.com/*`
   - The old `card-forge-git-vercel-preview-pyralis-projects.vercel.app` entries can be removed once the move is verified.
-- **Env vars:** `CARDFORGE_GOOGLE_STORAGE_CLIENT_ID`, `CARDFORGE_GOOGLE_STORAGE_CLIENT_SECRET`, `CARDFORGE_GOOGLE_PICKER_API_KEY`, `CARDFORGE_STORAGE_TOKEN_ENCRYPTION_KEY`. `CARDFORGE_GOOGLE_CLOUD_PROJECT_NUMBER` is obsolete (App ID is derived from the client id); it still exists in Preview and can be deleted.
+- **Env vars:** `CARDFORGE_GOOGLE_DRIVE_ACCESS` (`full` or unset; unset fails closed to `drive.file`), `CARDFORGE_GOOGLE_DRIVE_OPEN_WITH` (`on` or unset), `CARDFORGE_GOOGLE_STORAGE_CLIENT_ID`, `CARDFORGE_GOOGLE_STORAGE_CLIENT_SECRET`, `CARDFORGE_GOOGLE_PICKER_API_KEY`, `CARDFORGE_STORAGE_TOKEN_ENCRYPTION_KEY`. `CARDFORGE_GOOGLE_CLOUD_PROJECT_NUMBER` is obsolete (App ID is derived from the client id); it still exists in Preview and can be deleted.
 - **Expires / refresh:** Preview refresh token every 7 days (see deadlines). CardForge stores only `invalid_grant` as reconnect-required.
 - **Verify, and tell failures apart:**
   1. Library → Locations shows Drive connected (if not: reconnect; `redirect_uri_mismatch` on Google's page means the redirect URI above is missing).
   2. Click Choose project folder. If Google's Picker dialog shows an API-key or "origin" error, or never opens, the **Picker key restriction** lacks the current origin. The app reports `Unable to prepare Google Drive selection` when `/api/project-sources/google-drive/picker-config` fails (expired token, missing key env var, or client id not parseable).
   3. Picker opens, you pick, then CardForge says "did not authorize CardForge to open it": the Picker key and OAuth client are in different Google Cloud projects.
+  4. With full access, Choose project folder opens CardForge's own browser instead of Google's Picker; an error there names the Drive call that failed (`/api/project-sources/google-drive/browse`). Google's screen at connect must list "See, edit, create, and delete all of your Google Drive files"; if it doesn't, the client's Data Access lacks `drive` and CardForge stays narrow.
+  5. Open with: in Drive, right-click a `.cardforge` file → Open with → CardForge. Missing from the menu means the Drive UI integration isn't saved, or the account hasn't granted `drive.install` (reconnect once after turning it on).
   - Browser DevTools → Network → `picker-config` shows which case you are in without any secret being exposed to anyone else.
 
 ## Vercel (hosting, domains, env)

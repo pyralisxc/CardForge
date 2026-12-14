@@ -26,6 +26,7 @@ describe('Google Drive Picker browser bridge', () => {
     builder.setDeveloperKey = vi.fn(() => builder);
     builder.setAppId = vi.fn(() => builder);
     builder.setTitle = vi.fn(() => builder);
+    builder.setOrigin = vi.fn(() => builder);
     builder.setCallback = vi.fn((nextCallback) => {
       callback = nextCallback as typeof callback;
       return builder;
@@ -40,6 +41,8 @@ describe('Google Drive Picker browser bridge', () => {
       setMimeTypes() { return this; }
       setMode() { return this; }
       setParent() { return this; }
+      setOwnedByMe() { return this; }
+      setEnableDrives() { return this; }
     }
 
     function PickerBuilder() {
@@ -52,17 +55,21 @@ describe('Google Drive Picker browser bridge', () => {
           DocsView,
           PickerBuilder,
           DocsViewMode: { LIST: 'list' },
-          Feature: { MULTISELECT_ENABLED: 'multiselect' },
+          Feature: { MULTISELECT_ENABLED: 'multiselect', SUPPORT_DRIVES: 'support-drives' },
           Action: { PICKED: 'picked', CANCEL: 'cancel', ERROR: 'error' },
         },
       },
     });
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({
-      accessToken: 'drive-access-token',
-      contributorKey: 'restricted-picker-key',
-      appId: '1234567890',
-      initialFolderId: null,
-    })));
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => (
+      String(input).includes('connection=1')
+        ? Response.json({ connected: true, accessLevel: 'file' })
+        : Response.json({
+          accessToken: 'drive-access-token',
+          contributorKey: 'restricted-picker-key',
+          appId: '1234567890',
+          initialFolderId: null,
+        })
+    )));
     return builder;
   };
 

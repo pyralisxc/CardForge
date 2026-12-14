@@ -1,6 +1,7 @@
 import type { BoundaryFailureKind } from '@/shared/boundaryFailure';
 
-import { GOOGLE_DRIVE_FILE_SCOPE, getUnexpectedGoogleDriveScopes } from '../model/googleDriveProject';
+import { getUnexpectedGoogleDriveScopes, hasRequiredGoogleDriveScope, type GoogleDriveScopePolicy } from '../model/googleDriveProject';
+import { getGoogleDriveScopePolicy } from './googleDriveAccessPolicy';
 import { decryptProjectStorageToken } from './projectStorageTokenCrypto';
 import { requestGoogleAccessToken } from './googleDriveBoundary';
 
@@ -60,23 +61,24 @@ export const invalidateGoogleDriveAccessTokenCache = (connectionId: string): voi
 
 export const validateGoogleDriveStoredScopes = (
   grantedScopes: readonly string[] | null | undefined,
+  policy: GoogleDriveScopePolicy = getGoogleDriveScopePolicy(),
 ): GoogleDriveConnectionAccessFailure | null => {
   const scopes = grantedScopes ?? [];
-  const unexpectedDriveScopes = getUnexpectedGoogleDriveScopes(scopes);
+  const unexpectedDriveScopes = getUnexpectedGoogleDriveScopes(scopes, policy);
   if (unexpectedDriveScopes.length > 0) {
     return {
       status: 409,
       kind: 'conflict',
-      message: 'Google granted Drive permissions broader than CardForge permits. The connection cannot be used.',
-      nextAction: 'CardForge owner must remove broad Drive scopes from the Google Auth Platform client before retrying.',
+      message: 'Google granted Drive permissions broader than this CardForge environment allows. The connection cannot be used.',
+      nextAction: 'CardForge owner must align the Google Auth Platform client with this environment\'s Drive access setting before retrying.',
       reconnectRequired: false,
     };
   }
-  if (!scopes.includes(GOOGLE_DRIVE_FILE_SCOPE)) {
+  if (!hasRequiredGoogleDriveScope(scopes, policy)) {
     return {
       status: 409,
       kind: 'conflict',
-      message: 'The saved Google Drive connection is missing CardForge’s required per-file permission.',
+      message: 'The saved Google Drive connection is missing the Drive permission CardForge needs.',
       nextAction: 'Reconnect Google Drive in Library → Locations.',
       reconnectRequired: true,
     };

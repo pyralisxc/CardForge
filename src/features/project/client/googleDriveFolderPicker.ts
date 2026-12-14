@@ -4,12 +4,14 @@ import { readApiError } from '@/infrastructure/http/clientResponses';
 import { observeProviderBoundaryResponse } from '@/features/analytics/client/tracking';
 import {
   GOOGLE_DRIVE_FOLDER_MIME_TYPE,
+  GOOGLE_DRIVE_PROJECT_ALIAS_MIME_TYPES,
   GOOGLE_DRIVE_PROJECT_MIME_TYPE,
   isGoogleDriveFileId,
   type GoogleDriveFolderSelection,
 } from '../model/googleDriveProject';
 import { PROJECT_LIBRARY_CHANGE_EVENT } from './assets';
 import { disconnectGoogleDriveProjectBinding } from './googleDriveProjectTransfer';
+import { loadGoogleDriveConnection } from './googleDriveConnect';
 import { pickGoogleDriveItems } from './googleDrivePicker';
 
 const notifyProjectLibraryChanged = () => {
@@ -43,7 +45,8 @@ export const authorizeExistingGoogleDriveProjects = async (folderId: string): Pr
   if (!isGoogleDriveFileId(folderId)) throw new Error('The selected Google Drive folder is invalid.');
   const selectedItems = await pickGoogleDriveItems({
     title: 'Add existing CardForge projects from this folder',
-    mimeTypes: [GOOGLE_DRIVE_PROJECT_MIME_TYPE],
+    // Sets uploaded through drive.google.com may be typed as zip or binary; listing keeps only `.cardforge` names.
+    mimeTypes: [GOOGLE_DRIVE_PROJECT_MIME_TYPE, ...GOOGLE_DRIVE_PROJECT_ALIAS_MIME_TYPES],
     includeFolders: false,
     selectFolders: false,
     multiselect: true,
@@ -89,4 +92,25 @@ export const createGoogleDriveProjectFolder = async (name: string): Promise<Goog
   const created = await response.json() as GoogleDriveFolderSelection;
   await finishDestinationChange();
   return created;
+};
+
+/**
+ * Choose the Sets folder from a prompt outside Locations. Narrow links then
+ * offer the same "pick Sets already in it" step Locations does, because
+ * drive.file can't see a folder's existing files until they are picked.
+ */
+export const chooseGoogleDriveFolderForSets = async (): Promise<{
+  folder: GoogleDriveFolderSelection;
+  existingAdded: number | null;
+} | null> => {
+  const folder = await chooseGoogleDriveProjectFolder();
+  if (!folder) return null;
+  const connection = await loadGoogleDriveConnection().catch(() => null);
+  if (connection?.accessLevel === 'full') return { folder, existingAdded: null };
+  try {
+    return { folder, existingAdded: await authorizeExistingGoogleDriveProjects(folder.id) };
+  } catch {
+    // The folder is chosen either way; "Add existing projects" in Locations can finish this.
+    return { folder, existingAdded: null };
+  }
 };

@@ -44,6 +44,8 @@ export interface GoogleDriveWorkingSessionState {
   phase: GoogleDriveWorkingSessionPhase;
   message: string;
   receipt: GoogleDriveProjectBinding | null;
+  /** The Drive link itself needs a new Google sign-in; the work is still here. */
+  needsReconnect?: boolean;
 }
 
 export interface GoogleDriveBindingCheck {
@@ -136,7 +138,7 @@ const stateForError = (error: unknown): GoogleDriveWorkingSessionState => {
     if (error.kind === 'conflict') return { phase: 'remote-changed', message: error.message, receipt: null };
     if (error.kind === 'authorization') return { phase: 'read-only', message: `${error.message}${error.nextAction ? ` ${error.nextAction}` : ''}`, receipt: null };
     if (error.kind === 'authentication') {
-      return { phase: 'error', message: `${error.message}${error.nextAction ? ` ${error.nextAction}` : ''}`, receipt: null };
+      return { phase: 'error', message: 'Google Drive needs you to sign in again before this Set can save there. Your changes are kept in this browser.', receipt: null, needsReconnect: true };
     }
   }
   return {

@@ -7,6 +7,8 @@ import {
 import {
   GOOGLE_DRIVE_PROJECT_MIME_TYPE,
   GOOGLE_DRIVE_PROJECT_PROVIDER,
+  GOOGLE_DRIVE_PROJECT_ALIAS_MIME_TYPES,
+  isCardForgeDriveProjectFile,
   isGoogleDriveFileId,
   createGoogleDriveProviderRevision,
   isGoogleDriveWorkId,
@@ -47,6 +49,12 @@ import {
   requireSelectedRootFolderId,
   toConnectionSummary,
 } from './googleDriveProjectCore';
+
+/** Sets CardForge wrote, plus `.cardforge` uploads Google typed as zip or binary (filtered by name after listing). */
+const GOOGLE_DRIVE_PROJECT_LISTING_MIME_QUERY = [
+  GOOGLE_DRIVE_PROJECT_MIME_TYPE,
+  ...GOOGLE_DRIVE_PROJECT_ALIAS_MIME_TYPES,
+].map((mimeType) => `mimeType = '${mimeType}'`).join(' or ');
 
 const normalizeDriveProjectName = (value: string): string => {
   const withoutExtension = value.replace(/\.cardforge$/iu, '');
@@ -106,19 +114,26 @@ const getDriveFileMetadata = async ({
 };
 
 /**
- * The exact CardForge MIME type and selected-folder parent establish the provider
- * boundary for an explicitly authorized Drive file. `cardforgeProject=1` is
- * metadata written by modern CardForge saves, but older valid packages predate
- * that marker. Requiring it here made Picker-authorized legacy projects vanish
- * from a shared folder even though Drive had already granted per-file access.
- * The package decoder remains authoritative before editable content is opened.
+ * Folder listing boundary: a CardForge Set (exact MIME type, or a `.cardforge`
+ * file that Google typed as zip/binary after an upload through drive.google.com)
+ * whose parent is the linked folder. `cardforgeProject=1` is metadata written by
+ * modern CardForge saves, but older valid packages predate that marker, so it is
+ * not required. The package decoder remains authoritative before editable
+ * content is opened.
  */
 export const isGoogleDriveProjectFileInFolder = (
-  file: Pick<GoogleDriveFile, 'mimeType' | 'parents'>,
+  file: Pick<GoogleDriveFile, 'mimeType' | 'parents' | 'name'>,
   rootFolderId: string,
-): boolean => file.mimeType === GOOGLE_DRIVE_PROJECT_MIME_TYPE && file.parents?.includes(rootFolderId) === true;
+): boolean => isCardForgeDriveProjectFile(file) && file.parents?.includes(rootFolderId) === true;
 
-const assertOwnedCardForgeProject = async (file: GoogleDriveFile, rootFolderId: string): Promise<GoogleDriveProjectSummary> => {
+/**
+ * Exact-file boundary for open, preview, save and delete. Since Dec 14 2026 a
+ * Set is reachable wherever the linked account can reach it (a Drive "Open
+ * with", a Shared with me file, a Set moved out of the linked folder), not only
+ * inside the linked folder. Listing and creating new Sets stay folder-scoped.
+ * Drive itself still decides which files the grant can reach.
+ */
+const assertCardForgeProjectFile = async (file: GoogleDriveFile): Promise<GoogleDriveProjectSummary> => {
   if (file.trashed === true) {
     throw new ProjectStorageProviderError('That Google Drive project is in Trash.', 404, {
       kind: 'not_found',
@@ -126,8 +141,8 @@ const assertOwnedCardForgeProject = async (file: GoogleDriveFile, rootFolderId: 
     });
   }
   const summary = await toProjectSummary(file);
-  if (!summary || !isGoogleDriveProjectFileInFolder(file, rootFolderId)) {
-    throw new ProjectStorageProviderError('That Google Drive file is not a CardForge project in this connected folder.', 404, { kind: 'not_found' });
+  if (!summary || !isCardForgeDriveProjectFile(file)) {
+    throw new ProjectStorageProviderError('That Google Drive file is not a CardForge project.', 404, { kind: 'not_found' });
   }
   return summary;
 };
@@ -140,9 +155,8 @@ const getAuthorizedGoogleDriveProjectMetadata = async ({
   fileId: string;
 }) => {
   const { row, accessToken } = await requireConnection(ownerUserId);
-  const rootFolderId = requireSelectedRootFolderId(row);
   const file = await getDriveFileMetadata({ accessToken, fileId });
-  const summary = await assertOwnedCardForgeProject(file, rootFolderId);
+  const summary = await assertCardForgeProjectFile(file);
   return { row, accessToken, summary };
 };
 
@@ -187,7 +201,7 @@ export const listGoogleDriveProjectsPage = async ({
   const accessToken = await refreshGoogleAccessToken(row);
   const folder = await getDriveFolderMetadata({ accessToken, folderId: rootFolderId, resourceKey: row.root_folder_resource_key });
   const url = new URL(`${GOOGLE_DRIVE_API}/files`);
-  url.searchParams.set('q', `'${rootFolderId}' in parents and trashed = false and mimeType = '${GOOGLE_DRIVE_PROJECT_MIME_TYPE}'`);
+  url.searchParams.set('q', `'${rootFolderId}' in parents and trashed = false and (${GOOGLE_DRIVE_PROJECT_LISTING_MIME_QUERY})`);
   url.searchParams.set('spaces', 'drive');
   url.searchParams.set('supportsAllDrives', 'true');
   url.searchParams.set('includeItemsFromAllDrives', 'true');
@@ -300,10 +314,9 @@ export const getGoogleDriveProject = async ({
 
 /** Private disposable preview; never downloads/imports the editable package. */
 export const getGoogleDriveProjectThumbnail = async ({ ownerUserId, fileId }: { ownerUserId: string; fileId: string }) => {
-  const { row, accessToken } = await requireConnection(ownerUserId);
-  const rootFolderId = requireSelectedRootFolderId(row);
+  const { accessToken } = await requireConnection(ownerUserId);
   const file = await getDriveFileMetadata({ accessToken, fileId });
-  await assertOwnedCardForgeProject(file, rootFolderId);
+  await assertCardForgeProjectFile(file);
   if (!file.thumbnailLink) throw new ProjectStorageProviderError('This Drive document has no preview yet.', 404, { kind: 'not_found' });
   const url = new URL(file.thumbnailLink);
   if (url.protocol !== 'https:' || url.username || url.password || url.port
@@ -372,7 +385,8 @@ export const prepareGoogleDriveProjectUpload = async ({
     throw new ProjectStorageProviderError('The Drive preview must be a PNG no larger than 2 MB.', 400, { kind: 'invalid' });
   }
   const { row, accessToken } = await requireConnection(ownerUserId);
-  const rootFolderId = requireSelectedRootFolderId(row);
+  // Updating an existing Set needs no linked folder; creating one (or a checked move) does.
+  const rootFolderId = fileId && !expectedFolderId ? row.root_folder_id?.trim() ?? '' : requireSelectedRootFolderId(row);
   if (expectedAccountId && row.external_account_id !== expectedAccountId) {
     throw new ProjectStorageProviderError('The connected Google account changed. Reconnect the document’s account before saving; the Drive file was left unchanged.', 409, { kind: 'conflict' });
   }
@@ -392,7 +406,7 @@ export const prepareGoogleDriveProjectUpload = async ({
 
   if (fileId) {
     const current = await getDriveFileMetadata({ accessToken, fileId });
-    const currentSummary = await assertOwnedCardForgeProject(current, rootFolderId);
+    const currentSummary = await assertCardForgeProjectFile(current);
     if (currentSummary.capabilities && (!currentSummary.capabilities.canEdit || !currentSummary.capabilities.canModifyContent)) {
       throw new ProjectStorageProviderError('Your current Drive role is read-only for this project.', 403, { kind: 'authorization', nextAction: 'Ask the Drive owner for edit access or use Save as new in a writable folder.' });
     }
@@ -654,9 +668,8 @@ export const deleteGoogleDriveProject = async ({
   if (expectedAccountId && row.external_account_id !== expectedAccountId) {
     throw new ProjectStorageProviderError('The connected Google account changed. Refresh the selected file before moving it to Trash.', 409, { kind: 'conflict' });
   }
-  const rootFolderId = requireSelectedRootFolderId(row);
   const current = await getDriveFileMetadata({ accessToken, fileId });
-  const summary = await assertOwnedCardForgeProject(current, rootFolderId);
+  const summary = await assertCardForgeProjectFile(current);
   if (summary.capabilities && !summary.capabilities.canTrash) {
     throw new ProjectStorageProviderError('Your current Drive role cannot move this project to Trash.', 403, {
       kind: 'authorization',
@@ -690,5 +703,6 @@ export {
   getGoogleDriveProjectConnection,
   buildGoogleDriveProjectAuthorizationUrl,
   connectGoogleDriveProjectStorage,
+  getGoogleDriveConnectionLoginHint,
 } from './googleDriveProjectCore';
 export * from './googleDriveDisconnect';

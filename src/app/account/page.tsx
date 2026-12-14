@@ -43,6 +43,7 @@ import {
   LocalProjectFolderPanel,
   UnifiedAccountLibrary,
 } from '@/features/storage-management/client';
+import { GoogleDriveConnectFollowUp } from '@/features/project/client/locations';
 import { createPageMetadata } from '@/shared/siteMetadata';
 import { AccountProfileEnvironment } from './_components/AccountProfileEnvironment';
 
@@ -77,7 +78,7 @@ export default async function AccountPage({
   const checkoutStatus = params.checkout === 'success' || params.checkout === 'cancelled'
     ? params.checkout
     : null;
-  const storageStatus = params.storage === 'google-drive-connected' || params.storage === 'google-drive-error'
+  const storageStatus = params.storage === 'google-drive-connected' || params.storage === 'google-drive-error' || params.storage === 'google-drive-cancelled'
     ? params.storage
     : null;
   const activeSection = resolveAccountSection({
@@ -215,6 +216,7 @@ export default async function AccountPage({
       <AccountProjectWorkspaceBoundary persistenceScope={persistenceScope} canUseProjectFiles={entitlement.capabilities.canUseProjectFiles} loadingFallback={<EnvironmentArrivalSkeleton {...WORKSPACE_ARRIVAL_COPY} />}>
           <WorkspaceUpdatesBoundary scope={persistenceScope}>
           <GoogleDrivePreviewWarmupBoundary enabled={entitlement.isSignedIn}>
+            {storageStatus !== null && entitlement.isSignedIn ? <GoogleDriveConnectFollowUp announceResult={activeSection === 'desk'} /> : null}
             {/* Desk, Library and Profile are siblings: switching slides across
                 (a crossfade on the motion tokens) while the zone rail stays put. */}
             <ViewTransition key={activeSection} enter="cf-zone-across" exit="cf-zone-across" default="none">
@@ -222,7 +224,7 @@ export default async function AccountPage({
         <AccountProfileEnvironment
           persistenceScope={persistenceScope}
           storageConnections={storageConnections}
-          storageResult={storageStatus === 'google-drive-connected' ? { title: 'Google Drive connected', message: 'Choose an existing project folder or create a new one before saving projects to Drive.' } : storageStatus === 'google-drive-error' ? { title: 'Google Drive could not be connected', message: (params.message ?? 'Review Locations & connections and try again. Existing work remains unchanged.').slice(0, 240) } : null}
+          storageResult={storageStatus === 'google-drive-connected' ? { title: 'Google Drive connected', message: 'Choose where CardForge keeps your Sets in Drive, then any Set can save there.' } : storageStatus === 'google-drive-cancelled' ? { title: 'Google Drive wasn’t connected', message: 'Your work and any existing Drive link are unchanged.' } : storageStatus === 'google-drive-error' ? { title: 'Google Drive wasn’t connected', message: (params.message ?? 'Your work and any existing Drive link are unchanged.').slice(0, 240) } : null}
           defaultAutosaveDelaySeconds={experienceSettings.studioAutosaveDelaySeconds}
           checkoutStatus={checkoutStatus}
           initialAuthConfigured={authConfigured}

@@ -710,3 +710,13 @@ html[data-site-inline-editing="true"] [data-site-navigation-id]:focus-visible {
 :root[data-cf-spatial] [data-artifact-scene] > * {
   clip-path: none !important;
 }
+
+/*
+ * Google's Picker mounts its own dialog on <body>. A Radix modal underneath
+ * sets `pointer-events: none` on <body>, which the Picker would inherit, so
+ * give the Picker its pointer back wherever it is opened from.
+ */
+.picker-dialog-bg,
+.picker-dialog {
+  pointer-events: auto;
+}
