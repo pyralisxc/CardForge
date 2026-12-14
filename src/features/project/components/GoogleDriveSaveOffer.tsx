@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from 'react';
-import { useUser } from '@clerk/nextjs';
 import { Loader2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
@@ -11,7 +10,7 @@ import { chooseGoogleDriveFolderForSets, createGoogleDriveProjectFolder } from '
 import {
   createGoogleDriveConnectHref,
   createSignInHref,
-  getGoogleSignInEmail,
+  readSignedInGoogleEmail,
   GOOGLE_DRIVE_TRUST_LINE,
 } from '../client/googleDriveConnect';
 import { GOOGLE_DRIVE_ROOT_FOLDER_NAME } from '../model/googleDriveProject';
@@ -47,11 +46,10 @@ export function GoogleDriveSaveOffer(props: GoogleDriveSaveOfferProps) {
 }
 
 function SignedInGoogleDriveSaveOffer({ driveLinked, driveNeedsReconnect, linkedEmail = null, onFolderReady, onPickingChange }: GoogleDriveSaveOfferProps) {
-  const { user } = useUser();
   const { toast } = useToast();
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState<'create' | 'choose' | null>(null);
-  const googleEmail = getGoogleSignInEmail(user);
+  const [googleEmail] = useState(readSignedInGoogleEmail);
 
   if (driveLinked && driveNeedsReconnect) {
     return (

@@ -52,15 +52,20 @@ export const getUnexpectedGoogleDriveScopes = (
     .sort();
 };
 
+/** Exact scope match on a list of granted scopes (never a substring test). */
+const hasScope = (scopes: readonly string[] | null | undefined, scope: string): boolean => (
+  (scopes ?? []).some((granted) => granted === scope)
+);
+
 export const hasRequiredGoogleDriveScope = (
   scopes: readonly string[],
   policy: GoogleDriveScopePolicy = NARROW_GOOGLE_DRIVE_SCOPE_POLICY,
-): boolean => scopes.includes(GOOGLE_DRIVE_FILE_SCOPE) || (policy.allowFull && scopes.includes(GOOGLE_DRIVE_FULL_SCOPE));
+): boolean => hasScope(scopes, GOOGLE_DRIVE_FILE_SCOPE) || (policy.allowFull && hasScope(scopes, GOOGLE_DRIVE_FULL_SCOPE));
 
 export const getGoogleDriveAccessLevel = (
   scopes: readonly string[] | null | undefined,
   policy: GoogleDriveScopePolicy = NARROW_GOOGLE_DRIVE_SCOPE_POLICY,
-): GoogleDriveAccessLevel => (policy.allowFull && (scopes ?? []).includes(GOOGLE_DRIVE_FULL_SCOPE) ? 'full' : 'file');
+): GoogleDriveAccessLevel => (policy.allowFull && hasScope(scopes, GOOGLE_DRIVE_FULL_SCOPE) ? 'full' : 'file');
 
 /**
  * A Drive file is a CardForge Set when CardForge wrote it (exact MIME type) or

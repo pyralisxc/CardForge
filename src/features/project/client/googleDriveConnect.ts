@@ -26,6 +26,17 @@ export const getGoogleSignInEmail = (user: { externalAccounts?: readonly Externa
   return email.includes('@') ? email : null;
 };
 
+/**
+ * The signed-in person's Google email from Clerk's browser session, read from
+ * the `window.Clerk` global so project code stays free of Clerk's Next.js
+ * bindings (it is also bundled outside Next). Null until Clerk has loaded.
+ */
+export const readSignedInGoogleEmail = (): string | null => {
+  if (typeof window === 'undefined') return null;
+  const clerk = (window as { Clerk?: { user?: { externalAccounts?: readonly ExternalAccountLike[] | null } | null } }).Clerk;
+  return getGoogleSignInEmail(clerk?.user);
+};
+
 /** The current page without a previous Drive result, so returning from Google lands where the person was. */
 export const getCurrentReturnPath = (): string => {
   if (typeof window === 'undefined') return '/account';
