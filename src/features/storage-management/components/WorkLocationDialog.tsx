@@ -15,6 +15,9 @@ interface WorkLocationDialogProps {
   isSignedIn: boolean;
   canUseProjectFiles: boolean;
   driveConnected: boolean;
+  driveLinked?: boolean;
+  driveNeedsReconnect?: boolean;
+  driveLinkedEmail?: string | null;
   localFolderSupported: boolean;
   onChanged?: () => void;
   strictMoveDestination?: boolean;

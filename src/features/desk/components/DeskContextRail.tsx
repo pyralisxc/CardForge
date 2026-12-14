@@ -56,6 +56,7 @@ interface DeskContextRailProps {
     onSave?: () => void;
     canSave?: boolean;
     onRepair?: () => void;
+    reconnectHref?: string;
     onReconcile?: () => void;
   } | null;
   renaming: boolean;
@@ -147,6 +148,7 @@ export function DeskContextRail(props: DeskContextRailProps) {
             <Cloud className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span className="max-w-[22rem] truncate" title={workingLocationStatus.message}>{workingLocationStatus.message}</span>
             {workingLocationStatus.onRepair ? <Button type="button" size="sm" variant="ghost" className="h-7 min-h-7 px-2 text-[0.66rem]" onClick={workingLocationStatus.onRepair}>Repair link</Button> : null}
+            {workingLocationStatus.reconnectHref ? <Button asChild size="sm" variant="ghost" className="h-7 min-h-7 px-2 text-[0.66rem]"><a href={workingLocationStatus.reconnectHref}>Reconnect Drive</a></Button> : null}
             {workingLocationStatus.onReconcile ? <Button type="button" size="sm" variant="ghost" className="h-7 min-h-7 px-2 text-[0.66rem]" onClick={workingLocationStatus.onReconcile}>Check Drive</Button> : null}
           </span> : null}
         </div>

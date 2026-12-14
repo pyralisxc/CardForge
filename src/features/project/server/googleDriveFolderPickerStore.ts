@@ -2,6 +2,7 @@ import { getSupabaseServerClient } from '@/infrastructure/database/supabaseServe
 import {
   GOOGLE_DRIVE_FOLDER_MIME_TYPE,
   GOOGLE_DRIVE_PROJECT_PROVIDER,
+  getGoogleDriveAccessLevel,
   isGoogleDriveFileId,
   type GoogleDriveFolderSelection,
   type GoogleDrivePickerConfiguration,
@@ -11,6 +12,7 @@ import {
   ProjectStorageProviderError,
 } from './googleDriveProjectStore';
 import { resolveGoogleDriveConnectionAccess } from './googleDriveConnectionAuthority';
+import { getGoogleDriveScopePolicy } from './googleDriveAccessPolicy';
 import { GOOGLE_PROVIDER_REQUEST_TIMEOUT_MS, readGoogleProviderFailure } from './googleDriveBoundary';
 
 const GOOGLE_TOKEN_ENDPOINT = 'https://oauth2.googleapis.com/token';
@@ -244,6 +246,7 @@ export const getGoogleDrivePickerConfiguration = async (
     contributorKey: picker.contributorKey,
     appId: picker.appId,
     initialFolderId: row.root_folder_id && isGoogleDriveFileId(row.root_folder_id) ? row.root_folder_id : null,
+    accessLevel: getGoogleDriveAccessLevel(row.granted_scopes, getGoogleDriveScopePolicy()),
   };
 };
 

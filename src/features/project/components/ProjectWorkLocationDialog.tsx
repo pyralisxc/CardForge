@@ -35,6 +35,7 @@ import {
 } from '../model/workLocations';
 import styles from './ProjectWorkLocationDialog.module.css';
 import { FolderSaveConflictChoices } from './FolderSaveConflictChoices';
+import { GoogleDriveSaveOffer } from './GoogleDriveSaveOffer';
 
 export interface ProjectWorkLocationTarget {
   name: string;
@@ -49,7 +50,12 @@ export interface ProjectWorkLocationTarget {
 export interface ProjectWorkLocationContextProps {
   isSignedIn: boolean;
   canUseProjectFiles: boolean;
+  /** Drive is linked and has a folder, so Sets can be saved there now. */
   driveConnected: boolean;
+  /** A Google account is linked, even before a folder is chosen. Enables the in-place Drive offer. */
+  driveLinked?: boolean;
+  driveNeedsReconnect?: boolean;
+  driveLinkedEmail?: string | null;
   localFolderSupported: boolean;
 }
 
@@ -122,6 +128,9 @@ export function ProjectWorkLocationDialog({
   isSignedIn,
   canUseProjectFiles,
   driveConnected,
+  driveLinked,
+  driveNeedsReconnect = false,
+  driveLinkedEmail = null,
   localFolderSupported,
   onChanged,
   renderThumbnail,
@@ -413,20 +422,30 @@ export function ProjectWorkLocationDialog({
               && (source === 'device' || capability.id === 'device');
             const moveAvailable = copyAvailable && Boolean(source && canMoveWork({ source, destination: capability.id, capabilities }));
             const driveUpdateBlocked = capability.id === 'google-drive' && (driveConflict !== null || driveAvailabilityMessage !== null);
+            // Offer Drive in place when it is not usable yet; never while a Drive check needs review.
+            const showDriveOffer = capability.id === 'google-drive' && !capability.available && canUseProjectFiles
+              && driveLinked !== undefined && !strictMoveDestination && driveAvailabilityMessage === null;
             return (
               <div key={capability.id} className={styles.locationRow} data-default={defaultLocation === capability.id}>
                 <span className={styles.locationIcon}><Icon aria-hidden="true" /></span>
                 <div className={styles.locationCopy}>
                   <strong>{capability.label}</strong>
-                  <span>{isCurrent ? 'Current copy' : capability.available ? capability.revisionSafe ? 'Revision-safe provider copy' : 'User-owned portable copy' : capability.reason}</span>
+                  <span>{isCurrent ? 'Current copy' : capability.available ? capability.revisionSafe ? 'Revision-safe provider copy' : 'User-owned portable copy' : showDriveOffer ? 'Not set up yet' : capability.reason}</span>
                 </div>
                 <div className={styles.locationActions}>
                   {!strictMoveDestination && copyAvailable ? <Button type="button" size="sm" disabled={busyAction !== null || driveUpdateBlocked} onClick={() => void transfer(capability.id, false)}>{busyAction === `${capability.id}:copy` ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}{isCurrent ? 'Save changes' : 'Copy here'}</Button> : null}
                   {!strictMoveDestination && (driveUpdateBlocked || (capability.id === 'google-drive' && isCurrent && copyAvailable)) && target?.localSetId ? <Button type="button" size="sm" variant="outline" disabled={busyAction !== null} onClick={() => void transfer('google-drive', false, true)}>{busyAction === 'google-drive:save-new' ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}Save as new</Button> : null}
                   {moveAvailable ? <Button type="button" size="sm" variant={strictMoveDestination ? 'default' : 'outline'} disabled={busyAction !== null || Boolean(retainedFolderMove) || driveUpdateBlocked || (strictMoveDestination && capability.id === 'local-folder' && !expectedFolderBinding)} onClick={() => void transfer(capability.id, true)}>{busyAction === `${capability.id}:move` ? <Loader2 className="animate-spin" aria-hidden="true" /> : <MoveRight aria-hidden="true" />}Move here</Button> : null}
                   {!strictMoveDestination && capability.id === 'local-folder' && source === 'device' && target?.localSetId && isCurrent ? <Button type="button" size="sm" variant="outline" disabled={busyAction !== null} onClick={() => void transfer('local-folder', false, true)}>Save as new copy</Button> : null}
-                  {!copyAvailable && !isCurrent ? <span className={styles.unavailable}>{capability.available ? 'Open on device first' : 'Not available'}</span> : null}
+                  {!copyAvailable && !isCurrent && !showDriveOffer ? <span className={styles.unavailable}>{capability.available ? 'Open on device first' : 'Not available'}</span> : null}
                 </div>
+                {showDriveOffer ? <GoogleDriveSaveOffer
+                  isSignedIn={isSignedIn}
+                  driveLinked={driveLinked ?? false}
+                  driveNeedsReconnect={driveNeedsReconnect}
+                  linkedEmail={driveLinkedEmail}
+                  onFolderReady={onChanged}
+                /> : null}
               </div>
             );
           })}

@@ -1,0 +1,69 @@
+"use client";
+
+import { readApiError } from '@/infrastructure/http/clientResponses';
+
+import type { GoogleDriveProjectConnectionSummary } from '../model/googleDriveProject';
+
+/**
+ * The one CardForge line shown before Google's screen. Keep it true to what the
+ * server enforces: CardForge opens only Sets, art and fonts, and writes to Drive
+ * only for a save, a delete (Trash) or a folder the person asks it to make.
+ */
+export const GOOGLE_DRIVE_TRUST_LINE = 'CardForge only opens your card files, art and fonts, and only changes something in Drive when you save, delete or make a folder here.';
+
+export const GOOGLE_DRIVE_STATUS_PARAM = 'storage';
+export type GoogleDriveConnectResult = 'connected' | 'cancelled' | 'error';
+
+interface ExternalAccountLike {
+  provider?: string | null;
+  emailAddress?: string | null;
+}
+
+/** The Google account someone signed in with, so the offer can name it. Email sign-ups have none. */
+export const getGoogleSignInEmail = (user: { externalAccounts?: readonly ExternalAccountLike[] | null } | null | undefined): string | null => {
+  const google = user?.externalAccounts?.find((account) => account.provider === 'google' || account.provider === 'oauth_google');
+  const email = google?.emailAddress?.trim() ?? '';
+  return email.includes('@') ? email : null;
+};
+
+/** The current page without a previous Drive result, so returning from Google lands where the person was. */
+export const getCurrentReturnPath = (): string => {
+  if (typeof window === 'undefined') return '/account';
+  const url = new URL(window.location.href);
+  url.searchParams.delete(GOOGLE_DRIVE_STATUS_PARAM);
+  url.searchParams.delete('message');
+  // A Drive result alone sends /account to Library > Locations, so a person who
+  // connected from the Desk is returned to the Desk explicitly.
+  if (url.pathname === '/account' && !url.searchParams.has('section')) url.searchParams.set('section', 'desk');
+  return `${url.pathname}${url.search}${url.hash}`;
+};
+
+export const createGoogleDriveConnectHref = ({
+  returnTo = getCurrentReturnPath(),
+  hint = null,
+}: {
+  returnTo?: string;
+  hint?: string | null;
+} = {}): string => {
+  const params = new URLSearchParams({ returnTo });
+  if (hint) params.set('hint', hint);
+  return `/api/project-sources/google-drive/connect?${params.toString()}`;
+};
+
+export const createSignInHref = (returnTo = getCurrentReturnPath()): string => (
+  `/sign-in?${new URLSearchParams({ redirect_url: returnTo }).toString()}`
+);
+
+export const readGoogleDriveConnectResult = (params: URLSearchParams): GoogleDriveConnectResult | null => {
+  const value = params.get(GOOGLE_DRIVE_STATUS_PARAM);
+  return value === 'google-drive-connected' ? 'connected'
+    : value === 'google-drive-cancelled' ? 'cancelled'
+      : value === 'google-drive-error' ? 'error'
+        : null;
+};
+
+export const loadGoogleDriveConnection = async (): Promise<GoogleDriveProjectConnectionSummary> => {
+  const response = await fetch('/api/project-sources/google-drive?connection=1', { cache: 'no-store' });
+  if (!response.ok) throw await readApiError(response, 'CardForge could not read the Google Drive link.');
+  return await response.json() as GoogleDriveProjectConnectionSummary;
+};

@@ -7,11 +7,13 @@ export type {
 } from '../components/ProjectWorkLocationDialog';
 export { LinkedFolderSave } from '../components/LinkedFolderSave';
 export { SelectedDriveFileActions } from '../components/SelectedDriveFileActions';
+export { GoogleDriveConnectFollowUp } from '../components/GoogleDriveConnectFollowUp';
 export { exportCardProjectPackage } from './cardPackageExport';
 export {
   canMoveWork,
   canTransferWork,
   DEFAULT_WORK_LOCATION_PREFERENCE,
+  getDriveLocationState,
   getWorkLocationCapabilities,
   normalizeDefaultWorkLocation,
   WORK_LOCATION_IDS,

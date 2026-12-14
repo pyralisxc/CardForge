@@ -3,6 +3,23 @@ export type WorkLocationId = typeof WORK_LOCATION_IDS[number];
 
 export const DEFAULT_WORK_LOCATION_PREFERENCE = 'default-work-location';
 
+interface DriveConnectionLike {
+  connected: boolean;
+  rootFolderId: string | null;
+  status: string;
+  statusNote: string | null;
+  displayName: string | null;
+}
+
+/** What a save dialog needs to know about the Drive link to save there or offer to set it up. */
+export const getDriveLocationState = (connection: DriveConnectionLike | null | undefined) => ({
+  driveConnected: Boolean(connection?.connected && connection.rootFolderId),
+  driveLinked: connection?.connected === true,
+  // Folder problems are reviewed elsewhere; only an authorization failure asks for a reconnect here.
+  driveNeedsReconnect: connection?.connected === true && connection.status === 'error' && !/folder/iu.test(connection.statusNote ?? ''),
+  driveLinkedEmail: connection?.connected ? connection.displayName : null,
+});
+
 export interface WorkLocationCapability {
   id: WorkLocationId;
   label: string;

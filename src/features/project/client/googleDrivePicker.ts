@@ -45,6 +45,8 @@ type DocsViewInstance = {
   setMimeTypes: (mimeTypes: string) => DocsViewInstance;
   setMode: (mode: string) => DocsViewInstance;
   setParent: (parentId: string) => DocsViewInstance;
+  setEnableDrives: (enabled: boolean) => DocsViewInstance;
+  setOwnedByMe: (ownedByMe: boolean) => DocsViewInstance;
 };
 
 type PickerInstance = {
@@ -59,6 +61,7 @@ type PickerBuilderInstance = {
   setAppId: (appId: string) => PickerBuilderInstance;
   setCallback: (callback: (response: PickerResponse) => void) => PickerBuilderInstance;
   setTitle: (title: string) => PickerBuilderInstance;
+  setOrigin: (origin: string) => PickerBuilderInstance;
   build: () => PickerInstance;
 };
 
@@ -66,7 +69,7 @@ type PickerNamespace = {
   DocsView: new () => DocsViewInstance;
   PickerBuilder: new () => PickerBuilderInstance;
   DocsViewMode: { LIST: string };
-  Feature: { MULTISELECT_ENABLED: string };
+  Feature: { MULTISELECT_ENABLED: string; SUPPORT_DRIVES: string };
   Action: { PICKED: string; CANCEL: string; ERROR: string };
 };
 
@@ -144,13 +147,21 @@ export const pickGoogleDriveItems = async ({
   multiselect = false,
   initialFolderId,
 }: GoogleDrivePickerRequest): Promise<GoogleDrivePickerItem[] | null> => {
-  const [picker, config] = await Promise.all([
-    loadPickerLibrary().catch((error) => {
-      trackProviderBoundaryFailure('google_drive', 'picker_load');
-      throw error;
-    }),
-    loadGoogleDrivePickerConfiguration(),
-  ]);
+  const pickerLoad = loadPickerLibrary().catch((error: unknown) => {
+    trackProviderBoundaryFailure('google_drive', 'picker_load');
+    throw error;
+  });
+  // Settle the load in the background so a full-access browse never reports it as unhandled.
+  pickerLoad.catch(() => undefined);
+  const config = await loadGoogleDrivePickerConfiguration();
+  // One Drive connection: what it may reach decides how it is browsed. Full
+  // access uses CardForge's own browser; narrow access needs Google's Picker,
+  // because picking is what grants CardForge each file.
+  if (config.accessLevel === 'full') {
+    const { browseGoogleDriveWithCardForge } = await import('./googleDriveBrowser');
+    return await browseGoogleDriveWithCardForge({ title, mimeTypes, includeFolders, selectFolders, multiselect, initialFolderId });
+  }
+  const picker = await pickerLoad;
 
   return await new Promise<GoogleDrivePickerItem[] | null>((resolve, reject) => {
     let view = new picker.DocsView()
@@ -160,6 +171,13 @@ export const pickGoogleDriveItems = async ({
     if (mimeTypes.length > 0) view = view.setMimeTypes(mimeTypes.join(','));
     const parentId = initialFolderId === undefined ? config.initialFolderId : initialFolderId;
     if (parentId) view = view.setParent(parentId);
+
+    // With no starting folder, also offer the places Drive users look for:
+    // files shared with them and shared drives.
+    const sharedViews = parentId ? [] : [
+      new picker.DocsView().setIncludeFolders(includeFolders).setSelectFolderEnabled(selectFolders).setMode(picker.DocsViewMode.LIST).setOwnedByMe(false),
+      new picker.DocsView().setIncludeFolders(true).setSelectFolderEnabled(selectFolders).setMode(picker.DocsViewMode.LIST).setEnableDrives(true),
+    ].map((extra) => mimeTypes.length > 0 ? extra.setMimeTypes(mimeTypes.join(',')) : extra);
 
     let builder = new picker.PickerBuilder()
       .addView(view)
@@ -204,6 +222,9 @@ export const pickGoogleDriveItems = async ({
         }
         resolve(selected);
       });
+    for (const extra of sharedViews) builder = builder.addView(extra);
+    builder = builder.enableFeature(picker.Feature.SUPPORT_DRIVES);
+    if (window.location?.origin) builder = builder.setOrigin(window.location.origin);
     if (multiselect) builder = builder.enableFeature(picker.Feature.MULTISELECT_ENABLED);
     builder.build().setVisible(true);
   });

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type SetStateAction 
 import { useSearchParams } from 'next/navigation';
 
 import { useToast } from '@/components/ui/use-toast';
+import { readApiError } from '@/infrastructure/http/clientResponses';
 import { trackCardForgeEvent } from '@/features/analytics/client/tracking';
 import type { DisplayCard } from '@/domain/rendering';
 import {
@@ -30,7 +31,8 @@ import {
 import { prepareSelectedSet, useSpatialWorkspacePreferences, type PreparedSelectedSet } from '@/features/project/client/workspace';
 import { captureProjectWorkspaceReturnGuard, getProjectPersistenceScope, isProjectWorkspaceReturnCurrent, isProjectWorkspaceReturnGuardValid, type ProjectPersistenceScope } from '@/features/project/client/persistence-workspace';
 import { createPublishedSetCopy } from '@/features/project/client/published-sets';
-import { saveNewSetToDefaultHome } from '@/features/project/client/localProjectFolder';
+import { saveNewSetToDefaultLocation } from '@/features/project/client/defaultWorkLocation';
+import { createGoogleDriveConnectHref } from '@/features/project/client/googleDriveConnect';
 import { createGoogleDriveProjectThumbnail } from '@/features/card-generator/client';
 import { useWorkspaceUpdates } from '@/features/project/client/ui';
 import { applyAccountLibraryOrganizationOperation, applyAccountLibraryPrivateOrganization, useAccountLibraryProjection, type AccountLibraryItem, type AccountLibraryOrganizationOperation, type AccountLibrarySource } from '@/features/storage-management/client';
@@ -423,6 +425,9 @@ export function useDeskController({
     canSave: driveWorkingState.phase === 'clean' || driveWorkingState.phase === 'dirty',
     onRepair: driveWorkingState.phase === 'recovery-required'
       ? () => { void driveWorkingSession.repairLink(); }
+      : undefined,
+    reconnectHref: driveWorkingState.needsReconnect
+      ? createGoogleDriveConnectHref({ hint: projection.driveConnection?.displayName ?? null })
       : undefined,
     onReconcile: shouldOfferGoogleDriveReconciliation(driveWorkingState.phase)
       ? () => { void driveWorkingSession.reconcile(); }
@@ -820,18 +825,56 @@ export function useDeskController({
     // The default folder is a real default: write this Set into it now, while the
     // click that created the Set can still grant the folder permission. If it
     // cannot be written, say so instead of leaving the default unapplied.
-    void saveNewSetToDefaultHome(id).then((result) => {
+    void saveNewSetToDefaultLocation({
+      setId: id,
+      name: 'Untitled Set',
+      driveConnection: projection.driveConnection,
+      renderThumbnail: createGoogleDriveProjectThumbnail,
+    }).then((result) => {
       if (result.saved) {
-        toast({ title: 'Saved to your default folder', description: `${result.binding.folderName} now holds this Set.` });
+        toast({ title: 'Saved to your default location', description: `${result.where} now holds this Set.` });
+        projection.refresh();
         return;
       }
-      if (result.reason === 'permission' || result.reason === 'failed') {
-        toast({ title: 'This Set is browser-only for now', description: result.message ?? 'The default folder was not written.', variant: 'destructive' });
+      if (result.reason === 'permission' || result.reason === 'failed' || result.reason === 'drive-unavailable') {
+        toast({ title: 'This Set is browser-only for now', description: result.message ?? 'The default location was not written.', variant: 'destructive' });
       }
     }).catch(() => {
-      toast({ title: 'This Set is browser-only for now', description: 'The default folder could not be written.', variant: 'destructive' });
+      toast({ title: 'This Set is browser-only for now', description: 'The default location could not be written.', variant: 'destructive' });
     });
   };
+
+  // Drive's "Open with CardForge" arrives as `openDrive=<fileId>` once the
+  // server has checked the signed-in account and its linked Google account.
+  const openDriveId = searchParams.get('openDrive');
+  const handledOpenDrive = useRef<string | null>(null);
+  useEffect(() => {
+    if (!openDriveId || handledOpenDrive.current === openDriveId || !deviceWorkspaceReady) return;
+    handledOpenDrive.current = openDriveId;
+    const clearParam = () => {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('openDrive');
+      window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+    };
+    void (async () => {
+      const response = await fetch(`/api/project-sources/google-drive/${encodeURIComponent(openDriveId)}?metadata=1`, { cache: 'no-store' });
+      if (!response.ok) throw await readApiError(response, 'CardForge could not open that Drive file.');
+      const summary = await response.json() as { fileId: string; name: string; accountId?: string | null };
+      const prepared = await prepareSelectedSet({
+        name: summary.name,
+        references: { driveFileId: summary.fileId, driveAccountId: summary.accountId ?? undefined },
+      }, { requireSingleSet: true });
+      if (prepared.driveBinding) projection.recordDriveWorkBinding(prepared.driveBinding);
+      setActiveCardSetId(prepared.setId);
+      projection.refresh();
+      focusWorkContext(`set:${prepared.setId}`, prepared.setId);
+      toast({ title: 'Opened from Google Drive', description: `${summary.name} is open, and saves go back to the same Drive file.` });
+    })().catch((error: unknown) => {
+      toast({ title: 'That Drive file didn’t open', description: error instanceof Error ? error.message : 'Open it again from Drive.', variant: 'destructive' });
+    }).finally(clearParam);
+    // Runs once per Drive file id after the device workspace is ready.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openDriveId, deviceWorkspaceReady]);
 
   const focusOpenedSetFile = (id: string) => {
     setRenaming(false);

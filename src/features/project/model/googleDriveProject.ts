@@ -141,6 +141,25 @@ export interface GoogleDrivePickerConfiguration {
   contributorKey: string;
   appId: string;
   initialFolderId: string | null;
+  /** Full access browses with CardForge's own Drive browser instead of Google's Picker. */
+  accessLevel?: GoogleDriveAccessLevel;
+}
+
+/** Where CardForge's own Drive browser is looking. */
+export type GoogleDriveBrowseParent = 'root' | 'shared' | 'drives' | `drive:${string}` | string;
+
+export interface GoogleDriveBrowseItem {
+  id: string;
+  name: string;
+  mimeType: string | null;
+  resourceKey: string | null;
+  kind: 'folder' | 'file' | 'drive';
+  modifiedTime: string | null;
+}
+
+export interface GoogleDriveBrowsePage {
+  items: GoogleDriveBrowseItem[];
+  nextCursor: string | null;
 }
 
 export interface GoogleDriveUploadPrepareResult {

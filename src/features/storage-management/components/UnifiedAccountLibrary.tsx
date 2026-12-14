@@ -19,7 +19,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import type { DisplayCard } from '@/domain/rendering';
 import { getCardTitle } from '@/domain/cards';
 import { createGoogleDriveProjectThumbnail } from '@/features/card-generator/client';
-import { LinkedFolderSave, SelectedDriveFileActions } from '@/features/project/client/locations';
+import { getDriveLocationState, LinkedFolderSave, SelectedDriveFileActions } from '@/features/project/client/locations';
 import type { AccountExperienceProjection } from '@/features/account/client/experience';
 import { AccountZoneFrame } from './AccountZoneFrame';
 import {
@@ -33,6 +33,7 @@ import { TemplateTestOutput } from '@/features/creator-workbench/client/template
 import { EMPTY_CONTRIBUTOR_ACCESS_SESSION_STATE } from '@/features/contributor-access/client';
 import { buildPipelineContentHealth, PipelineContentHealthPanel, type PipelineProgramView, type PipelineSubmission } from '@/features/pipeline/client';
 import { shouldOfferGoogleDriveReconciliation, useGoogleDriveWorkingSession } from '@/features/project/client/provider-google-drive';
+import { createGoogleDriveConnectHref } from '@/features/project/client/googleDriveConnect';
 import { getProjectPersistenceScope, type ProjectPersistenceScope } from '@/features/project/client/persistence-workspace';
 import { ApiClientError, readApiError, readApiErrorMessage } from '@/infrastructure/http/clientResponses';
 
@@ -332,8 +333,9 @@ export function UnifiedAccountLibrary({ persistenceScope, experience, businessId
     }
     setCampaignTargetId(params.get('campaign'));
     const status = params.get('storage');
-    if (status === 'google-drive-connected') setStorageCallback({ title: 'Google Drive connected', message: 'Choose an existing project folder or create a new one before saving projects to Drive.' });
-    else if (status === 'google-drive-error') setStorageCallback({ title: 'Google Drive could not be connected', message: params.get('message') || 'Review Locations & connections and try again. Existing work remains unchanged.' });
+    if (status === 'google-drive-connected') setStorageCallback({ title: 'Google Drive connected', message: 'Choose where CardForge keeps your Sets in Drive, then any Set can save there.' });
+    else if (status === 'google-drive-cancelled') setStorageCallback({ title: 'Google Drive wasn’t connected', message: 'Your work and any existing Drive link are unchanged.' });
+    else if (status === 'google-drive-error') setStorageCallback({ title: 'Google Drive wasn’t connected', message: (params.get('message') || 'Your work and any existing Drive link are unchanged.').slice(0, 240) });
     else setStorageCallback(null);
   }, [experience.contributor.canSubmit, experience.contributor.canReview, openTemplateDesign]);
   useEffect(() => {
@@ -796,6 +798,7 @@ export function UnifiedAccountLibrary({ persistenceScope, experience, businessId
       <p role="status" className="text-sm text-muted-foreground">{driveWorkingSession.state.message}</p>
       <div className="flex flex-wrap gap-2">
         <Button type="button" variant="outline" disabled={!isSignedIn || !experience.capabilities.canUseProjectFiles || !['clean', 'dirty'].includes(driveWorkingSession.state.phase)} onClick={() => { void driveWorkingSession.saveNow(); }}>Save to Google Drive</Button>
+        {driveWorkingSession.state.needsReconnect ? <Button asChild variant="outline"><a href={createGoogleDriveConnectHref({ hint: projection.driveConnection?.displayName ?? null })}>Reconnect Google Drive</a></Button> : null}
         {driveWorkingSession.state.phase === 'recovery-required' ? <Button type="button" variant="outline" onClick={() => { void driveWorkingSession.repairLink(); }}>Repair link</Button> : null}
         {shouldOfferGoogleDriveReconciliation(driveWorkingSession.state.phase) ? <Button type="button" variant="outline" onClick={() => { void driveWorkingSession.reconcile(); }}>Check Drive</Button> : null}
       </div>
@@ -1243,7 +1246,7 @@ export function UnifiedAccountLibrary({ persistenceScope, experience, businessId
     onOpenChange={(open) => { if (!open) setLocationItem(null); }}
     isSignedIn={isSignedIn}
     canUseProjectFiles={experience.capabilities.canUseProjectFiles}
-    driveConnected={Boolean(projection.driveConnection?.connected && projection.driveConnection.rootFolderId)}
+    {...getDriveLocationState(projection.driveConnection)}
     localFolderSupported={projection.localFolderSupported}
     onChanged={projection.refresh}
   />

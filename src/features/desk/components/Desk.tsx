@@ -3,7 +3,7 @@
 import { zoneAction, getWorkActions } from '../model/desk';
 
 import Link from 'next/link';
-import { SelectedDriveFileActions } from '@/features/project/client/locations';
+import { getDriveLocationState, SelectedDriveFileActions } from '@/features/project/client/locations';
 import { createDeskReturnHref } from '@/features/app-shell/client/navigation';
 import dynamic from 'next/dynamic';
 import { AnimatePresence } from 'motion/react';
@@ -1024,7 +1024,7 @@ function DeskContent({
         onOpenChange={(open) => { if (!open) setLocationItem(null); }}
         isSignedIn={isSignedIn}
         canUseProjectFiles={experience.capabilities.canUseProjectFiles}
-        driveConnected={Boolean(projection.driveConnection?.connected && projection.driveConnection.rootFolderId)}
+        {...getDriveLocationState(projection.driveConnection)}
         localFolderSupported={projection.localFolderSupported}
         onChanged={onWorkLocationChanged}
       />

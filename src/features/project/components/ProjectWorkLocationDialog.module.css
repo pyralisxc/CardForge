@@ -60,6 +60,9 @@
 .locationActions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .45rem; }
 .locationActions button { min-block-size: 2.25rem; }
 .unavailable { max-inline-size: 10rem; color: var(--cf-text-subtle); font-size: .72rem; line-height: 1.35; text-align: end; }
+.driveOffer { grid-column: 2 / -1; display: grid; gap: .45rem; justify-items: start; color: var(--cf-text); font-size: .82rem; line-height: 1.45; }
+.driveTrustLine { color: var(--cf-text-muted); font-size: .76rem; }
+.driveOfferActions { display: flex; flex-wrap: wrap; gap: .45rem; }
 
 @media (max-width: 640px) {
   .dialog { max-block-size: 92dvh; overflow-y: auto; }
@@ -69,4 +72,5 @@
   .locationActions { grid-column: 1 / -1; justify-content: stretch; }
   .locationActions button { flex: 1 1 auto; min-block-size: 2.75rem; }
   .unavailable { max-inline-size: none; text-align: start; }
+  .driveOffer { grid-column: 1 / -1; }
 }

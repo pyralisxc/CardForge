@@ -384,13 +384,15 @@ The separate Google Drive MCP API is not used. CardForge has its own MCP server 
 
 ### OAuth consent
 
-CardForge requests only:
+CardForge has one Drive connection per account, and what it may reach is a per-environment setting:
 
-- `openid`
-- `email`
-- `https://www.googleapis.com/auth/drive.file`
+| Setting | Scopes requested | How "Browse Drive" works |
+| --- | --- | --- |
+| `CARDFORGE_GOOGLE_DRIVE_ACCESS` unset (default, fails closed) | `openid`, `email`, `https://www.googleapis.com/auth/drive.file` | Google Picker; picking a file is what grants CardForge that file |
+| `CARDFORGE_GOOGLE_DRIVE_ACCESS=full` | `openid`, `email`, `https://www.googleapis.com/auth/drive` | CardForge's own Drive browser (My Drive, Shared with me, shared drives, search, paged); the server lists only folders, Sets, artwork and fonts |
+| `CARDFORGE_GOOGLE_DRIVE_OPEN_WITH=on` (either level) | adds `https://www.googleapis.com/auth/drive.install` | Drive's "Open with CardForge" |
 
-Do not add `drive`, `drive.readonly`, or other broad Drive scopes for this feature. Google currently classifies `drive.file` as a non-sensitive scope and recommends it with Google Picker for per-file authorization.
+`drive.file` is non-sensitive. `drive` is a restricted scope: a project in Testing works for its named test users without review, but production use for arbitrary accounts needs Google's restricted-scope verification (and its yearly security assessment). Production stays on the default until the owner decides otherwise.
 
 Configure each environment independently:
 
@@ -403,11 +405,24 @@ Use the current Google Auth Platform surfaces deliberately:
 
 - **Branding** — app name, support/developer contacts, `https://cardforges.com`, `https://cardforges.com/privacy`, and `https://cardforges.com/terms`; keep `cardforges.com` as the verified authorized domain.
 - **Audience** — External for the public production app; keep Preview/testing in its separate project and Testing audience.
-- **Data Access** — request only `openid`, `email`, and `https://www.googleapis.com/auth/drive.file`.
+- **Data Access** — exactly the scopes the environment's setting requests (table above), and no others.
 - **Clients** — production uses only the canonical CardForge callback below; do not add Preview or one-off deployment hosts.
 - **Verification Center** — complete required brand and data-access verification before relying on production access for arbitrary Google accounts.
 
-CardForge treats the narrow Drive permission as a runtime security invariant as well as a console setting. If Google ever returns or an existing connection records another `https://www.googleapis.com/auth/drive*` scope besides `drive.file`, CardForge refuses to use or persist that connection and directs the owner to repair the Google Auth Platform client. This fail-closed guard is a safety net, not a substitute for keeping Data Access configured correctly.
+The setting is also a runtime guard. If Google returns, or a stored connection records, any `https://www.googleapis.com/auth/drive*` scope the environment does not allow (for example `drive` where the setting is unset, or `drive.appdata` anywhere), CardForge refuses to use or store that connection and tells the owner to align the Google client with the environment's setting. A link made with `drive.file` keeps working after an environment allows full access; Locations offers "Allow CardForge to browse all of Drive" to upgrade it with one Google screen.
+
+Connecting takes one Google screen: the account is preselected (`login_hint`, from the Google sign-in or the linked account), and consent is not forced after the first grant. If Google returns a grant without offline access, the callback retries once with the consent screen. Cancelling on Google's screen returns `storage=google-drive-cancelled` with plain copy, never `access_denied`.
+
+### Drive "Open with"
+
+Needs `CARDFORGE_GOOGLE_DRIVE_OPEN_WITH=on` and the Drive UI integration in the same Google project (**Google Drive API → Drive UI integration**):
+
+- **Application name / icons** — CardForge.
+- **Open URL** — `https://<environment host>/api/project-sources/google-drive/open` (a fully qualified https host; localhost does not work).
+- **Default file extensions** — `cardforge`. **Default MIME types** — `application/vnd.cardforge.project+zip`.
+- **Creating files / Importing** — off. **Shared drives support** — on.
+
+The Open URL treats every open as a sign-in: signed-out people sign in first; a CardForge account whose linked Google account differs from Drive's `userId` (or has none) connects that account once, then the Desk opens the Set and saves go back to the same file. A second mismatch stops with a notice instead of looping.
 
 ### OAuth Web application client
 
