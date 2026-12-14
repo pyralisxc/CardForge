@@ -1,11 +1,13 @@
 // Copies every tracked Markdown file (docs and agent instructions, no code) from
-// `vercel-preview` and `main` into Cameron's Google Drive as plain, read-only-by-
-// convention mirrors. The repository stays the only place docs are written.
+// `vercel-preview` and `main`, plus the status issue (#409) as one Markdown file, into
+// Cameron's Google Drive as plain, read-only-by-convention mirrors. The repository and
+// the issue stay the only places this text is written.
 // See docs/connectors.md → "Docs mirror (GitHub → Drive)".
 //
 // Usage: node scripts/mirror-docs-to-drive.mjs [--dry-run]
 // Needs both branch refs fetched (origin/vercel-preview, origin/main) and, unless
 // --dry-run, GOOGLE_DOCS_MIRROR_CLIENT_ID / _CLIENT_SECRET / _REFRESH_TOKEN.
+// GITHUB_TOKEN is optional (the repo is public) and only raises the API rate limit.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 
@@ -20,6 +22,15 @@ const DOC_FILE = /\.(md|mdx|mdc)$/iu;
 const FOLDER = 'application/vnd.google-apps.folder';
 const API = 'https://www.googleapis.com/drive/v3';
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3';
+
+const REPO = process.env.GITHUB_REPOSITORY || 'pyralisxc/CardForge';
+const STATUS_ISSUE = 409;
+const ISSUE_FILE = `GitHub issue ${STATUS_ISSUE} (generated, don't edit).md`;
+// Agents read this mirror and anyone can comment on a public issue, so the copy keeps
+// comments from people with repository access and from the named apps only, and says how
+// many it left out. Any other app could relay a stranger's words, so add apps by name.
+const TRUSTED_ASSOCIATIONS = new Set(['OWNER', 'MEMBER', 'COLLABORATOR']);
+const TRUSTED_APPS = new Set(['dev-os-conductor[bot]', 'devin-ai-integration[bot]', 'github-actions[bot]']);
 
 const git = (...args) => execFileSync('git', args, { maxBuffer: 64 * 1024 * 1024 });
 
@@ -37,12 +48,82 @@ const listDocs = (ref) => git('ls-tree', '-r', '-z', ref).toString('utf8').split
 const commitOf = (ref) => git('rev-parse', ref).toString().trim();
 const md5 = (buffer) => createHash('md5').update(buffer).digest('hex');
 
+const github = async (path) => {
+  const token = process.env.GITHUB_TOKEN?.trim();
+  for (let attempt = 1; ; attempt += 1) {
+    let failure;
+    try {
+      const response = await fetch(`https://api.github.com/${path}`, {
+        headers: {
+          accept: 'application/vnd.github+json',
+          'x-github-api-version': '2022-11-28',
+          'user-agent': 'cardforge-docs-mirror',
+          ...(token ? { authorization: `Bearer ${token}` } : {}),
+        },
+      });
+      if (response.ok) return await response.json();
+      failure = `(${response.status}): ${(await response.text()).slice(0, 300)}`;
+      const rateLimited = response.status === 429
+        || (response.status === 403 && (response.headers.has('retry-after') || response.headers.get('x-ratelimit-remaining') === '0'));
+      if (response.status < 500 && !rateLimited) attempt = 4;
+    } catch (error) {
+      failure = `(network): ${error instanceof Error ? error.message : 'request failed'}`;
+    }
+    if (attempt >= 4) throw new Error(`GitHub GET ${path.split('?')[0]} failed ${failure}`);
+    await new Promise((resolve) => setTimeout(resolve, 1000 * 2 ** attempt));
+  }
+};
+
+// The issue body and its kept comments, oldest first, as one plain Markdown file. Nothing
+// in it depends on the time of the run, so an unchanged issue leaves the Drive file alone.
+const renderIssue = async () => {
+  const issue = await github(`repos/${REPO}/issues/${STATUS_ISSUE}`);
+  if (!TRUSTED_ASSOCIATIONS.has(issue.author_association)) {
+    throw new Error(`Issue #${STATUS_ISSUE} is no longer written by an account with repository access (${issue.author_association}).`);
+  }
+  const comments = [];
+  for (let page = 1; ; page += 1) {
+    const batch = await github(`repos/${REPO}/issues/${STATUS_ISSUE}/comments?per_page=100&page=${page}`);
+    comments.push(...batch);
+    if (batch.length < 100) break;
+  }
+  const kept = comments.filter((comment) => TRUSTED_ASSOCIATIONS.has(comment.author_association)
+    || (comment.user?.type === 'Bot' && TRUSTED_APPS.has(comment.user.login)));
+  const plain = (text) => (text ?? '').replaceAll('\r\n', '\n').trim();
+  const leftOut = comments.length - kept.length;
+  const when = (item) => (item.updated_at === item.created_at ? item.created_at : `${item.created_at}, edited ${item.updated_at}`);
+  const text = [
+    `# ${issue.title}`,
+    '',
+    `> Generated copy of GitHub issue #${STATUS_ISSUE} in ${REPO}: ${issue.html_url}`,
+    "> Don't edit here: edit the issue on GitHub; every change to it overwrites this file.",
+    `> State: ${issue.state}. Opened by ${issue.user?.login ?? 'ghost'} on ${issue.created_at}.`,
+    `> Comments: ${kept.length} of ${comments.length} copied${leftOut ? `; ${leftOut} from other accounts left out` : ''}.`,
+    '',
+    plain(issue.body),
+    '',
+    ...kept.flatMap((comment) => [
+      '---',
+      '',
+      `## Comment by ${comment.user?.login ?? 'ghost'} on ${when(comment)}`,
+      '',
+      comment.html_url,
+      '',
+      plain(comment.body),
+      '',
+    ]),
+  ].join('\n');
+  return { comments: comments.length, kept: kept.length, content: Buffer.from(text, 'utf8') };
+};
+
 if (DRY_RUN) {
   for (const mirror of MIRRORS) {
     const docs = listDocs(mirror.ref);
     console.log(`${mirror.name} @ ${commitOf(mirror.ref).slice(0, 12)}: ${docs.length} files`);
     for (const path of docs) console.log(`  ${path}`);
   }
+  const issue = await renderIssue();
+  console.log(`${ISSUE_FILE}: ${issue.content.length} bytes, ${issue.kept} of ${issue.comments} comments`);
   process.exit(0);
 }
 
@@ -71,7 +152,7 @@ const drive = async (url, init = {}) => {
     let failure;
     try {
       const response = await fetch(url, { ...init, headers: { authorization: `Bearer ${accessToken}`, ...init.headers } });
-      if (response.ok) return response.status === 204 ? null : response.json();
+      if (response.ok) return response.status === 204 ? null : await response.json();
       const text = await response.text();
       failure = `(${response.status}): ${text.slice(0, 300)}`;
       // Drive reports rate limits as 429 or as 403 with a rateLimitExceeded reason.
@@ -208,4 +289,30 @@ for (const mirror of MIRRORS) {
     }),
   });
   console.log(`${mirror.name} @ ${commit.slice(0, 12)}: ${docs.length} files (${counts.added} added, ${counts.updated} updated, ${counts.unchanged} unchanged, ${counts.removed} removed)`);
+}
+
+// The status issue sits in the root folder beside the two branch folders.
+// Docs are already synced by now; a GitHub failure here names itself and fails the run.
+try {
+  const issue = await renderIssue();
+  const [issueFile, ...issueDuplicates] = await byMark(`issue:${STATUS_ISSUE}`);
+  for (const duplicate of issueDuplicates) await trash(duplicate.id);
+  const issueDescription = `Generated copy of GitHub issue #${STATUS_ISSUE} in ${REPO} (copied ${new Date().toISOString()}). Don't edit here: edit the issue; every change to it overwrites this file.`;
+  if (issueFile?.md5Checksum === md5(issue.content)) {
+    console.log(`${ISSUE_FILE}: unchanged`);
+  } else if (issueFile) {
+    const { headers, body } = multipart({ name: ISSUE_FILE, description: issueDescription }, issue.content);
+    await drive(`${UPLOAD}/files/${issueFile.id}?uploadType=multipart&fields=id`, { method: 'PATCH', headers, body });
+    console.log(`${ISSUE_FILE}: updated (${issue.kept} of ${issue.comments} comments)`);
+  } else {
+    const { headers, body } = multipart({
+      name: ISSUE_FILE, parents: [root.id], mimeType: 'text/markdown', description: issueDescription,
+      appProperties: { [MARK]: `issue:${STATUS_ISSUE}` },
+    }, issue.content);
+    await drive(`${UPLOAD}/files?uploadType=multipart&fields=id`, { method: 'POST', headers, body });
+    console.log(`${ISSUE_FILE}: added (${issue.kept} of ${issue.comments} comments)`);
+  }
+} catch (error) {
+  console.log(`::error::Issue #${STATUS_ISSUE} copy failed: ${error instanceof Error ? error.message : error}`);
+  process.exitCode = 1;
 }

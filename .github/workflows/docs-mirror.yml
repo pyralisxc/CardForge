@@ -1,7 +1,10 @@
 name: Docs mirror to Drive
 
-# Copies every Markdown doc and agent instruction file from vercel-preview and main
-# into Cameron's Google Drive (plain copies, no code). Setup and credential rules:
+# Copies every Markdown doc and agent instruction file from vercel-preview and main,
+# plus the status issue #409, into Cameron's Google Drive (plain copies, no code).
+# Issue events only start workflows from the default branch, so 409 edits refresh the
+# copy once this file is on main; docs pushes and manual runs refresh it before that.
+# Setup and credential rules:
 # docs/connectors.md → "Docs mirror (GitHub → Drive)".
 on:
   workflow_dispatch:
@@ -13,17 +16,24 @@ on:
       - '**/*.mdc'
       - 'scripts/mirror-docs-to-drive.mjs'
       - '.github/workflows/docs-mirror.yml'
+  issues:
+    types: [edited, closed, reopened]
+  issue_comment:
+    types: [created, edited, deleted]
 
 permissions:
   contents: read
-
-# One run at a time for both branches, so two first runs never create two Drive folders.
-concurrency:
-  group: docs-mirror
-  cancel-in-progress: false
+  issues: read
 
 jobs:
   mirror:
+    # Issue events fire for every issue and pull request; only the status issue matters here.
+    if: ${{ !github.event.issue || github.event.issue.number == 409 }}
+    # One run at a time, so two first runs never create two Drive folders. Set on the job,
+    # not the workflow, so skipped runs for other issues never displace a waiting run.
+    concurrency:
+      group: docs-mirror
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -37,6 +47,7 @@ jobs:
           node-version: 24
       - name: Mirror docs to Drive
         env:
+          GITHUB_TOKEN: ${{ github.token }}
           GOOGLE_DOCS_MIRROR_CLIENT_ID: ${{ secrets.GOOGLE_DOCS_MIRROR_CLIENT_ID }}
           GOOGLE_DOCS_MIRROR_CLIENT_SECRET: ${{ secrets.GOOGLE_DOCS_MIRROR_CLIENT_SECRET }}
           GOOGLE_DOCS_MIRROR_REFRESH_TOKEN: ${{ secrets.GOOGLE_DOCS_MIRROR_REFRESH_TOKEN }}
