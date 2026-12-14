@@ -37,6 +37,7 @@ Owner of every connector below: **Cameron (Pyralis)**, who signs in by hand. Age
 | Supabase prod migrations | Applied by hand, never `db push`. Pending for 0.1.0: `20261209190000_plan_price_links`, `20261209200000_plan_price_link_functions` (waiting for owner go). | See Supabase section. |
 | Release plan | Code freeze/seal estimate ~Dec 15, release ~Dec 17. **Estimates, not approved.** | Owner decides. |
 | Dependabot majors | Deferred list kept in project notes; minors/patches land on Preview first. | Land before the seal. |
+| Docs mirror refresh token (`GOOGLE_DOCS_MIRROR_REFRESH_TOKEN`) | Google expires a refresh token unused for 6 months and deletes an OAuth client inactive for 6 months; every docs merge uses both. Revoking the app's access in the Google account also ends it. | No expiry while docs merges continue. On `invalid_grant`, reissue the token (Docs mirror section). |
 | Claude/ChatGPT plugin zips | Version-pinned; rebuild with `npm run plugin:package:preview` after endpoint or host changes. | On change. |
 
 ## Clerk (authentication)
@@ -101,11 +102,20 @@ Owner of every connector below: **Cameron (Pyralis)**, who signs in by hand. Age
 
 ## GitHub (CI, CodeQL, Dependabot)
 
-- **Owns:** source, CI (`ci.yml` required `verify`), `deployment-smoke.yml`, `production-health.yml` (every six hours), `plugin-package.yml`, `vercel-deployment-cleanup.yml`, `verified-font-proof.yml`, CodeQL advanced workflow (`.github/workflows/codeql.yml` on `main` and `vercel-preview`, weekly cron).
+- **Owns:** source, CI (`ci.yml` required `verify`), `deployment-smoke.yml`, `production-health.yml` (every six hours), `plugin-package.yml`, `vercel-deployment-cleanup.yml`, `verified-font-proof.yml`, `docs-mirror.yml`, CodeQL advanced workflow (`.github/workflows/codeql.yml` on `main` and `vercel-preview`, weekly cron).
 - **Where configured:** github.com/pyralisxc/CardForge → **Settings → Code security** (Dependabot alerts/security updates, secret scanning + push protection enabled 2026-12-09). **Default CodeQL setup must stay off** or advanced-workflow SARIF uploads fail. Dependabot config is read from `main` only, so changes to `.github/dependabot.yml` reach it at promotion. `main` has a ruleset ("Updates"); `vercel-preview` branch protection is off (optional).
-- **Env/secrets:** repository secret `VERCEL_AUTOMATION_BYPASS_SECRET` (smoke tests). No Vercel CLI token.
+- **Env/secrets:** repository secret `VERCEL_AUTOMATION_BYPASS_SECRET` (smoke tests); `GOOGLE_DOCS_MIRROR_CLIENT_ID`, `GOOGLE_DOCS_MIRROR_CLIENT_SECRET`, `GOOGLE_DOCS_MIRROR_REFRESH_TOKEN` (docs mirror, below). No Vercel CLI token.
 - **Expires:** Actions major versions are Dependabot-managed. Stale main-based Dependabot PRs (457, 505, 867, 868) close after promotion.
 - **Verify:** Actions tab green on the head SHA; Security → Code scanning shows a Preview scan.
+
+## Docs mirror (GitHub → Drive)
+
+- **Owns:** plain copies of every tracked Markdown file (`*.md`, `*.mdx`, `*.mdc`: docs, `AGENTS.md`, skills, plugin READMEs; no code, symlinks skipped) from both `vercel-preview` and `main`, in Cameron's Drive folder "CardForge repo docs (generated, don't edit)" with subfolders "Preview (vercel-preview)" and "Production (main)". Lets the Drive-only coordinator see exactly what agents read. The repo stays the only place docs are written; changed files are overwritten in place (links hold), removed files go to Drive's trash. No summary or diff page is generated.
+- **Code:** `.github/workflows/docs-mirror.yml` runs `scripts/mirror-docs-to-drive.mjs` on any push to either branch that touches Markdown, or by hand (Actions → Docs mirror to Drive → Run workflow). Each run syncs both branches, so the main copy refreshes even before the workflow reaches `main`. `node scripts/mirror-docs-to-drive.mjs --dry-run` lists what would be copied, with no credentials.
+- **Credential:** a dedicated OAuth client "CardForge Docs Mirror (GitHub)" (type Web application, authorized redirect URI `https://developers.google.com/oauthplayground`) in the `CardForge Production` Google Cloud project, which is already External and **In production** (Testing would expire the token every 7 days); scope `drive.file` only. `drive.file` grants are per Google Cloud project, so this token can also reach files the CardForge production app created in Cameron's Drive, and nothing else (Cameron's choice, 2026-12-14, over a separate project to save setup). The refresh token was issued once through the Google OAuth 2.0 Playground with that client. Service accounts are not an option: those created since 2025-04-15 cannot own files in a personal My Drive. Without the three secrets the job exits green with a notice.
+- **Where configured:** console.cloud.google.com → `CardForge Production` → Google Auth Platform → Clients → CardForge Docs Mirror (GitHub); github.com/pyralisxc/CardForge → Settings → Secrets and variables → Actions. The root folder may be moved anywhere in Drive; the app finds its folders by an app property, not by location.
+- **Verify:** the run log prints per branch "N files (added, updated, unchanged, removed)"; in Drive, the branch folder's description names the commit it was synced from.
+- **Reissue the token** (`invalid_grant` in the run log): OAuth Playground → gear → "Use your own OAuth credentials" with the mirror client → scope `https://www.googleapis.com/auth/drive.file` → Authorize → Exchange → replace the `GOOGLE_DOCS_MIRROR_REFRESH_TOKEN` secret.
 
 ## MCP and plugins (Claude and ChatGPT)
 

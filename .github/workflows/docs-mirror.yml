@@ -1,0 +1,43 @@
+name: Docs mirror to Drive
+
+# Copies every Markdown doc and agent instruction file from vercel-preview and main
+# into Cameron's Google Drive (plain copies, no code). Setup and credential rules:
+# docs/connectors.md → "Docs mirror (GitHub → Drive)".
+on:
+  workflow_dispatch:
+  push:
+    branches: [vercel-preview, main]
+    paths:
+      - '**/*.md'
+      - '**/*.mdx'
+      - '**/*.mdc'
+      - 'scripts/mirror-docs-to-drive.mjs'
+      - '.github/workflows/docs-mirror.yml'
+
+permissions:
+  contents: read
+
+# One run at a time for both branches, so two first runs never create two Drive folders.
+concurrency:
+  group: docs-mirror
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Fetch both branch tips
+        run: git fetch --no-tags --depth=1 origin +refs/heads/vercel-preview:refs/remotes/origin/vercel-preview +refs/heads/main:refs/remotes/origin/main
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - name: Mirror docs to Drive
+        env:
+          GOOGLE_DOCS_MIRROR_CLIENT_ID: ${{ secrets.GOOGLE_DOCS_MIRROR_CLIENT_ID }}
+          GOOGLE_DOCS_MIRROR_CLIENT_SECRET: ${{ secrets.GOOGLE_DOCS_MIRROR_CLIENT_SECRET }}
+          GOOGLE_DOCS_MIRROR_REFRESH_TOKEN: ${{ secrets.GOOGLE_DOCS_MIRROR_REFRESH_TOKEN }}
+        run: node scripts/mirror-docs-to-drive.mjs
