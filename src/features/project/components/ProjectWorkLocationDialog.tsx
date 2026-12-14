@@ -35,6 +35,7 @@ import {
 } from '../model/workLocations';
 import styles from './ProjectWorkLocationDialog.module.css';
 import { FolderSaveConflictChoices } from './FolderSaveConflictChoices';
+import { isGoogleDrivePickerTarget } from '../client/googleDrivePicker';
 import { GoogleDriveSaveOffer } from './GoogleDriveSaveOffer';
 
 export interface ProjectWorkLocationTarget {
@@ -150,6 +151,7 @@ export function ProjectWorkLocationDialog({
     return reconnectKnownLocalProjectFolder(binding);
   };
   const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [drivePicking, setDrivePicking] = useState(false);
   const [driveConflict, setDriveConflict] = useState<string | null>(driveConflictMessage);
   const [folderConflict, setFolderConflict] = useState<LocalFolderRevisionConflict | null>(null);
   const [retainedFolderMove, setRetainedFolderMove] = useState<{ saved: LocalProjectFolderBinding; previous?: LocalProjectFolderBinding | null; expectedState: ReturnType<typeof useProjectStore.getState>; scope: ReturnType<typeof getProjectPersistenceScope>; requireSelected: boolean } | null>(null);
@@ -333,8 +335,10 @@ export function ProjectWorkLocationDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={styles.dialog} onCloseAutoFocus={(event) => {
+    <Dialog open={open} onOpenChange={onOpenChange} modal={!drivePicking}>
+      <DialogContent className={styles.dialog} onInteractOutside={(event) => {
+        if (drivePicking || isGoogleDrivePickerTarget(event.target)) event.preventDefault();
+      }} onCloseAutoFocus={(event) => {
         if (returnFocus?.isConnected && !returnFocus.matches(':disabled')) {
           event.preventDefault();
           returnFocus.focus();
@@ -445,6 +449,7 @@ export function ProjectWorkLocationDialog({
                   driveNeedsReconnect={driveNeedsReconnect}
                   linkedEmail={driveLinkedEmail}
                   onFolderReady={onChanged}
+                  onPickingChange={setDrivePicking}
                 /> : null}
               </div>
             );

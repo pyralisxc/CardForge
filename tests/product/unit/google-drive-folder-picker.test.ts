@@ -14,7 +14,7 @@ vi.mock('@/features/project/client/googleDriveProjectTransfer', () => ({
 }));
 
 import { PROJECT_LIBRARY_CHANGE_EVENT } from '@/features/project/client/assets';
-import { GOOGLE_DRIVE_FOLDER_MIME_TYPE, GOOGLE_DRIVE_PROJECT_MIME_TYPE } from '@/features/project/model/googleDriveProject';
+import { GOOGLE_DRIVE_FOLDER_MIME_TYPE, GOOGLE_DRIVE_PROJECT_ALIAS_MIME_TYPES, GOOGLE_DRIVE_PROJECT_MIME_TYPE } from '@/features/project/model/googleDriveProject';
 import {
   authorizeExistingGoogleDriveProjects,
   chooseGoogleDriveProjectFolder,
@@ -83,7 +83,7 @@ describe('Google Drive project-folder selection', () => {
     await expect(authorizeExistingGoogleDriveProjects('drive_folder_456')).resolves.toBe(2);
     expect(mocks.pickItems).toHaveBeenCalledWith({
       title: 'Add existing CardForge projects from this folder',
-      mimeTypes: [GOOGLE_DRIVE_PROJECT_MIME_TYPE],
+      mimeTypes: [GOOGLE_DRIVE_PROJECT_MIME_TYPE, ...GOOGLE_DRIVE_PROJECT_ALIAS_MIME_TYPES],
       includeFolders: false,
       selectFolders: false,
       multiselect: true,

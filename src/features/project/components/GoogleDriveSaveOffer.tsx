@@ -25,6 +25,8 @@ export interface GoogleDriveSaveOfferProps {
   driveNeedsReconnect: boolean;
   linkedEmail?: string | null;
   onFolderReady?: () => void;
+  /** Google's Picker is open; the host dialog should stop trapping focus and clicks. */
+  onPickingChange?: (picking: boolean) => void;
 }
 
 /**
@@ -44,7 +46,7 @@ export function GoogleDriveSaveOffer(props: GoogleDriveSaveOfferProps) {
   return <SignedInGoogleDriveSaveOffer {...props} />;
 }
 
-function SignedInGoogleDriveSaveOffer({ driveLinked, driveNeedsReconnect, linkedEmail = null, onFolderReady }: GoogleDriveSaveOfferProps) {
+function SignedInGoogleDriveSaveOffer({ driveLinked, driveNeedsReconnect, linkedEmail = null, onFolderReady, onPickingChange }: GoogleDriveSaveOfferProps) {
   const { user } = useUser();
   const { toast } = useToast();
   const [confirming, setConfirming] = useState(false);
@@ -78,10 +80,15 @@ function SignedInGoogleDriveSaveOffer({ driveLinked, driveNeedsReconnect, linked
           }}>{busy === 'create' ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}Make a CardForge folder</Button>
           <Button type="button" size="sm" variant="outline" disabled={busy !== null} onClick={() => {
             setBusy('choose');
+            onPickingChange?.(true);
             void chooseGoogleDriveFolderForSets()
-              .then((chosen) => { if (chosen) finish(`Sets will go in “${chosen.folder.name}”`); })
+              .then((chosen) => {
+                if (!chosen) return;
+                const added = chosen.existingAdded ? ` with ${chosen.existingAdded} existing Set${chosen.existingAdded === 1 ? '' : 's'}` : '';
+                finish(`Sets will go in “${chosen.folder.name}”${added}`);
+              })
               .catch((error: unknown) => toast({ title: 'Drive folder was not chosen', description: error instanceof Error ? error.message : 'Try again from Locations.', variant: 'destructive' }))
-              .finally(() => setBusy(null));
+              .finally(() => { setBusy(null); onPickingChange?.(false); });
           }}>{busy === 'choose' ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}Choose a folder</Button>
         </div>
       </div>

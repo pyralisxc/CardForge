@@ -132,6 +132,17 @@ const loadPickerLibrary = async (): Promise<PickerNamespace> => {
   return pickerLoadPromise;
 };
 
+/**
+ * True for clicks and focus inside Google's Picker, which Google mounts on
+ * <body> outside any CardForge dialog. Dialogs that open the Picker ignore
+ * these as "outside" interactions so the Picker can't dismiss them.
+ */
+export const isGoogleDrivePickerTarget = (target: EventTarget | null): boolean => (
+  typeof Element !== 'undefined'
+  && target instanceof Element
+  && Boolean(target.closest('.picker-dialog, .picker-dialog-bg'))
+);
+
 export const loadGoogleDrivePickerConfiguration = async (): Promise<GoogleDrivePickerConfiguration> => {
   const response = await observeProviderBoundaryResponse('google_drive', 'picker_config', () => (
     fetch('/api/project-sources/google-drive/picker-config', { cache: 'no-store' })
@@ -161,6 +172,8 @@ export const pickGoogleDriveItems = async ({
     trackProviderBoundaryFailure('google_drive', 'picker_load');
     throw error;
   });
+  // Settle the load in the background so a failed configuration read doesn't leave it unhandled.
+  pickerLoad.catch(() => undefined);
   const config = await loadGoogleDrivePickerConfiguration();
   const picker = await pickerLoad;
 

@@ -4,6 +4,7 @@ import { readApiError } from '@/infrastructure/http/clientResponses';
 import { observeProviderBoundaryResponse } from '@/features/analytics/client/tracking';
 import {
   GOOGLE_DRIVE_FOLDER_MIME_TYPE,
+  GOOGLE_DRIVE_PROJECT_ALIAS_MIME_TYPES,
   GOOGLE_DRIVE_PROJECT_MIME_TYPE,
   isGoogleDriveFileId,
   type GoogleDriveFolderSelection,
@@ -44,7 +45,8 @@ export const authorizeExistingGoogleDriveProjects = async (folderId: string): Pr
   if (!isGoogleDriveFileId(folderId)) throw new Error('The selected Google Drive folder is invalid.');
   const selectedItems = await pickGoogleDriveItems({
     title: 'Add existing CardForge projects from this folder',
-    mimeTypes: [GOOGLE_DRIVE_PROJECT_MIME_TYPE],
+    // Sets uploaded through drive.google.com may be typed as zip or binary; listing keeps only `.cardforge` names.
+    mimeTypes: [GOOGLE_DRIVE_PROJECT_MIME_TYPE, ...GOOGLE_DRIVE_PROJECT_ALIAS_MIME_TYPES],
     includeFolders: false,
     selectFolders: false,
     multiselect: true,
@@ -105,6 +107,10 @@ export const chooseGoogleDriveFolderForSets = async (): Promise<{
   if (!folder) return null;
   const connection = await loadGoogleDriveConnection().catch(() => null);
   if (connection?.accessLevel === 'full') return { folder, existingAdded: null };
-  const existingAdded = await authorizeExistingGoogleDriveProjects(folder.id).catch(() => null);
-  return { folder, existingAdded };
+  try {
+    return { folder, existingAdded: await authorizeExistingGoogleDriveProjects(folder.id) };
+  } catch {
+    // The folder is chosen either way; "Add existing projects" in Locations can finish this.
+    return { folder, existingAdded: null };
+  }
 };

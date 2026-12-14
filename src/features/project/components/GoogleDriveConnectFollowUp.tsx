@@ -16,6 +16,7 @@ import { useToast } from '@/components/ui/use-toast';
 
 import { loadGoogleDriveConnection, readGoogleDriveConnectResult } from '../client/googleDriveConnect';
 import { chooseGoogleDriveFolderForSets, createGoogleDriveProjectFolder } from '../client/googleDriveFolderPicker';
+import { isGoogleDrivePickerTarget } from '../client/googleDrivePicker';
 import { GOOGLE_DRIVE_ROOT_FOLDER_NAME, type GoogleDriveProjectConnectionSummary } from '../model/googleDriveProject';
 import { DEFAULT_WORK_LOCATION_PREFERENCE } from '../model/workLocations';
 import { writeProjectPreference } from '../persistence/preferences';
@@ -55,18 +56,17 @@ export function GoogleDriveConnectFollowUp({ announceResult = true }: { announce
       clearResultFromAddress();
       return;
     }
-    // Where a page notice keeps the result in the address, ask once per return, not on every reload.
-    const shownKey = `cardforge-drive-follow-up:${window.location.search}`;
-    if (!announceResult) {
-      try {
-        if (window.sessionStorage.getItem(shownKey)) return;
-        window.sessionStorage.setItem(shownKey, '1');
-      } catch { /* Without session storage the question may repeat; nothing is lost. */ }
-    }
     let cancelled = false;
     void loadGoogleDriveConnection()
       .then((summary) => {
         if (cancelled || !summary.connected) return;
+        // Where a page notice keeps the result in the address, ask once per
+        // connection (each connect stamps lastVerifiedAt), not on every reload.
+        const shownKey = `cardforge-drive-follow-up:${summary.lastVerifiedAt ?? ''}`;
+        try {
+          if (!announceResult && summary.lastVerifiedAt && window.sessionStorage.getItem(shownKey)) return;
+          window.sessionStorage.setItem(shownKey, '1');
+        } catch { /* Without session storage the question may repeat; nothing is lost. */ }
         setConnection(summary);
         setStep(summary.rootFolderId ? 'default' : 'folder');
       })
@@ -95,8 +95,10 @@ export function GoogleDriveConnectFollowUp({ announceResult = true }: { announce
   const linkedAs = connection?.displayName ? ` as ${connection.displayName}` : '';
 
   return (
-    <Dialog open={step !== null} onOpenChange={(open) => { if (!open) close(); }}>
-      <DialogContent>
+    <Dialog open={step !== null} onOpenChange={(open) => { if (!open) close(); }} modal={busy !== 'choose'}>
+      <DialogContent onInteractOutside={(event) => {
+        if (busy === 'choose' || isGoogleDrivePickerTarget(event.target)) event.preventDefault();
+      }}>
         {step === 'folder' ? <>
           <DialogHeader>
             <DialogTitle>Google Drive is linked{linkedAs}</DialogTitle>
