@@ -69,6 +69,8 @@ export type {
 } from './model/projectPackage';
 export {
   GOOGLE_DRIVE_FILE_SCOPE,
+  GOOGLE_DRIVE_FULL_SCOPE,
+  GOOGLE_DRIVE_INSTALL_SCOPE,
   GOOGLE_DRIVE_FOLDER_MIME_TYPE,
   GOOGLE_DRIVE_IDENTITY_SCOPES,
   GOOGLE_DRIVE_PROJECT_MIME_TYPE,
@@ -79,6 +81,7 @@ export {
   isGoogleDriveWorkId,
 } from './model/googleDriveProject';
 export type {
+  GoogleDriveAccessLevel,
   GoogleDriveFolderSelection,
   GoogleDrivePickerConfiguration,
   GoogleDriveProjectConnectionSummary,
@@ -102,6 +105,7 @@ export type { DecodedProjectFile } from './lib/projectPackageCodec';
 export {
   buildGoogleDriveProjectAuthorizationUrl,
   connectGoogleDriveProjectStorage,
+  getGoogleDriveConnectionLoginHint,
   deleteGoogleDriveProject,
   disconnectGoogleDriveProjectStorage,
   getGoogleDriveDisconnectGeneration,
@@ -118,6 +122,7 @@ export {
   ProjectStorageProviderError,
   updateGoogleDriveProjectFromServer,
 } from './server/googleDriveProjectStore';
+export { getGoogleDriveScopePolicy } from './server/googleDriveAccessPolicy';
 export {
   createGoogleDriveProjectFolder,
   getGoogleDrivePickerConfiguration,

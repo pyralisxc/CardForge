@@ -2,7 +2,7 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 
-import { connectGoogleDriveProjectStorage } from '@/features/project/server';
+import { connectGoogleDriveProjectStorage, ProjectStorageProviderError } from '@/features/project/server';
 import { getSafeLocalReturnPath } from '@/infrastructure/auth/clerk';
 import { getPublicAppUrl } from '@/infrastructure/http/publicUrl';
 import { getGoogleDriveProjectAccount } from '../_helpers';
@@ -15,11 +15,34 @@ const safeStateMatch = (expected: string, received: string): boolean => {
   return left.length === right.length && timingSafeEqual(left, right);
 };
 
-const accountRedirect = (status: 'connected' | 'error', returnTo: string | undefined, message?: string) => {
+const UNCHANGED = 'Your work and any existing Drive link are unchanged.';
+
+const clearCookie = (response: NextResponse, name: string) => {
+  response.cookies.set(name, '', {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    path: '/api/project-sources/google-drive',
+    maxAge: 0,
+  });
+};
+
+/**
+ * Plain copy for Google's own OAuth errors. Google's codes (for example
+ * `access_denied`) never reach the page; a cancel is not an error.
+ */
+const describeProviderError = (error: string): { status: 'cancelled' | 'error'; message?: string } => (
+  error === 'access_denied'
+    ? { status: 'cancelled' }
+    : { status: 'error', message: `Google couldn't finish connecting Drive. ${UNCHANGED}` }
+);
+
+const accountRedirect = (status: 'connected' | 'cancelled' | 'error', returnTo: string | undefined, message?: string) => {
   const url = new URL(getSafeLocalReturnPath(returnTo, '/account?section=library&tool=locations'), getPublicAppUrl());
   url.searchParams.set('storage', `google-drive-${status}`);
   if (message) url.searchParams.set('message', message.slice(0, 240));
   const response = NextResponse.redirect(url);
+  clearCookie(response, 'cardforge_google_drive_consent_retry');
   response.cookies.set('cardforge_google_drive_oauth_state', '', {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
@@ -54,8 +77,11 @@ export async function GET(request: Request) {
   const expectedState = cookieStore.get('cardforge_google_drive_oauth_state')?.value ?? '';
   const expectedOwner = cookieStore.get('cardforge_google_drive_owner')?.value ?? '';
   const returnTo = cookieStore.get('cardforge_google_drive_return_to')?.value;
+  const consentRetried = cookieStore.get('cardforge_google_drive_consent_retry')?.value === '1';
   if (providerError) {
-    return accountRedirect('error', returnTo, providerErrorDescription || providerError);
+    if (providerError !== 'access_denied') console.warn('Google Drive authorization returned an error:', providerError, providerErrorDescription);
+    const described = describeProviderError(providerError);
+    return accountRedirect(described.status, returnTo, described.message);
   }
   if (!code || !state || !expectedState || !safeStateMatch(expectedState, state)) {
     return accountRedirect('error', returnTo, 'The Google Drive connection expired or failed its security check.');
@@ -69,6 +95,16 @@ export async function GET(request: Request) {
     await connectGoogleDriveProjectStorage({ ownerUserId, code });
     return accountRedirect('connected', returnTo);
   } catch (error) {
+    if (error instanceof ProjectStorageProviderError && error.code === 'google_drive_offline_access_missing' && !consentRetried) {
+      // Google returns a refresh token only from a consent screen. Ask once more with consent shown.
+      const retry = new URL('/api/project-sources/google-drive/connect', getPublicAppUrl());
+      retry.searchParams.set('consent', '1');
+      retry.searchParams.set('returnTo', getSafeLocalReturnPath(returnTo, '/account?section=library&tool=locations'));
+      return NextResponse.redirect(retry);
+    }
+    if (error instanceof ProjectStorageProviderError && error.code === 'google_drive_scope_missing') {
+      return accountRedirect('error', returnTo, `Google Drive wasn't connected because Drive access was left unticked on Google's screen. ${UNCHANGED}`);
+    }
     console.error('Google Drive project callback failed:', error);
     return accountRedirect('error', returnTo, error instanceof Error ? error.message : 'Unable to connect Google Drive.');
   }

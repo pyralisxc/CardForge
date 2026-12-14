@@ -145,8 +145,8 @@ describe('Google Drive reconnect destination safety', () => {
     await expect(connectGoogleDriveProjectStorage({ ownerUserId: 'user-1', code: 'fresh-code' })).rejects.toMatchObject({
       status: 409,
       kind: 'conflict',
-      message: 'Google granted Drive permissions broader than CardForge permits. The connection was not saved.',
-      nextAction: 'CardForge owner must remove broad Drive scopes from the Google Auth Platform client before retrying.',
+      message: 'Google granted Drive permissions broader than this CardForge environment allows. The connection was not saved.',
+      nextAction: 'CardForge owner must align the Google Auth Platform client with this environment\'s Drive access setting before retrying.',
     });
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(store.query.upsert).not.toHaveBeenCalled();

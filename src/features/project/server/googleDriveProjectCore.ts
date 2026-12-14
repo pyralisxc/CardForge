@@ -2,12 +2,13 @@ import { getSupabaseServerClient } from '@/infrastructure/database/supabaseServe
 import { getPublicAppUrl } from '@/infrastructure/http/publicUrl';
 import type { BoundaryFailureKind } from '@/shared/boundaryFailure';
 import {
-  GOOGLE_DRIVE_FILE_SCOPE,
-  GOOGLE_DRIVE_IDENTITY_SCOPES,
   GOOGLE_DRIVE_PROJECT_PROVIDER,
+  getGoogleDriveAccessLevel,
+  getRequestedGoogleDriveScopes,
   isGoogleDriveFileId,
   type GoogleDriveProjectConnectionSummary,
 } from '../model/googleDriveProject';
+import { getGoogleDriveScopePolicy } from './googleDriveAccessPolicy';
 import { MAX_PROJECT_PACKAGE_BYTES, MAX_PROJECT_PACKAGE_METADATA_BYTES } from '../model/projectPackage';
 import { encryptProjectStorageToken } from './projectStorageTokenCrypto';
 import { resolveGoogleDriveConnectionAccess, validateGoogleDriveStoredScopes } from './googleDriveConnectionAuthority';
@@ -29,14 +30,19 @@ export const GOOGLE_DRIVE_WORK_ID_PROPERTY = 'cardforgeWorkId';
 export const GOOGLE_DRIVE_PROJECT_VALUE = '1';
 export const GOOGLE_DRIVE_LIST_PAGE_SIZE = 100;
 
+export type ProjectStorageProviderErrorCode =
+  | 'google_drive_disconnect_unconfirmed'
+  | 'google_drive_offline_access_missing'
+  | 'google_drive_scope_missing';
+
 export class ProjectStorageProviderError extends Error {
   status: number;
   kind?: BoundaryFailureKind;
   nextAction?: string;
   retryable?: boolean;
-  code?: 'google_drive_disconnect_unconfirmed';
+  code?: ProjectStorageProviderErrorCode;
 
-  constructor(message: string, status = 500, options: { kind?: BoundaryFailureKind; nextAction?: string; retryable?: boolean; code?: 'google_drive_disconnect_unconfirmed' } = {}) {
+  constructor(message: string, status = 500, options: { kind?: BoundaryFailureKind; nextAction?: string; retryable?: boolean; code?: ProjectStorageProviderErrorCode } = {}) {
     super(message);
     this.name = 'ProjectStorageProviderError';
     this.status = status;
@@ -199,6 +205,8 @@ export const toConnectionSummary = (
       lastVerifiedAt: null,
     };
   }
+  const policy = getGoogleDriveScopePolicy();
+  const accessLevel = getGoogleDriveAccessLevel(row.granted_scopes, policy);
   return {
     provider: GOOGLE_DRIVE_PROJECT_PROVIDER,
     configured: true,
@@ -209,6 +217,8 @@ export const toConnectionSummary = (
     status: row.status,
     statusNote: row.status_note || null,
     lastVerifiedAt: row.last_verified_at,
+    accessLevel,
+    upgradeAvailable: policy.allowFull && accessLevel === 'file',
   };
 };
 
@@ -218,15 +228,37 @@ export const getGoogleDriveProjectConnection = async (ownerUserId: string): Prom
   return toConnectionSummary(await getConnectionRow(ownerUserId), true);
 };
 
-export const buildGoogleDriveProjectAuthorizationUrl = (state: string): string => {
+/**
+ * One Google screen: the account is preselected with `login_hint` and consent
+ * is not forced after the first grant. Google returns a refresh token only
+ * from a consent screen, so the callback retries once with `forceConsent`
+ * when a grant comes back without offline access.
+ */
+/** Reconnects preselect the Google account that is already linked. */
+export const getGoogleDriveConnectionLoginHint = async (ownerUserId: string): Promise<string | null> => {
+  try {
+    const row = await getConnectionRow(ownerUserId);
+    const email = row?.display_name?.trim() ?? '';
+    return email.includes('@') ? email : null;
+  } catch {
+    return null;
+  }
+};
+
+export const buildGoogleDriveProjectAuthorizationUrl = (
+  state: string,
+  { loginHint = null, forceConsent = false }: { loginHint?: string | null; forceConsent?: boolean } = {},
+): string => {
   const config = requireConfiguration();
   const url = new URL(GOOGLE_AUTHORIZATION_ENDPOINT);
   url.searchParams.set('client_id', config.clientId);
   url.searchParams.set('redirect_uri', config.redirectUri);
   url.searchParams.set('response_type', 'code');
-  url.searchParams.set('scope', [...GOOGLE_DRIVE_IDENTITY_SCOPES, GOOGLE_DRIVE_FILE_SCOPE].join(' '));
+  url.searchParams.set('scope', getRequestedGoogleDriveScopes(getGoogleDriveScopePolicy()).join(' '));
   url.searchParams.set('access_type', 'offline');
-  url.searchParams.set('prompt', 'consent');
+  if (forceConsent) url.searchParams.set('prompt', 'consent');
+  const hint = loginHint?.trim() ?? '';
+  if (hint && hint.length <= 320) url.searchParams.set('login_hint', hint);
   url.searchParams.set('include_granted_scopes', 'true');
   url.searchParams.set('state', state);
   return url.toString();
@@ -341,7 +373,7 @@ export const assertGoogleDriveLeastPrivilege = (grantedScopes: readonly string[]
   throw new ProjectStorageProviderError(
     failure.message.replace('The connection cannot be used.', 'The connection was not saved.'),
     failure.status,
-    { kind: failure.kind, nextAction: failure.nextAction },
+    { kind: failure.kind, nextAction: failure.nextAction, ...(failure.reconnectRequired ? { code: 'google_drive_scope_missing' as const } : {}) },
   );
 };
 
@@ -354,8 +386,7 @@ export const connectGoogleDriveProjectStorage = async ({
 }): Promise<GoogleDriveProjectConnectionSummary> => {
   if (!code.trim()) throw new ProjectStorageProviderError('Google authorization code is missing.', 400, { kind: 'invalid' });
   const tokens = await exchangeAuthorizationCode(code.trim());
-  const grantedScopes = tokens.scope?.split(/\s+/gu).filter(Boolean)
-    ?? [...GOOGLE_DRIVE_IDENTITY_SCOPES, GOOGLE_DRIVE_FILE_SCOPE];
+  const grantedScopes = tokens.scope?.split(/\s+/gu).filter(Boolean) ?? [];
   assertGoogleDriveLeastPrivilege(grantedScopes);
   const userInfo = await fetchGoogleUserInfo(tokens.access_token!);
   const externalAccountId = userInfo.sub?.trim() ?? '';
@@ -368,7 +399,7 @@ export const connectGoogleDriveProjectStorage = async ({
     throw new ProjectStorageProviderError(
       'Google did not return offline access for this connection. Reconnect Google Drive and approve access again.',
       409,
-      { kind: 'conflict' },
+      { kind: 'conflict', code: 'google_drive_offline_access_missing' },
     );
   }
   const root = await resolveGoogleDriveRootOnConnect({

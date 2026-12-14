@@ -3,14 +3,74 @@ export const GOOGLE_DRIVE_PROJECT_MIME_TYPE = 'application/vnd.cardforge.project
 export const GOOGLE_DRIVE_FOLDER_MIME_TYPE = 'application/vnd.google-apps.folder';
 export const GOOGLE_DRIVE_ROOT_FOLDER_NAME = 'CardForge';
 export const GOOGLE_DRIVE_FILE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+/** Restricted full-Drive scope. Allowed only where the environment's access policy says `full`. */
+export const GOOGLE_DRIVE_FULL_SCOPE = 'https://www.googleapis.com/auth/drive';
+/** Lets Drive offer "Open with CardForge"; grants no file access by itself. */
+export const GOOGLE_DRIVE_INSTALL_SCOPE = 'https://www.googleapis.com/auth/drive.install';
 export const GOOGLE_DRIVE_IDENTITY_SCOPES = ['openid', 'email'] as const;
+export const GOOGLE_DRIVE_PROJECT_FILE_EXTENSION = '.cardforge';
 const GOOGLE_DRIVE_SCOPE_PREFIX = 'https://www.googleapis.com/auth/drive';
 
-export const getUnexpectedGoogleDriveScopes = (scopes: readonly string[]): string[] => (
-  [...new Set(scopes
+/**
+ * One Drive connection, two access levels. `file` (drive.file) reaches only
+ * files the user picked or CardForge created; `full` (drive) reaches the
+ * linked account's whole Drive. The level is a capability of the link, chosen
+ * per environment, never a second Drive feature.
+ */
+export type GoogleDriveAccessLevel = 'file' | 'full';
+
+export interface GoogleDriveScopePolicy {
+  /** Whether this environment may request and accept the full `drive` scope. */
+  allowFull: boolean;
+  /** Whether this environment requests `drive.install` for Drive's "Open with". */
+  openWith: boolean;
+}
+
+export const NARROW_GOOGLE_DRIVE_SCOPE_POLICY: GoogleDriveScopePolicy = Object.freeze({ allowFull: false, openWith: false });
+
+export const getAllowedGoogleDriveScopes = (policy: GoogleDriveScopePolicy): string[] => [
+  GOOGLE_DRIVE_FILE_SCOPE,
+  GOOGLE_DRIVE_INSTALL_SCOPE,
+  ...(policy.allowFull ? [GOOGLE_DRIVE_FULL_SCOPE] : []),
+];
+
+export const getRequestedGoogleDriveScopes = (policy: GoogleDriveScopePolicy): string[] => [
+  ...GOOGLE_DRIVE_IDENTITY_SCOPES,
+  policy.allowFull ? GOOGLE_DRIVE_FULL_SCOPE : GOOGLE_DRIVE_FILE_SCOPE,
+  ...(policy.openWith ? [GOOGLE_DRIVE_INSTALL_SCOPE] : []),
+];
+
+/** Drive scopes Google granted that this environment's policy does not allow. Fail closed. */
+export const getUnexpectedGoogleDriveScopes = (
+  scopes: readonly string[],
+  policy: GoogleDriveScopePolicy = NARROW_GOOGLE_DRIVE_SCOPE_POLICY,
+): string[] => {
+  const allowed = new Set(getAllowedGoogleDriveScopes(policy));
+  return [...new Set(scopes
     .map((scope) => scope.trim())
-    .filter((scope) => scope.startsWith(GOOGLE_DRIVE_SCOPE_PREFIX) && scope !== GOOGLE_DRIVE_FILE_SCOPE))]
-    .sort()
+    .filter((scope) => scope.startsWith(GOOGLE_DRIVE_SCOPE_PREFIX) && !allowed.has(scope)))]
+    .sort();
+};
+
+export const hasRequiredGoogleDriveScope = (
+  scopes: readonly string[],
+  policy: GoogleDriveScopePolicy = NARROW_GOOGLE_DRIVE_SCOPE_POLICY,
+): boolean => scopes.includes(GOOGLE_DRIVE_FILE_SCOPE) || (policy.allowFull && scopes.includes(GOOGLE_DRIVE_FULL_SCOPE));
+
+export const getGoogleDriveAccessLevel = (
+  scopes: readonly string[] | null | undefined,
+  policy: GoogleDriveScopePolicy = NARROW_GOOGLE_DRIVE_SCOPE_POLICY,
+): GoogleDriveAccessLevel => (policy.allowFull && (scopes ?? []).includes(GOOGLE_DRIVE_FULL_SCOPE) ? 'full' : 'file');
+
+/**
+ * A Drive file is a CardForge Set when CardForge wrote it (exact MIME type) or
+ * when it carries the `.cardforge` extension, which covers Sets uploaded
+ * through drive.google.com that Google typed as zip or binary. The package
+ * decoder stays authoritative before anything is opened for editing.
+ */
+export const isCardForgeDriveProjectFile = (file: { mimeType?: string | null; name?: string | null }): boolean => (
+  file.mimeType === GOOGLE_DRIVE_PROJECT_MIME_TYPE
+  || (typeof file.name === 'string' && file.name.trim().toLowerCase().endsWith(GOOGLE_DRIVE_PROJECT_FILE_EXTENSION))
 );
 
 export interface GoogleDriveProjectConnectionSummary {
@@ -24,6 +84,10 @@ export interface GoogleDriveProjectConnectionSummary {
   status: 'active' | 'error' | 'unconfigured' | 'disconnected';
   statusNote: string | null;
   lastVerifiedAt: string | null;
+  /** What the link can reach. Absent when not connected. */
+  accessLevel?: GoogleDriveAccessLevel;
+  /** The environment allows full access but this link was granted narrow access. */
+  upgradeAvailable?: boolean;
 }
 
 export interface GoogleDriveProjectCapabilities {

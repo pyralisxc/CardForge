@@ -8,7 +8,16 @@ import {
 } from '@/features/project/client/provider-google-drive';
 import { getGoogleDriveProjectPreviewCards } from '@/features/card-generator/lib/googleDriveProjectThumbnail';
 import { createProjectScaleFixture } from '../../fixtures/projectScale';
-import { getUnexpectedGoogleDriveScopes, hasGoogleDriveProjectRevisionConflict } from '@/features/project/model/googleDriveProject';
+import {
+  GOOGLE_DRIVE_FULL_SCOPE,
+  GOOGLE_DRIVE_INSTALL_SCOPE,
+  getGoogleDriveAccessLevel,
+  getRequestedGoogleDriveScopes,
+  getUnexpectedGoogleDriveScopes,
+  hasGoogleDriveProjectRevisionConflict,
+  hasRequiredGoogleDriveScope,
+  isCardForgeDriveProjectFile,
+} from '@/features/project/model/googleDriveProject';
 import {
   GOOGLE_DRIVE_FILE_SCOPE,
   GOOGLE_DRIVE_PROJECT_MIME_TYPE,
@@ -27,22 +36,45 @@ describe('Google Drive project storage', () => {
     expect(GOOGLE_DRIVE_ROOT_FOLDER_NAME).toBe('CardForge');
   });
 
-  it('rejects every broader Google Drive scope while allowing per-file access', () => {
+  it('fails closed to narrow per-file access unless the environment allows full Drive', () => {
+    const narrow = { allowFull: false, openWith: false };
     expect(getUnexpectedGoogleDriveScopes([
       'openid',
       'https://www.googleapis.com/auth/userinfo.email',
       GOOGLE_DRIVE_FILE_SCOPE,
-    ])).toEqual([]);
+      GOOGLE_DRIVE_INSTALL_SCOPE,
+    ], narrow)).toEqual([]);
     expect(getUnexpectedGoogleDriveScopes([
       GOOGLE_DRIVE_FILE_SCOPE,
       'https://www.googleapis.com/auth/drive.readonly',
-      'https://www.googleapis.com/auth/drive',
+      GOOGLE_DRIVE_FULL_SCOPE,
       'https://www.googleapis.com/auth/drive.metadata.readonly',
-    ])).toEqual([
+    ], narrow)).toEqual([
       'https://www.googleapis.com/auth/drive',
       'https://www.googleapis.com/auth/drive.metadata.readonly',
       'https://www.googleapis.com/auth/drive.readonly',
     ]);
+    expect(hasRequiredGoogleDriveScope([GOOGLE_DRIVE_FULL_SCOPE], narrow)).toBe(false);
+    expect(getGoogleDriveAccessLevel([GOOGLE_DRIVE_FULL_SCOPE, GOOGLE_DRIVE_FILE_SCOPE], narrow)).toBe('file');
+    expect(getRequestedGoogleDriveScopes(narrow)).toEqual(['openid', 'email', GOOGLE_DRIVE_FILE_SCOPE]);
+  });
+
+  it('accepts full Drive only where the environment allows it, and still refuses other Drive scopes', () => {
+    const full = { allowFull: true, openWith: true };
+    expect(getUnexpectedGoogleDriveScopes([GOOGLE_DRIVE_FULL_SCOPE, GOOGLE_DRIVE_FILE_SCOPE, GOOGLE_DRIVE_INSTALL_SCOPE], full)).toEqual([]);
+    expect(getUnexpectedGoogleDriveScopes([GOOGLE_DRIVE_FULL_SCOPE, 'https://www.googleapis.com/auth/drive.appdata'], full))
+      .toEqual(['https://www.googleapis.com/auth/drive.appdata']);
+    expect(hasRequiredGoogleDriveScope([GOOGLE_DRIVE_FULL_SCOPE], full)).toBe(true);
+    expect(hasRequiredGoogleDriveScope([GOOGLE_DRIVE_INSTALL_SCOPE], full)).toBe(false);
+    expect(getGoogleDriveAccessLevel([GOOGLE_DRIVE_FULL_SCOPE], full)).toBe('full');
+    expect(getGoogleDriveAccessLevel([GOOGLE_DRIVE_FILE_SCOPE], full)).toBe('file');
+    expect(getRequestedGoogleDriveScopes(full)).toEqual(['openid', 'email', GOOGLE_DRIVE_FULL_SCOPE, GOOGLE_DRIVE_INSTALL_SCOPE]);
+  });
+
+  it('recognizes Sets uploaded through Drive by their extension, not only by CardForge\'s MIME type', () => {
+    expect(isCardForgeDriveProjectFile({ mimeType: GOOGLE_DRIVE_PROJECT_MIME_TYPE, name: 'Deck' })).toBe(true);
+    expect(isCardForgeDriveProjectFile({ mimeType: 'application/zip', name: 'Deck.CardForge' })).toBe(true);
+    expect(isCardForgeDriveProjectFile({ mimeType: 'application/zip', name: 'Deck.zip' })).toBe(false);
   });
 
   it('builds exact Library return paths for connected storage', () => {
