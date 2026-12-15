@@ -20,21 +20,26 @@ const disconnectReceipt = (ownerUserId: string, generation: string) => disconnec
 const validDisconnectValue = (value: string) => /^[a-f0-9]{64}$/u.test(value);
 const sameDisconnectValue = (left: string, right: string) => validDisconnectValue(left) && validDisconnectValue(right) && timingSafeEqual(Buffer.from(left, 'hex'), Buffer.from(right, 'hex'));
 
-export const getGoogleDriveDisconnectGeneration = async (ownerUserId: string): Promise<{ generation: string | null }> => {
-  const row = await getConnectionRow(ownerUserId);
+/**
+ * Disconnect works on one linked Google account at a time. `accountId` names
+ * it (its stable Google id); without one, the primary link is used, which is
+ * the only link for single-account CardForge accounts.
+ */
+export const getGoogleDriveDisconnectGeneration = async (ownerUserId: string, accountId: string | null = null): Promise<{ generation: string | null }> => {
+  const row = await getConnectionRow(ownerUserId, accountId);
   return { generation: row ? disconnectGeneration(ownerUserId, row) : null };
 };
 
-export const inspectGoogleDriveDisconnect = async (ownerUserId: string, generation: string, receipt: string | null) => {
+export const inspectGoogleDriveDisconnect = async (ownerUserId: string, generation: string, receipt: string | null, accountId: string | null = null) => {
   if (!validDisconnectValue(generation)) throw new ProjectStorageProviderError('The original connection identity is unavailable. Review Google access before continuing.', 400, { kind: 'invalid' });
   if (receipt !== null && !sameDisconnectValue(receipt, disconnectReceipt(ownerUserId, generation))) throw new ProjectStorageProviderError('The disconnect receipt could not be verified.', 400, { kind: 'invalid' });
-  const row = await getConnectionRow(ownerUserId);
+  const row = await getConnectionRow(ownerUserId, accountId);
   return { record: !row ? 'absent' as const : sameDisconnectValue(generation, disconnectGeneration(ownerUserId, row)) ? 'same' as const : 'changed' as const, google: receipt ? 'confirmed' as const : 'unknown' as const };
 };
 
-export const removeGoogleDriveConnectionOnly = async (ownerUserId: string, generation: string) => {
+export const removeGoogleDriveConnectionOnly = async (ownerUserId: string, generation: string, accountId: string | null = null) => {
   if (!validDisconnectValue(generation)) throw new ProjectStorageProviderError('The original connection identity is unavailable.', 400, { kind: 'invalid' });
-  const row = await getConnectionRow(ownerUserId);
+  const row = await getConnectionRow(ownerUserId, accountId);
   if (!row) return { record: 'absent' as const };
   if (!sameDisconnectValue(generation, disconnectGeneration(ownerUserId, row))) return { record: 'changed' as const };
   const { data, error } = await requireStore().from('cardforge_project_storage_connections').delete()
@@ -42,18 +47,18 @@ export const removeGoogleDriveConnectionOnly = async (ownerUserId: string, gener
     .eq('refresh_token_iv', row.refresh_token_iv).eq('refresh_token_auth_tag', row.refresh_token_auth_tag).select('id');
   if (error || !Array.isArray(data)) throw new ProjectStorageProviderError('CardForge could not confirm removal of the saved connection. Check the record again.', 503, { kind: 'unavailable', retryable: false });
   if (data.length) { invalidateGoogleDriveAccessTokenCache(row.id); return { record: 'absent' as const }; }
-  const current = await getConnectionRow(ownerUserId);
+  const current = await getConnectionRow(ownerUserId, accountId);
   return { record: !current ? 'absent' as const : sameDisconnectValue(generation, disconnectGeneration(ownerUserId, current)) ? 'same' as const : 'changed' as const };
 };
 
-export const disconnectGoogleDriveProjectStorage = async (ownerUserId: string, generation: string): Promise<{ receipt: string } | void> => {
-  const row = await getConnectionRow(ownerUserId);
+export const disconnectGoogleDriveProjectStorage = async (ownerUserId: string, generation: string, accountId: string | null = null): Promise<{ receipt: string } | void> => {
+  const row = await getConnectionRow(ownerUserId, accountId);
   const unconfirmed = (message: string) => new ProjectStorageProviderError(message, 503, {
     code: 'google_drive_disconnect_unconfirmed', kind: 'unavailable', retryable: false,
     nextAction: 'Check Google Account third-party access, then review the saved CardForge connection. Do not disconnect again while the outcome is unknown.',
   });
   const recordReadback = async () => {
-    try { return await getConnectionRow(ownerUserId) ? 'present' : 'absent'; }
+    try { return await getConnectionRow(ownerUserId, row?.external_account_id ?? accountId) ? 'present' : 'absent'; }
     catch { return 'unavailable'; }
   };
   const describeRecord = (record: Awaited<ReturnType<typeof recordReadback>>) => record === 'present'

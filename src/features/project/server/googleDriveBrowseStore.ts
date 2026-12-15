@@ -70,6 +70,7 @@ const toItem = (file: DriveListFile, wantedMimeTypes: ReadonlySet<string>): Goog
  */
 export const browseGoogleDrive = async ({
   ownerUserId,
+  accountId = null,
   parent,
   cursor = null,
   mimeTypes,
@@ -77,13 +78,14 @@ export const browseGoogleDrive = async ({
   search = null,
 }: {
   ownerUserId: string;
+  accountId?: string | null;
   parent: string;
   cursor?: string | null;
   mimeTypes: readonly string[];
   allowedFileMimeTypes: readonly string[];
   search?: string | null;
 }): Promise<GoogleDriveBrowsePage> => {
-  const { row, accessToken } = await requireConnection(ownerUserId);
+  const { row, accessToken } = await requireConnection(ownerUserId, accountId);
   if (getGoogleDriveAccessLevel(row.granted_scopes, getGoogleDriveScopePolicy()) !== 'full') {
     throw new ProjectStorageProviderError('Browsing all of Drive needs full Drive access for this link.', 403, {
       kind: 'authorization',

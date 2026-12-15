@@ -32,6 +32,8 @@ const connectionQuery = () => {
   query.select.mockReturnValue(query);
   query.update.mockReturnValue(query);
   query.eq.mockReturnValue(query);
+  // Linked Google accounts are read as an ordered list; one linked account here.
+  Object.assign(query, { order: vi.fn(() => (query as unknown as { maybeSingle: () => Promise<{ data: unknown; error: unknown }> }).maybeSingle().then((result) => ({ data: result.data ? [result.data] : [], error: result.error }))) });
   return query;
 };
 
@@ -130,13 +132,13 @@ describe('Google Drive shared-folder capabilities', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  it('does not trash a file after the selected Drive account changes', async () => {
+  it('does not trash a file through a Google account that is no longer linked', async () => {
     const fetchMock = vi.fn().mockResolvedValueOnce(Response.json({ access_token: 'private-access' }));
     vi.stubGlobal('fetch', fetchMock);
     await expect(deleteGoogleDriveProject({
       ownerUserId: 'user-1', fileId: 'drive_file_12345', expectedProviderRevision: headToken('native-head-1'),
       expectedProjectRevision: 'a'.repeat(64), expectedAccountId: 'another-google-user',
-    })).rejects.toMatchObject({ status: 409, kind: 'conflict' });
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    })).rejects.toMatchObject({ status: 409, kind: 'conflict', code: 'google_drive_account_not_linked' });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

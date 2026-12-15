@@ -115,6 +115,7 @@ export {
   getGoogleDriveProjectSummary,
   getGoogleDriveProjectThumbnail,
   getGoogleDriveProjectConnection,
+  listGoogleDriveProjectConnections,
   getGoogleDriveProjectStorageConfiguration,
   listGoogleDriveProjects,
   listGoogleDriveProjectsPage,

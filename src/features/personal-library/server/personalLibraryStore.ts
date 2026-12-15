@@ -130,29 +130,33 @@ export const parsePersonalLibraryGoogleError = async (response: Response, fallba
   });
 };
 
-const getGoogleDriveAccessToken = async (ownerUserId: string): Promise<string> => {
-  const clientId = process.env.CARDFORGE_GOOGLE_STORAGE_CLIENT_ID?.trim() ?? '';
-  const clientSecret = process.env.CARDFORGE_GOOGLE_STORAGE_CLIENT_SECRET?.trim() ?? '';
-  if (!clientId || !clientSecret) {
-    throw new PersonalLibraryStoreError('Google Drive connected storage is not configured yet.', 503, { kind: 'unavailable' });
-  }
+const readGoogleDriveConnectionRows = async (ownerUserId: string): Promise<DriveConnectionRow[]> => {
   const { data, error } = await requireStore()
     .from('cardforge_project_storage_connections')
     .select('id,refresh_token_ciphertext,refresh_token_iv,refresh_token_auth_tag,granted_scopes')
     .eq('owner_user_id', ownerUserId)
     .eq('provider', 'google-drive')
-    .maybeSingle();
+    .order('created_at', { ascending: true });
   if (error) {
     console.error('Unable to read Google Drive connection for personal library:', error);
     throw new PersonalLibraryStoreError('Unable to read the Google Drive connection.', 503, { kind: 'unavailable' });
   }
-  if (!data) {
+  const rows = (data ?? []) as unknown as DriveConnectionRow[];
+  if (rows.length === 0) {
     throw new PersonalLibraryStoreError('Connect Google Drive before adding files to your personal library.', 404, {
       kind: 'not_found',
       nextAction: 'Connect Google Drive in Library → Locations.',
     });
   }
-  const row = data as unknown as DriveConnectionRow;
+  return rows;
+};
+
+const resolveRowAccessToken = async (row: DriveConnectionRow): Promise<string> => {
+  const clientId = process.env.CARDFORGE_GOOGLE_STORAGE_CLIENT_ID?.trim() ?? '';
+  const clientSecret = process.env.CARDFORGE_GOOGLE_STORAGE_CLIENT_SECRET?.trim() ?? '';
+  if (!clientId || !clientSecret) {
+    throw new PersonalLibraryStoreError('Google Drive connected storage is not configured yet.', 503, { kind: 'unavailable' });
+  }
   const access = await resolveGoogleDriveConnectionAccess({
     row,
     clientId,
@@ -172,6 +176,34 @@ const getGoogleDriveAccessToken = async (ownerUserId: string): Promise<string> =
     });
   }
   return access.accessToken;
+};
+
+/**
+ * A CardForge account can link several Google accounts. A Drive file is read
+ * through the first linked account (oldest first) that can open it; tokens are
+ * resolved lazily and reused across files in one request.
+ */
+const createGoogleDriveFileReader = async (ownerUserId: string) => {
+  const rows = await readGoogleDriveConnectionRows(ownerUserId);
+  const tokens = new Map<string, Promise<string>>();
+  const tokenFor = (row: DriveConnectionRow) => {
+    let token = tokens.get(row.id);
+    if (!token) { token = resolveRowAccessToken(row); tokens.set(row.id, token); }
+    return token;
+  };
+  return async (fileId: string, resourceKey: string | null): Promise<{ accessToken: string; file: DriveFile }> => {
+    let firstFailure: unknown = null;
+    for (const row of rows) {
+      try {
+        const accessToken = await tokenFor(row);
+        return { accessToken, file: await getDriveFile(accessToken, fileId, resourceKey) };
+      } catch (error) {
+        firstFailure ??= error;
+        if (rows.length === 1) break;
+      }
+    }
+    throw firstFailure;
+  };
 };
 
 const getDriveFile = async (
@@ -323,14 +355,14 @@ export const registerGoogleDrivePersonalLibraryFiles = async ({
     throw new PersonalLibraryStoreError(`The personal library can currently index up to ${MAX_PERSONAL_LIBRARY_ITEMS_PER_ACCOUNT} items per account.`, 413, { kind: 'limit' });
   }
 
-  const accessToken = await getGoogleDriveAccessToken(ownerUserId);
+  const readDriveFile = await createGoogleDriveFileReader(ownerUserId);
   const normalizedFiles = await mapWithConcurrency(
     selections,
     PERSONAL_LIBRARY_PROVIDER_READ_CONCURRENCY,
     async (selection) => {
       const resourceKey = selection.resourceKey ?? existingResourceKeys.get(selection.fileId) ?? null;
       return normalizeDriveFile(
-        await getDriveFile(accessToken, selection.fileId, resourceKey),
+        (await readDriveFile(selection.fileId, resourceKey)).file,
         role,
       );
     },
@@ -417,12 +449,11 @@ export const materializePersonalLibraryItem = async (
     if (row.id !== itemId || row.owner_user_id !== ownerUserId || !isGoogleDriveFileId(row.provider_file_id)) throw new PersonalLibraryStoreError('Exact personal source metadata is unavailable.', 503, { kind: 'unavailable' });
     if (row.provider_revision !== options.expectedProviderRevision || (options.expectedMimeType && row.mime_type !== options.expectedMimeType)) throw new PersonalLibraryStoreError('The observed personal Library source changed. Refresh its authorized metadata before a new attachment.', 409, { kind: 'conflict' });
   }
-  const accessToken = await getGoogleDriveAccessToken(ownerUserId);
   const persistedResourceKey = normalizeResourceKey(row.provider_resource_key);
-  const before = normalizeDriveFile(
-    await getDriveFile(accessToken, row.provider_file_id, persistedResourceKey),
-    row.asset_role,
-  );
+  const readDriveFile = await createGoogleDriveFileReader(ownerUserId);
+  const opened = await readDriveFile(row.provider_file_id, persistedResourceKey);
+  const accessToken = opened.accessToken;
+  const before = normalizeDriveFile(opened.file, row.asset_role);
   // Drive v3 File.version is the observed monotonically increasing file version,
   // persisted verbatim as provider_revision; never synthesize a pin from time/hash.
   if (before.id !== row.provider_file_id || (options.expectedProviderRevision !== undefined && before.providerRevision !== options.expectedProviderRevision)) throw new PersonalLibraryStoreError('The selected Drive source revision changed. Read the exact Library entry and provider state before a new attachment.', 409, { kind: 'conflict' });

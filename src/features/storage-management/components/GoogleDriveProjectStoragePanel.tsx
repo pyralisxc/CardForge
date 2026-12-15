@@ -2,7 +2,7 @@
 
 import { createGoogleDriveProjectThumbnail } from '@/features/card-generator/client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Cloud, FilePlus2, FolderCog, FolderPlus, HardDriveUpload, Link2, Link2Off, Loader2, LogIn, RefreshCw, Save } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -24,29 +24,94 @@ import {
   removeGoogleDriveDisconnectRecord,
   clearGoogleDriveDisconnectReview,
   getGoogleDriveProjectBinding,
+  loadGoogleDriveConnections,
   loadGoogleDriveProjectLibrary,
   saveCurrentProjectToGoogleDrive,
   type GoogleDriveProjectBinding,
   type GoogleDriveProjectListResult,
   type GoogleDriveDisconnectReview,
+  type GoogleDriveDisconnectTarget,
+  type GoogleDriveProjectConnectionSummary,
 } from '@/features/project/client/provider-google-drive';
 import { createGoogleDriveConnectHref, GOOGLE_DRIVE_TRUST_LINE } from '@/features/project/client/googleDriveConnect';
+import { fallBackFromRemovedDriveDefault, pinDriveDefaultToAccount } from '@/features/project/client/defaultWorkLocation';
 import { hydrateProjectLibraryWorkspaceForScope, useProjectLibraryWorkspace } from '@/features/project/client/libraryWorkspace';
 import { type ProjectPersistenceScope } from '@/features/project/client/persistence-workspace';
 
-export function GoogleDriveProjectStoragePanel({
-  canUseProjectFiles,
-  embedded = false,
-  isSignedIn,
-  persistenceScope,
-  signInReturnTo = '/account?section=library&tool=locations',
-}: {
+type PanelProps = {
   canUseProjectFiles: boolean;
   embedded?: boolean;
   isSignedIn: boolean;
   persistenceScope: ProjectPersistenceScope;
   signInReturnTo?: string;
+};
+
+/**
+ * Locations > Google Drive (in Profile and in Library): one panel per linked Google
+ * account (each with its own Sets folder and its own remove-with-review), and
+ * a way to link another account. With none or one linked, it is the single
+ * panel it always was.
+ */
+export function GoogleDriveProjectStoragePanel(props: PanelProps) {
+  const router = useRouter();
+  const returnTo = useSafeCurrentReturnPath('/account?section=library&tool=locations');
+  const [connections, setConnections] = useState<GoogleDriveProjectConnectionSummary[] | null>(null);
+  const reload = useCallback(() => {
+    if (!props.isSignedIn) { setConnections(null); return; }
+    void loadGoogleDriveConnections().then((loaded) => {
+      setConnections(loaded);
+      void pinDriveDefaultToAccount(loaded);
+    }).catch(() => setConnections(null));
+  }, [props.isSignedIn]);
+  useEffect(() => { reload(); }, [reload, props.persistenceScope]);
+
+  const linked = (connections ?? []).filter((connection) => connection.connected && connection.accountId);
+  // With none or one account linked, the single panel stays mounted as it always was (no account named, one read).
+  return (
+    <div className="space-y-4">
+      {linked.length > 1 ? <p className="text-sm font-semibold text-[var(--cf-text-strong)]">{linked.length} Google accounts are linked. Each keeps its own Sets folder.</p> : null}
+      {linked.length > 1 ? linked.map((connection, index) => (
+        <GoogleDriveAccountPanel
+          key={connection.accountId}
+          {...props}
+          accountId={connection.accountId}
+          primary={index === 0}
+          accountLabel={connection.displayName ?? 'Google account'}
+          onConnectionsChanged={reload}
+        />
+      )) : <GoogleDriveAccountPanel key="single" {...props} onConnectionsChanged={reload} />}
+      {props.isSignedIn && linked.length > 0 ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <Button type="button" size="sm" variant="outline" disabled={!props.canUseProjectFiles}
+            onClick={() => router.push(createGoogleDriveConnectHref({ returnTo, add: true }))}>
+            <Link2 className="mr-2 h-4 w-4" /> Add another Google account
+          </Button>
+          <span className="text-xs text-[var(--cf-text-muted)]">Google asks which account to link. Accounts already linked stay as they are.</span>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function GoogleDriveAccountPanel({
+  canUseProjectFiles,
+  embedded = false,
+  isSignedIn,
+  persistenceScope,
+  signInReturnTo = '/account?section=library&tool=locations',
+  accountId,
+  primary = true,
+  accountLabel = null,
+  onConnectionsChanged,
+}: PanelProps & {
+  /** The linked Google account this panel manages; absent before any is linked. */
+  accountId?: string | null;
+  primary?: boolean;
+  /** Shown when several accounts are linked, so each panel names its account. */
+  accountLabel?: string | null;
+  onConnectionsChanged?: () => void;
 }) {
+  const disconnectTarget = useMemo<GoogleDriveDisconnectTarget>(() => ({ accountId: accountId ?? null, primary }), [accountId, primary]);
   const router = useRouter();
   const returnTo = useSafeCurrentReturnPath('/account?section=library&tool=locations');
   const { toast } = useToast();
@@ -99,7 +164,7 @@ export function GoogleDriveProjectStoragePanel({
   useEffect(() => {
     if (!ready || !isSignedIn) return;
     let cancelled = false;
-    void getGoogleDriveDisconnectReview().then((review) => {
+    void getGoogleDriveDisconnectReview(disconnectTarget).then((review) => {
       if (cancelled) return;
       if (review) {
         setDisconnectReview(review);
@@ -112,7 +177,7 @@ export function GoogleDriveProjectStoragePanel({
       setDisconnectCheckReady(true);
     });
     return () => { cancelled = true; };
-  }, [persistenceScope, ready, isSignedIn]);
+  }, [persistenceScope, ready, isSignedIn, disconnectTarget]);
 
   const refresh = useCallback(async () => {
     if (!ready || !isSignedIn) {
@@ -124,7 +189,7 @@ export function GoogleDriveProjectStoragePanel({
       setLoadError(null);
       setBindingError(null);
       const [nextLibrary, nextBinding] = await Promise.all([
-        loadGoogleDriveProjectLibrary(),
+        loadGoogleDriveProjectLibrary(accountId ?? undefined),
         getGoogleDriveProjectBinding().catch((error: unknown) => {
           setBindingError(error instanceof Error ? error.message : 'The saved attachment is unavailable. Reopen a Drive file before saving.');
           return null;
@@ -140,7 +205,7 @@ export function GoogleDriveProjectStoragePanel({
         variant: 'destructive',
       });
     }
-  }, [isSignedIn, ready, toast]);
+  }, [accountId, isSignedIn, ready, toast]);
 
   useEffect(() => {
     void refresh();
@@ -158,7 +223,7 @@ export function GoogleDriveProjectStoragePanel({
       const disconnectUnconfirmed = action === 'disconnect' && error instanceof ApiClientError
         && error.code === 'google_drive_disconnect_unconfirmed';
       if (disconnectUnconfirmed) {
-        const review = await getGoogleDriveDisconnectReview().catch(() => null);
+        const review = await getGoogleDriveDisconnectReview(disconnectTarget).catch(() => null);
         if (currentScope.current !== scope) return;
         setDisconnectReview(review);
         setDisconnectNotice(`${error.message} ${error.nextAction ?? ''}`);
@@ -171,14 +236,14 @@ export function GoogleDriveProjectStoragePanel({
     } finally {
       if (currentScope.current === scope) setBusyAction(null);
     }
-  }, [refresh, toast]);
+  }, [disconnectTarget, refresh, toast]);
 
   const checkSavedConnection = useCallback(async () => {
     const scope = currentScope.current;
     setCheckingRecord(true);
     try {
       if (!disconnectReview?.generation) throw new Error('The original connection identity is unavailable.');
-      const value = await inspectGoogleDriveDisconnectReview(disconnectReview);
+      const value = await inspectGoogleDriveDisconnectReview(disconnectReview, disconnectTarget);
       if (currentScope.current === scope) {
         setDisconnectState(value);
         setRecordReadback(`${value.google === 'confirmed' ? 'Google confirmed the earlier revocation.' : 'CardForge cannot confirm whether Google revoked access.'} ${value.record === 'same' ? 'The original saved CardForge connection remains.' : value.record === 'changed' ? 'A newer CardForge connection exists. The earlier revocation may have affected its authorization.' : 'The original saved CardForge connection is absent.'} This check makes no change to Google or your Drive files.`);
@@ -186,7 +251,7 @@ export function GoogleDriveProjectStoragePanel({
     } catch {
       if (currentScope.current === scope) { setDisconnectState(null); setRecordReadback('CardForge could not check the original connection. Google access remains unconfirmed.'); }
     } finally { if (currentScope.current === scope) setCheckingRecord(false); }
-  }, [disconnectReview]);
+  }, [disconnectReview, disconnectTarget]);
 
   const finishDisconnectReview = useCallback(async (removeOriginal: boolean) => {
     if (!disconnectReview) return;
@@ -206,7 +271,7 @@ export function GoogleDriveProjectStoragePanel({
     setCheckingRecord(true);
     try {
       if (removeOriginal) {
-        const record = await removeGoogleDriveDisconnectRecord(disconnectReview);
+        const record = await removeGoogleDriveDisconnectRecord(disconnectReview, disconnectTarget);
         if (currentScope.current !== scope) return;
         if (record !== 'absent') {
           setDisconnectState(null);
@@ -214,7 +279,7 @@ export function GoogleDriveProjectStoragePanel({
           return;
         }
       }
-      await clearGoogleDriveDisconnectReview();
+      await clearGoogleDriveDisconnectReview(disconnectTarget);
       if (currentScope.current !== scope) return;
       setDisconnectNotice(null);
       setDisconnectDeferred(false);
@@ -223,15 +288,16 @@ export function GoogleDriveProjectStoragePanel({
       setDisconnectState(null);
       setGoogleChecked(false);
       await refresh();
+      onConnectionsChanged?.();
       if (removeOriginal && currentScope.current === scope) toast({ title: 'CardForge connection removed', description: 'Device links remain. Reconnect the matching Google account to use linked Drive files; your local work and Drive files were not changed.' });
     } catch {
       if (currentScope.current === scope) { setDisconnectState(null); setRecordReadback('CardForge could not confirm the result. Check the original connection again; your Drive files are unchanged.'); }
     } finally { if (currentScope.current === scope) setCheckingRecord(false); }
-  }, [disconnectReview, disconnectState, googleChecked, refresh, toast]);
+  }, [disconnectReview, disconnectState, disconnectTarget, googleChecked, onConnectionsChanged, refresh, toast]);
 
   const authorizeExistingProjects = useCallback(async (folderId: string) => {
     try {
-      const count = await authorizeExistingGoogleDriveProjects(folderId);
+      const count = await authorizeExistingGoogleDriveProjects(folderId, accountId ?? null);
       if (count === null) {
         toast({
           title: 'Project folder connected',
@@ -252,10 +318,10 @@ export function GoogleDriveProjectStoragePanel({
         variant: 'destructive',
       });
     }
-  }, [toast]);
+  }, [accountId, toast]);
 
   const chooseProjectFolder = useCallback(() => void run('choose-folder', async () => {
-    const selected = await chooseGoogleDriveProjectFolder();
+    const selected = await chooseGoogleDriveProjectFolder(accountId ?? null);
     if (!selected) return;
     const fullAccess = library?.connection.accessLevel === 'full';
     toast({
@@ -265,7 +331,7 @@ export function GoogleDriveProjectStoragePanel({
         : `“${selected.name}” is now the CardForge project folder. Next, pick any Sets already in it so CardForge can open them.`,
     });
     if (!fullAccess) await authorizeExistingProjects(selected.id);
-  }), [authorizeExistingProjects, library?.connection.accessLevel, run, toast]);
+  }), [accountId, authorizeExistingProjects, library?.connection.accessLevel, run, toast]);
 
   const addExistingProjects = useCallback(() => {
     const folderId = library?.selectedFolder?.id ?? library?.connection.rootFolderId;
@@ -279,7 +345,7 @@ export function GoogleDriveProjectStoragePanel({
     const normalized = folderName.trim();
     if (!normalized) return;
     void run('create-folder', async () => {
-      const created = await createGoogleDriveProjectFolder(normalized);
+      const created = await createGoogleDriveProjectFolder(normalized, accountId ?? null);
       setCreateFolderOpen(false);
       setFolderName('CardForge Projects');
       toast({
@@ -287,7 +353,7 @@ export function GoogleDriveProjectStoragePanel({
         description: `Created “${created.name}” in My Drive and made it the active CardForge project location.`,
       });
     });
-  }, [folderName, run, toast]);
+  }, [accountId, folderName, run, toast]);
 
   const connection = library?.connection ?? null;
   const canReplaceUnavailableFolder = loadError instanceof ApiClientError
@@ -426,7 +492,7 @@ export function GoogleDriveProjectStoragePanel({
                   disabled={Boolean(busyAction) || Boolean(disconnectNotice) || !canUseProjectFiles || !hasProjectFolder}
                   title={hasProjectFolder ? 'Creates a separate backup of every local Set in this browser. Use Save & move for a focused Set.' : 'Choose or create a Drive project folder first.'}
                   onClick={() => void run('save-new', async () => {
-                    const saved = await saveCurrentProjectToGoogleDrive({ name: activeSetName || 'CardForge Project', asNew: true, renderThumbnail: createGoogleDriveProjectThumbnail });
+                    const saved = await saveCurrentProjectToGoogleDrive({ name: activeSetName || 'CardForge Project', asNew: true, renderThumbnail: createGoogleDriveProjectThumbnail, accountId: accountId ?? null });
                     toast({ title: 'Workspace backup saved to Google Drive', description: `“${saved.name}” is a new independent Drive copy.` });
                   })}
                 >
@@ -458,11 +524,21 @@ export function GoogleDriveProjectStoragePanel({
                   variant="ghost"
                   disabled={Boolean(busyAction) || !disconnectCheckReady}
                   onClick={() => {
-                    if (!window.confirm('Disconnect Google Drive from CardForge? Your files will remain in Google Drive.')) return;
+                    if (!window.confirm(accountLabel
+                      ? `Remove ${accountLabel} from CardForge? Its files stay in Google Drive, and your other linked Google accounts are not changed.`
+                      : 'Disconnect Google Drive from CardForge? Your files will remain in Google Drive.')) return;
                     void run('disconnect', async () => {
                       const scope = currentScope.current;
-                      const result = await disconnectGoogleDriveStorage();
+                      const result = await disconnectGoogleDriveStorage(disconnectTarget);
                       if (currentScope.current !== scope) return;
+                      // A default that pointed at this account now falls back to this device, and says so.
+                      // This runs before the links reload, so the reload cannot pin the default to another account first.
+                      const notice = await loadGoogleDriveConnections()
+                        .then((remaining) => fallBackFromRemovedDriveDefault(remaining.flatMap((item) => item.connected && item.accountId ? [item.accountId] : []), { removedPrimary: primary }))
+                        .catch(() => null);
+                      if (currentScope.current !== scope) return;
+                      onConnectionsChanged?.();
+                      if (notice) toast({ title: 'Your default location changed', description: notice });
                       if (result.recoveryPending) setDisconnectNotice('Google confirmed access was revoked and CardForge removed the saved connection, but this browser could not clear its recovery notice. Your Drive files are unchanged. Contact CardForge support before reconnecting or disconnecting again.');
                       toast({ title: 'Google Drive disconnected', description: result.attachmentCleanup === 'complete'
                         ? 'Your Google Drive project files were left untouched.'
@@ -470,7 +546,7 @@ export function GoogleDriveProjectStoragePanel({
                     });
                   }}
                 >
-                  <Link2Off className="mr-2 h-4 w-4" /> Disconnect
+                  <Link2Off className="mr-2 h-4 w-4" /> {accountLabel ? 'Remove this account' : 'Disconnect'}
                 </Button> : null}
               </div>
             </div>

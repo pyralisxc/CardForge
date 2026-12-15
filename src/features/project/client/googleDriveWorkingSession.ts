@@ -23,6 +23,7 @@ import {
   probeGoogleDriveProject,
   refreshGoogleDriveProject,
   saveCardSetToGoogleDrive,
+  detachGoogleDriveWorkBinding,
   type GoogleDriveProjectBinding,
 } from './googleDriveProjectTransfer';
 
@@ -38,6 +39,7 @@ export type GoogleDriveWorkingSessionPhase =
   | 'read-only'
   | 'remote-changed'
   | 'recovery-required'
+  | 'trashed'
   | 'error';
 
 export interface GoogleDriveWorkingSessionState {
@@ -49,7 +51,7 @@ export interface GoogleDriveWorkingSessionState {
 }
 
 export interface GoogleDriveBindingCheck {
-  kind: 'unlinked' | 'current' | 'changed' | 'missing';
+  kind: 'unlinked' | 'current' | 'changed' | 'missing' | 'trashed';
   binding: GoogleDriveProjectBinding | null;
   project: GoogleDriveProjectSummary | null;
 }
@@ -85,7 +87,7 @@ export const shouldApplyGoogleDriveRemoteProbe = (
 export const shouldPauseGoogleDriveAutosaveAfterRevalidation = (
   kind: GoogleDriveBindingCheck['kind'],
   hasLocalChanges: boolean,
-) => kind === 'missing' || (kind === 'changed' && hasLocalChanges);
+) => kind === 'missing' || kind === 'trashed' || (kind === 'changed' && hasLocalChanges);
 
 export const shouldPauseGoogleDriveAutosaveForError = (error: unknown) => (
   error instanceof GoogleDriveSaveLinkageError
@@ -104,6 +106,12 @@ export const shouldOfferGoogleDriveReconciliation = (phase: GoogleDriveWorkingSe
   phase === 'remote-changed' || phase === 'read-only' || phase === 'error'
 );
 
+const isGoogleDriveTrashedError = (error: unknown) => (
+  error instanceof ApiClientError && error.code === 'google_drive_file_trashed'
+);
+
+const TRASHED_MESSAGE = 'This Set\u2019s Drive file is in Google Drive\u2019s Trash, so CardForge stopped saving to it. Your work is still here.';
+
 export const revalidateGoogleDriveWorkBinding = async (workId: string): Promise<GoogleDriveBindingCheck> => {
   const binding = await getGoogleDriveWorkBinding(workId);
   if (!binding) return { kind: 'unlinked', binding: null, project: null };
@@ -111,6 +119,7 @@ export const revalidateGoogleDriveWorkBinding = async (workId: string): Promise<
   try {
     project = await probeGoogleDriveProject(binding);
   } catch (error) {
+    if (isGoogleDriveTrashedError(error)) return { kind: 'trashed', binding, project: null };
     if (error instanceof ApiClientError && error.kind === 'not_found') {
       return { kind: 'missing', binding, project: null };
     }
@@ -126,6 +135,12 @@ export const revalidateGoogleDriveWorkBinding = async (workId: string): Promise<
   };
 };
 
+/** A reconnect or Trash state keeps the Set's binding, so its actions reach the right Google account and file. */
+const stateForBindingError = (error: unknown, binding: GoogleDriveProjectBinding | null): GoogleDriveWorkingSessionState => {
+  const next = stateForError(error);
+  return (next.needsReconnect || next.phase === 'trashed') && !next.receipt && binding ? { ...next, receipt: binding } : next;
+};
+
 const stateForError = (error: unknown): GoogleDriveWorkingSessionState => {
   if (error instanceof GoogleDriveSaveLinkageError) {
     return {
@@ -133,6 +148,11 @@ const stateForError = (error: unknown): GoogleDriveWorkingSessionState => {
       message: 'Drive saved this revision, but the browser link needs repair before another save.',
       receipt: structuredClone(error.sourceReceipt),
     };
+  }
+  if (isGoogleDriveTrashedError(error)) return { phase: 'trashed', message: TRASHED_MESSAGE, receipt: null };
+  // Checking Drive again cannot help when the account itself was removed; linking it again can.
+  if (error instanceof ApiClientError && error.code === 'google_drive_account_not_linked') {
+    return { phase: 'error', message: 'The Google account this Set saves through is no longer linked to CardForge. Link it again to keep saving there. Your changes are kept in this browser.', receipt: null, needsReconnect: true };
   }
   if (error instanceof ApiClientError) {
     if (error.kind === 'conflict') return { phase: 'remote-changed', message: error.message, receipt: null };
@@ -277,7 +297,7 @@ export function useGoogleDriveWorkingSession({
         try {
           dirty = await hasGoogleDriveWorkingChanges(binding);
         } catch (error) {
-          if (await canPublishForBinding(binding, generation)) setState(stateForError(error));
+          if (await canPublishForBinding(binding, generation)) setState(stateForBindingError(error, binding));
           return;
         }
         if (!await canPublishForBinding(binding, generation)) return;
@@ -339,7 +359,7 @@ export function useGoogleDriveWorkingSession({
           }
           const latest = await readCurrentBinding(generation);
           if (latest.valid && isSameGoogleDriveTarget(latest.binding, binding)) {
-            if (!holdUnresolvedDriveSave(latest.binding)) setState(stateForError(error));
+            if (!holdUnresolvedDriveSave(latest.binding)) setState(stateForBindingError(error, latest.binding));
           }
         } finally {
           automaticSaveRef.current = null;
@@ -439,6 +459,14 @@ export function useGoogleDriveWorkingSession({
         setState({ phase: 'unlinked', message: 'Browser work', receipt: null });
         return;
       }
+      if (check.kind === 'trashed') {
+        // Never save into Trash. The person chooses a new copy or browser-only.
+        writableRef.current = false;
+        queuedRef.current = false;
+        clearTimer();
+        setState({ phase: 'trashed', message: TRASHED_MESSAGE, receipt: check.binding });
+        return;
+      }
       if (check.kind === 'missing') {
         writableRef.current = false;
         queuedRef.current = false;
@@ -498,17 +526,18 @@ export function useGoogleDriveWorkingSession({
       }
       const latest = await readCurrentBinding(generation).catch(() => ({ valid: false, binding: null as GoogleDriveProjectBinding | null }));
       if (!latest.valid) {
-        if (generation === generationRef.current && !holdUnresolvedDriveSave(bindingRef.current)) setState(stateForError(error));
+        if (generation === generationRef.current && !holdUnresolvedDriveSave(bindingRef.current)) setState(stateForBindingError(error, bindingRef.current));
         return;
       }
       if (startedWith && !isSameGoogleDriveTarget(startedWith, latest.binding)) return;
-      if (!holdUnresolvedDriveSave(latest.binding)) setState(stateForError(error));
+      if (!holdUnresolvedDriveSave(latest.binding)) setState(stateForBindingError(error, latest.binding));
     }
   }, [canPublishForBinding, clearTimer, enabled, holdUnresolvedDriveSave, readCurrentBinding, scheduleSave, setId]);
   reconcileRef.current = () => reconcile();
 
   const pollRemote = useCallback(async () => {
-    if (!enabled || !setId || document.visibilityState !== 'visible') return;
+    // Offline: the save is paused, and the `online` listener resumes it.
+    if (!enabled || !setId || document.visibilityState !== 'visible' || browserOffline()) return;
     const generation = generationRef.current;
     try {
       if (inFlightRef.current) await inFlightRef.current;
@@ -536,10 +565,10 @@ export function useGoogleDriveWorkingSession({
       }
       const latest = await readCurrentBinding(generation).catch(() => ({ valid: false, binding: null as GoogleDriveProjectBinding | null }));
       if (!latest.valid) {
-        if (generation === generationRef.current && !holdUnresolvedDriveSave(bindingRef.current)) setState(stateForError(error));
+        if (generation === generationRef.current && !holdUnresolvedDriveSave(bindingRef.current)) setState(stateForBindingError(error, bindingRef.current));
         return;
       }
-      if (!holdUnresolvedDriveSave(latest.binding)) setState(stateForError(error));
+      if (!holdUnresolvedDriveSave(latest.binding)) setState(stateForBindingError(error, latest.binding));
     }
   }, [canPublishForBinding, clearTimer, enabled, holdUnresolvedDriveSave, readCurrentBinding, reconcile, setId]);
 
@@ -589,7 +618,7 @@ export function useGoogleDriveWorkingSession({
       const detail = (event as CustomEvent<{ workId: string; namespace: string }>).detail;
       if (detail?.workId === setId && detail.namespace === getScopedProjectStorageNamespace('project-assets')) void reconcile();
     };
-    const onFocus = () => { void reconcile(); };
+    const onFocus = () => { if (!browserOffline()) void reconcile(); };
     const onOnline = () => {
       queuedRef.current = false;
       // Reconciliation owns the dirty check and schedules exactly one save when
@@ -632,5 +661,36 @@ export function useGoogleDriveWorkingSession({
       ? workspaceChangeMessage(scheduled) : scheduled ? 'Local changes · Autosave scheduled' : 'Unsaved changes · Save to Drive' } : current);
   }, [autosave?.delaySeconds, autosave?.enabled, clearTimer, scheduleSave]);
 
-  return { state, saveNow, reconcile, repairLink };
+  /** Trash: write this Set to a new Drive file in the same Google account. */
+  const saveNewCopy = useCallback(async () => {
+    const receipt = state.receipt;
+    if (state.phase !== 'trashed' || !receipt || !setId) return;
+    const generation = generationRef.current;
+    setState({ phase: 'saving', message: 'Saving a new copy to Drive\u2026', receipt });
+    try {
+      const saved = await saveCardSetToGoogleDrive({ setId, name, asNew: true, accountId: receipt.accountId ?? null,
+        ...(thumbnailRef.current ? { renderThumbnail: thumbnailRef.current } : {}) });
+      if (generation !== generationRef.current) return;
+      bindingRef.current = saved;
+      writableRef.current = true;
+      setState({ phase: 'clean', message: 'Saved as a new Drive copy', receipt: saved });
+    } catch (error) {
+      if (generation !== generationRef.current) return;
+      setState({ phase: 'trashed', message: `${error instanceof Error ? error.message : 'The new copy was not saved.'} ${TRASHED_MESSAGE}`, receipt });
+    }
+  }, [name, setId, state.phase, state.receipt]);
+
+  /** Trash: stop saving to Drive and keep this Set in this browser only. */
+  const keepInBrowser = useCallback(async () => {
+    const receipt = state.receipt;
+    if (state.phase !== 'trashed' || !receipt || !setId) return;
+    const generation = generationRef.current;
+    await detachGoogleDriveWorkBinding(setId, receipt);
+    if (generation !== generationRef.current) return;
+    bindingRef.current = null;
+    writableRef.current = null;
+    setState({ phase: 'unlinked', message: 'Browser work', receipt: null });
+  }, [setId, state.phase, state.receipt]);
+
+  return { state, saveNow, reconcile, repairLink, saveNewCopy, keepInBrowser };
 }

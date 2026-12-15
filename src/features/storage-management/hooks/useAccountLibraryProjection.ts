@@ -57,8 +57,8 @@ export const withConfirmedDriveWorkBinding = (library: GoogleDriveProjectListRes
   return {
     ...library,
     projects: library.projects.map((project) => (
-      project.fileId === binding.fileId && project.accountId === binding.accountId
-        ? { ...project, localWorkId: binding.workId! }
+      project.fileId === binding.fileId
+        ? { ...project, accountId: binding.accountId, localWorkId: binding.workId! }
         : project
     )),
   };
@@ -786,6 +786,8 @@ export function useAccountLibraryProjection({
     recordDriveWorkBinding,
     refresh: () => { void refreshLibrarySources(); },
     driveConnection: driveLibrary?.connection ?? null,
+    /** Every linked Google account and its Sets folder, when more than one is linked. */
+    driveAccounts: driveLibrary?.accounts ?? [],
     localFolderSupported: localFolder?.supported ?? false,
     selectedLocalFolder: localFolder,
     typeFacets,

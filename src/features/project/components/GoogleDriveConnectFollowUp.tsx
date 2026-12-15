@@ -18,7 +18,7 @@ import { loadGoogleDriveConnection, readGoogleDriveConnectResult } from '../clie
 import { chooseGoogleDriveFolderForSets, createGoogleDriveProjectFolder } from '../client/googleDriveFolderPicker';
 import { isGoogleDrivePickerTarget } from '../client/googleDrivePicker';
 import { GOOGLE_DRIVE_ROOT_FOLDER_NAME, type GoogleDriveProjectConnectionSummary } from '../model/googleDriveProject';
-import { DEFAULT_WORK_LOCATION_PREFERENCE } from '../model/workLocations';
+import { DEFAULT_WORK_LOCATION_PREFERENCE, toDefaultWorkLocationPreference } from '../model/workLocations';
 import { writeProjectPreference } from '../persistence/preferences';
 
 type Step = 'folder' | 'default' | null;
@@ -29,6 +29,7 @@ const clearResultFromAddress = () => {
   const url = new URL(window.location.href);
   url.searchParams.delete('storage');
   url.searchParams.delete('message');
+  url.searchParams.delete('driveAccount');
   window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
 };
 
@@ -57,7 +58,8 @@ export function GoogleDriveConnectFollowUp({ announceResult = true }: { announce
       return;
     }
     let cancelled = false;
-    void loadGoogleDriveConnection()
+    // The account just linked, when the return names it; otherwise the first-linked one.
+    void loadGoogleDriveConnection(params.get('driveAccount'))
       .then((summary) => {
         if (cancelled || !summary.connected) return;
         // Where a page notice keeps the result in the address, ask once per
@@ -83,7 +85,11 @@ export function GoogleDriveConnectFollowUp({ announceResult = true }: { announce
     if (!useDrive) { close(); return; }
     setBusy('default');
     try {
-      await writeProjectPreference(DEFAULT_WORK_LOCATION_PREFERENCE, 'google-drive', { suppressWriteErrors: false });
+      await writeProjectPreference(
+        DEFAULT_WORK_LOCATION_PREFERENCE,
+        toDefaultWorkLocationPreference('google-drive', { accountId: connection?.accountId, email: connection?.displayName }),
+        { suppressWriteErrors: false },
+      );
       toast({ title: 'New Sets will save to Google Drive', description: 'You can change this any time in Save & move.' });
       close();
     } catch {
@@ -107,13 +113,13 @@ export function GoogleDriveConnectFollowUp({ announceResult = true }: { announce
           <DialogFooter className="gap-2 sm:justify-start">
             <Button type="button" disabled={busy !== null} onClick={() => {
               setBusy('create');
-              void createGoogleDriveProjectFolder(GOOGLE_DRIVE_ROOT_FOLDER_NAME)
+              void createGoogleDriveProjectFolder(GOOGLE_DRIVE_ROOT_FOLDER_NAME, connection?.accountId ?? null)
                 .then(folderReady)
                 .catch((error: unknown) => { setBusy(null); toast({ title: 'Drive folder wasn’t made', description: error instanceof Error ? error.message : 'Try again from Locations.', variant: 'destructive' }); });
             }}>{busy === 'create' ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}Make a “{GOOGLE_DRIVE_ROOT_FOLDER_NAME}” folder in My Drive</Button>
             <Button type="button" variant="outline" disabled={busy !== null} onClick={() => {
               setBusy('choose');
-              void chooseGoogleDriveFolderForSets()
+              void chooseGoogleDriveFolderForSets(connection?.accountId ?? null)
                 .then((chosen) => { if (chosen) folderReady(); else setBusy(null); })
                 .catch((error: unknown) => { setBusy(null); toast({ title: 'Drive folder wasn’t chosen', description: error instanceof Error ? error.message : 'Try again from Locations.', variant: 'destructive' }); });
             }}>{busy === 'choose' ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}Choose a folder</Button>

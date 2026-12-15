@@ -18,6 +18,7 @@ import {
   type GoogleDriveProjectSummary,
   type GoogleDriveUploadCompletion,
   type GoogleDriveUploadPrepareResult,
+  mergeGoogleDriveProjectLists,
 } from '../model/googleDriveProject';
 import {
   CARDFORGE_PROJECT_FILE_EXTENSION,
@@ -27,6 +28,7 @@ import {
 } from '../model/projectPackage';
 import { GOOGLE_PROVIDER_CONTENT_TIMEOUT_MS, GOOGLE_PROVIDER_REQUEST_TIMEOUT_MS } from './googleDriveBoundary';
 import {
+  type GoogleDriveConnectionRow,
   type GoogleDriveFile,
   GOOGLE_DRIVE_API,
   GOOGLE_DRIVE_LIST_PAGE_SIZE,
@@ -40,8 +42,8 @@ import {
   ProjectStorageProviderError,
   assertGoogleDriveLeastPrivilege,
   folderHeaders,
-  getConnectionRow,
   getDriveFolderMetadata,
+  listConnectionRows,
   getGoogleDriveProjectStorageConfiguration,
   parseGoogleError,
   refreshGoogleAccessToken,
@@ -83,6 +85,7 @@ const toProjectSummary = async (file: GoogleDriveFile): Promise<GoogleDriveProje
     workId,
     driveId: file.driveId ?? null,
     resourceKey: file.resourceKey ?? null,
+    ownedByMe: file.ownedByMe === true,
     capabilities: {
       canDownload: file.capabilities?.canDownload === true,
       canEdit: file.capabilities?.canEdit === true,
@@ -137,6 +140,7 @@ const assertCardForgeProjectFile = async (file: GoogleDriveFile): Promise<Google
   if (file.trashed === true) {
     throw new ProjectStorageProviderError('That Google Drive project is in Trash.', 404, {
       kind: 'not_found',
+      code: 'google_drive_file_trashed',
       nextAction: 'Restore the project in Google Drive or open another copy.',
     });
   }
@@ -147,15 +151,66 @@ const assertCardForgeProjectFile = async (file: GoogleDriveFile): Promise<Google
   return summary;
 };
 
-const getAuthorizedGoogleDriveProjectMetadata = async ({
+/** Edit access through an owning account first, then any account that can edit, then any that can read. */
+const rankDriveFileAccess = (file: GoogleDriveFile): number => {
+  const canEdit = file.capabilities?.canEdit === true && file.capabilities?.canModifyContent !== false;
+  if (canEdit && file.ownedByMe === true) return 3;
+  if (canEdit) return 2;
+  return 1;
+};
+
+/**
+ * One Set per Drive file. A request that names its Google account goes through
+ * that account. One that names none (Drive "Open with" from an older binding,
+ * agent tools, a library item) goes through the linked account with the best
+ * access to that exact file, owner first. Trash and other per-file refusals
+ * from the best account are reported as they are.
+ */
+const resolveGoogleDriveFileAccess = async ({
   ownerUserId,
   fileId,
+  accountId = null,
 }: {
   ownerUserId: string;
   fileId: string;
+  accountId?: string | null;
 }) => {
-  const { row, accessToken } = await requireConnection(ownerUserId);
-  const file = await getDriveFileMetadata({ accessToken, fileId });
+  if (accountId?.trim()) {
+    const { row, accessToken } = await requireConnection(ownerUserId, accountId);
+    return { row, accessToken, file: await getDriveFileMetadata({ accessToken, fileId }) };
+  }
+  const rows = await listConnectionRows(ownerUserId);
+  if (rows.length <= 1) {
+    const { row, accessToken } = await requireConnection(ownerUserId);
+    return { row, accessToken, file: await getDriveFileMetadata({ accessToken, fileId }) };
+  }
+  let best: { row: GoogleDriveConnectionRow; accessToken: string; file: GoogleDriveFile; rank: number } | null = null;
+  let firstError: unknown = null;
+  for (const row of rows) {
+    try {
+      const { accessToken } = await requireConnection(ownerUserId, row.external_account_id);
+      const file = await getDriveFileMetadata({ accessToken, fileId });
+      const rank = rankDriveFileAccess(file);
+      if (!best || rank > best.rank) best = { row, accessToken, file, rank };
+      if (rank === 3) break;
+    } catch (error) {
+      firstError ??= error;
+    }
+  }
+  if (!best) throw firstError ?? new ProjectStorageProviderError('No linked Google account can reach that Drive file.', 404, { kind: 'not_found' });
+  return { row: best.row, accessToken: best.accessToken, file: best.file };
+};
+
+const getAuthorizedGoogleDriveProjectMetadata = async ({
+  ownerUserId,
+  fileId,
+  accountId = null,
+}: {
+  ownerUserId: string;
+  fileId: string;
+  accountId?: string | null;
+}) => {
+  const { row, accessToken, file } = await resolveGoogleDriveFileAccess({ ownerUserId, fileId, accountId });
   const summary = await assertCardForgeProjectFile(file);
   return { row, accessToken, summary };
 };
@@ -168,27 +223,49 @@ const getAuthorizedGoogleDriveProjectMetadata = async ({
 export const getGoogleDriveProjectSummary = async ({
   ownerUserId,
   fileId,
+  accountId = null,
 }: {
   ownerUserId: string;
   fileId: string;
+  accountId?: string | null;
 }): Promise<GoogleDriveProjectSummary> => {
-  const { row, summary } = await getAuthorizedGoogleDriveProjectMetadata({ ownerUserId, fileId });
+  const { row, summary } = await getAuthorizedGoogleDriveProjectMetadata({ ownerUserId, fileId, accountId });
   return { ...summary, accountId: row.external_account_id };
 };
 
 export const listGoogleDriveProjectsPage = async ({
   ownerUserId,
+  accountId = null,
   pageToken = null,
 }: {
   ownerUserId: string;
+  accountId?: string | null;
   pageToken?: string | null;
 }): Promise<GoogleDriveProjectListResult> => {
   const config = getGoogleDriveProjectStorageConfiguration();
   if (!config.configured) {
     return { connection: toConnectionSummary(null, false), projects: [] };
   }
-  const row = await getConnectionRow(ownerUserId);
+  const rows = await listConnectionRows(ownerUserId);
+  const wanted = accountId?.trim() ?? '';
+  const row = wanted ? rows.find((item) => item.external_account_id === wanted) ?? null : rows[0] ?? null;
   if (!row) return { connection: toConnectionSummary(null, true), projects: [] };
+  // With several linked Google accounts the first page says so, so the browser
+  // reads the others without an extra request when only one is linked.
+  if (rows.length > 1 && !pageToken) {
+    const page = await listGoogleDriveProjectsPageForRow({ row, pageToken });
+    return { ...page, linkedAccountIds: rows.map((item) => item.external_account_id) };
+  }
+  return listGoogleDriveProjectsPageForRow({ row, pageToken });
+};
+
+const listGoogleDriveProjectsPageForRow = async ({
+  row,
+  pageToken,
+}: {
+  row: GoogleDriveConnectionRow;
+  pageToken: string | null;
+}): Promise<GoogleDriveProjectListResult> => {
   assertGoogleDriveLeastPrivilege(row.granted_scopes);
   if (!row.root_folder_id) {
     return {
@@ -234,14 +311,13 @@ export const listGoogleDriveProjectsPage = async ({
   };
 };
 
-/** The provider-facing MCP path needs the complete authorized list, not only Drive's first page. */
-export const listGoogleDriveProjects = async (ownerUserId: string): Promise<GoogleDriveProjectListResult> => {
+const listAllGoogleDriveProjectsForAccount = async (ownerUserId: string, accountId: string | null): Promise<GoogleDriveProjectListResult> => {
   let cursor: string | null = null;
   let connection: GoogleDriveProjectListResult['connection'] | null = null;
   const projects: GoogleDriveProjectListResult['projects'] = [];
   const seenCursors = new Set<string>();
   do {
-    const page = await listGoogleDriveProjectsPage({ ownerUserId, pageToken: cursor });
+    const page = await listGoogleDriveProjectsPage({ ownerUserId, accountId, pageToken: cursor });
     connection = page.connection;
     projects.push(...page.projects);
     const next = page.nextPageToken ?? null;
@@ -255,16 +331,30 @@ export const listGoogleDriveProjects = async (ownerUserId: string): Promise<Goog
   return { connection, projects, nextPageToken: null };
 };
 
+/**
+ * The provider-facing MCP path needs the complete authorized list, not only
+ * Drive's first page, across every linked Google account. A file two linked
+ * accounts can reach appears once, through the account with the best access.
+ */
+export const listGoogleDriveProjects = async (ownerUserId: string): Promise<GoogleDriveProjectListResult> => {
+  const rows = getGoogleDriveProjectStorageConfiguration().configured ? await listConnectionRows(ownerUserId) : [];
+  if (rows.length <= 1) return await listAllGoogleDriveProjectsForAccount(ownerUserId, null);
+  const results = await Promise.all(rows.map((row) => listAllGoogleDriveProjectsForAccount(ownerUserId, row.external_account_id)));
+  return { connection: results[0]!.connection, projects: mergeGoogleDriveProjectLists(results.map((result) => result.projects)), nextPageToken: null };
+};
+
 export const getGoogleDriveProject = async ({
   ownerUserId,
   fileId,
+  accountId = null,
   expectedProviderRevision,
 }: {
   ownerUserId: string;
   fileId: string;
+  accountId?: string | null;
   expectedProviderRevision?: string;
 }): Promise<GoogleDriveProjectDownload & { document: ProjectDocumentV1 }> => {
-  const { row, accessToken, summary } = await getAuthorizedGoogleDriveProjectMetadata({ ownerUserId, fileId });
+  const { row, accessToken, summary } = await getAuthorizedGoogleDriveProjectMetadata({ ownerUserId, fileId, accountId });
   if (expectedProviderRevision && summary.providerRevision !== expectedProviderRevision) {
     throw new ProjectStorageProviderError('The connected project changed before its package was read. Refresh its exact provider revision before inspecting it.', 409, { kind: 'conflict' });
   }
@@ -313,9 +403,12 @@ export const getGoogleDriveProject = async ({
 };
 
 /** Private disposable preview; never downloads/imports the editable package. */
-export const getGoogleDriveProjectThumbnail = async ({ ownerUserId, fileId }: { ownerUserId: string; fileId: string }) => {
-  const { accessToken } = await requireConnection(ownerUserId);
-  const file = await getDriveFileMetadata({ accessToken, fileId });
+export const getGoogleDriveProjectThumbnail = async ({
+  ownerUserId,
+  fileId,
+  accountId = null,
+}: { ownerUserId: string; fileId: string; accountId?: string | null }) => {
+  const { accessToken, file } = await resolveGoogleDriveFileAccess({ ownerUserId, fileId, accountId });
   await assertCardForgeProjectFile(file);
   if (!file.thumbnailLink) throw new ProjectStorageProviderError('This Drive document has no preview yet.', 404, { kind: 'not_found' });
   const url = new URL(file.thumbnailLink);
@@ -384,12 +477,15 @@ export const prepareGoogleDriveProjectUpload = async ({
     || !Buffer.from(thumbnail, 'base64url').subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex')))) {
     throw new ProjectStorageProviderError('The Drive preview must be a PNG no larger than 2 MB.', 400, { kind: 'invalid' });
   }
-  const { row, accessToken } = await requireConnection(ownerUserId);
+  // A Set saves through the Google account it belongs to. An update that names
+  // no account (agent tools) goes through the linked account with edit access,
+  // owner first; a new Set without one goes to the primary account's folder.
+  const resolved = fileId && !expectedAccountId?.trim()
+    ? await resolveGoogleDriveFileAccess({ ownerUserId, fileId })
+    : { ...(await requireConnection(ownerUserId, expectedAccountId)), file: null };
+  const { row, accessToken } = resolved;
   // Updating an existing Set needs no linked folder; creating one (or a checked move) does.
   const rootFolderId = fileId && !expectedFolderId ? row.root_folder_id?.trim() ?? '' : requireSelectedRootFolderId(row);
-  if (expectedAccountId && row.external_account_id !== expectedAccountId) {
-    throw new ProjectStorageProviderError('The connected Google account changed. Reconnect the document’s account before saving; the Drive file was left unchanged.', 409, { kind: 'conflict' });
-  }
   if (expectedFolderId && rootFolderId !== expectedFolderId) {
     throw new ProjectStorageProviderError('The selected Google Drive folder changed. Review the destination before moving; browser work was left unchanged.', 409, { kind: 'conflict' });
   }
@@ -405,7 +501,7 @@ export const prepareGoogleDriveProjectUpload = async ({
   let rootFolderResourceKey: string | null = null;
 
   if (fileId) {
-    const current = await getDriveFileMetadata({ accessToken, fileId });
+    const current = resolved.file ?? await getDriveFileMetadata({ accessToken, fileId });
     const currentSummary = await assertCardForgeProjectFile(current);
     if (currentSummary.capabilities && (!currentSummary.capabilities.canEdit || !currentSummary.capabilities.canModifyContent)) {
       throw new ProjectStorageProviderError('Your current Drive role is read-only for this project.', 403, { kind: 'authorization', nextAction: 'Ask the Drive owner for edit access or use Save as new in a writable folder.' });
@@ -664,11 +760,7 @@ export const deleteGoogleDriveProject = async ({
   expectedProjectRevision: string;
   expectedAccountId?: string;
 }): Promise<GoogleDriveProjectSummary> => {
-  const { row, accessToken } = await requireConnection(ownerUserId);
-  if (expectedAccountId && row.external_account_id !== expectedAccountId) {
-    throw new ProjectStorageProviderError('The connected Google account changed. Refresh the selected file before moving it to Trash.', 409, { kind: 'conflict' });
-  }
-  const current = await getDriveFileMetadata({ accessToken, fileId });
+  const { accessToken, file: current } = await resolveGoogleDriveFileAccess({ ownerUserId, fileId, accountId: expectedAccountId ?? null });
   const summary = await assertCardForgeProjectFile(current);
   if (summary.capabilities && !summary.capabilities.canTrash) {
     throw new ProjectStorageProviderError('Your current Drive role cannot move this project to Trash.', 403, {
@@ -701,6 +793,7 @@ export {
   getGoogleDriveProjectStorageConfiguration,
   parseGoogleError,
   getGoogleDriveProjectConnection,
+  listGoogleDriveProjectConnections,
   buildGoogleDriveProjectAuthorizationUrl,
   connectGoogleDriveProjectStorage,
   getGoogleDriveConnectionLoginHint,

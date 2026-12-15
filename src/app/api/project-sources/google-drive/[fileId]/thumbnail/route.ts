@@ -1,13 +1,17 @@
 import { getGoogleDriveProjectThumbnail } from '@/features/project/server';
-import { getGoogleDriveProjectAccount, toGoogleDriveProjectErrorResponse } from '../../_helpers';
+import { getGoogleDriveProjectAccount, readGoogleDriveAccountId, toGoogleDriveProjectErrorResponse } from '../../_helpers';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET(_request: Request, context: { params: Promise<{ fileId: string }> }) {
+export async function GET(request: Request, context: { params: Promise<{ fileId: string }> }) {
   try {
     const { ownerUserId } = await getGoogleDriveProjectAccount();
     const { fileId } = await context.params;
-    const { bytes, mimeType } = await getGoogleDriveProjectThumbnail({ ownerUserId, fileId });
+    const { bytes, mimeType } = await getGoogleDriveProjectThumbnail({
+      ownerUserId,
+      fileId,
+      accountId: readGoogleDriveAccountId(new URL(request.url).searchParams.get('account')),
+    });
     return new Response(new Uint8Array(bytes), { headers: {
       'Content-Type': mimeType,
       'Cache-Control': 'private, no-store',

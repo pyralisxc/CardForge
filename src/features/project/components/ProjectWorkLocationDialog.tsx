@@ -29,6 +29,7 @@ import {
   canMoveWork,
   canTransferWork,
   DEFAULT_WORK_LOCATION_PREFERENCE,
+  readDefaultWorkLocationPreference,
   getWorkLocationCapabilities,
   normalizeDefaultWorkLocation,
   type WorkLocationId,
@@ -37,6 +38,8 @@ import styles from './ProjectWorkLocationDialog.module.css';
 import { FolderSaveConflictChoices } from './FolderSaveConflictChoices';
 import { isGoogleDrivePickerTarget } from '../client/googleDrivePicker';
 import { GoogleDriveSaveOffer } from './GoogleDriveSaveOffer';
+import { loadGoogleDriveConnections } from '../client/googleDriveConnect';
+import { pinDriveDefaultToAccount } from '../client/defaultWorkLocation';
 
 export interface ProjectWorkLocationTarget {
   name: string;
@@ -107,7 +110,13 @@ const useDefaultWorkLocation = (capabilities: ReturnType<typeof getWorkLocationC
     const previous = defaultLocation;
     setDefaultLocation(value);
     try {
-      await writeProjectPreference(DEFAULT_WORK_LOCATION_PREFERENCE, value);
+      // Picking Drive again keeps the Google account a saved Drive default already names.
+      const stored = value === 'google-drive'
+        ? await readProjectPreference<unknown>(DEFAULT_WORK_LOCATION_PREFERENCE).catch(() => null)
+        : null;
+      await writeProjectPreference(DEFAULT_WORK_LOCATION_PREFERENCE, readDefaultWorkLocationPreference(stored)?.id === 'google-drive' ? stored : value);
+      // A new Drive default names the account it means (the first-linked one), so removing another account never moves it.
+      if (value === 'google-drive') await loadGoogleDriveConnections().then(pinDriveDefaultToAccount).catch(() => undefined);
     } catch {
       setDefaultLocation(previous);
       toast({

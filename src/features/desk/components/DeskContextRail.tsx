@@ -58,6 +58,8 @@ interface DeskContextRailProps {
     onRepair?: () => void;
     reconnectHref?: string;
     onReconcile?: () => void;
+    onSaveNewCopy?: () => void;
+    onKeepInBrowser?: () => void;
   } | null;
   renaming: boolean;
   renameDraft: string;
@@ -149,6 +151,8 @@ export function DeskContextRail(props: DeskContextRailProps) {
             <span className="max-w-[22rem] truncate" title={workingLocationStatus.message}>{workingLocationStatus.message}</span>
             {workingLocationStatus.onRepair ? <Button type="button" size="sm" variant="ghost" className="h-7 min-h-7 px-2 text-[0.66rem]" onClick={workingLocationStatus.onRepair}>Repair link</Button> : null}
             {workingLocationStatus.reconnectHref ? <Button asChild size="sm" variant="ghost" className="h-7 min-h-7 px-2 text-[0.66rem]"><a href={workingLocationStatus.reconnectHref}>Reconnect Drive</a></Button> : null}
+            {workingLocationStatus.onSaveNewCopy ? <Button type="button" size="sm" variant="ghost" className="h-7 min-h-7 px-2 text-[0.66rem]" onClick={workingLocationStatus.onSaveNewCopy}>Save a new copy to Drive</Button> : null}
+            {workingLocationStatus.onKeepInBrowser ? <Button type="button" size="sm" variant="ghost" className="h-7 min-h-7 px-2 text-[0.66rem]" onClick={workingLocationStatus.onKeepInBrowser}>Keep in this browser only</Button> : null}
             {workingLocationStatus.onReconcile ? <Button type="button" size="sm" variant="ghost" className="h-7 min-h-7 px-2 text-[0.66rem]" onClick={workingLocationStatus.onReconcile}>Check Drive</Button> : null}
           </span> : null}
         </div>

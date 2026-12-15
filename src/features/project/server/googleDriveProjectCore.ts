@@ -22,7 +22,7 @@ export const GOOGLE_USERINFO_ENDPOINT = 'https://openidconnect.googleapis.com/v1
 export const GOOGLE_DRIVE_API = 'https://www.googleapis.com/drive/v3';
 export const GOOGLE_DRIVE_UPLOAD_API = 'https://www.googleapis.com/upload/drive/v3';
 export const GOOGLE_DRIVE_FOLDER_MIME_TYPE = 'application/vnd.google-apps.folder';
-export const GOOGLE_DRIVE_PROJECT_FIELDS = 'id,name,mimeType,version,headRevisionId,modifiedTime,size,parents,driveId,resourceKey,webViewLink,thumbnailLink,trashed,capabilities(canDownload,canEdit,canModifyContent,canTrash,canDelete),appProperties';
+export const GOOGLE_DRIVE_PROJECT_FIELDS = 'id,name,mimeType,version,headRevisionId,modifiedTime,size,parents,driveId,resourceKey,webViewLink,thumbnailLink,trashed,ownedByMe,capabilities(canDownload,canEdit,canModifyContent,canTrash,canDelete),appProperties';
 export const GOOGLE_DRIVE_FOLDER_FIELDS = 'id,name,mimeType,driveId,resourceKey,trashed,capabilities(canAddChildren,canEdit)';
 export const GOOGLE_DRIVE_PROJECT_APP_PROPERTY = 'cardforgeProject';
 export const GOOGLE_DRIVE_PROJECT_REVISION_PROPERTY = 'cardforgeProjectRevision';
@@ -34,7 +34,8 @@ export type ProjectStorageProviderErrorCode =
   | 'google_drive_disconnect_unconfirmed'
   | 'google_drive_offline_access_missing'
   | 'google_drive_scope_missing'
-  | 'google_drive_account_mismatch';
+  | 'google_drive_account_not_linked'
+  | 'google_drive_file_trashed';
 
 export class ProjectStorageProviderError extends Error {
   status: number;
@@ -105,6 +106,7 @@ export type GoogleDriveFile = {
   webViewLink?: string;
   thumbnailLink?: string;
   trashed?: boolean;
+  ownedByMe?: boolean;
   capabilities?: {
     canDownload?: boolean;
     canEdit?: boolean;
@@ -164,18 +166,34 @@ export const parseGoogleError = async (response: Response, fallback: string): Pr
   });
 };
 
-export const getConnectionRow = async (ownerUserId: string): Promise<GoogleDriveConnectionRow | null> => {
+/**
+ * Every Google account linked to one CardForge account, oldest first. The
+ * oldest link is the primary one: it answers requests that name no account,
+ * which keeps single-account callers working unchanged.
+ */
+export const listConnectionRows = async (ownerUserId: string): Promise<GoogleDriveConnectionRow[]> => {
   const { data, error } = await requireStore()
     .from('cardforge_project_storage_connections')
     .select(CONNECTION_COLUMNS)
     .eq('owner_user_id', ownerUserId)
     .eq('provider', GOOGLE_DRIVE_PROJECT_PROVIDER)
-    .maybeSingle();
+    .order('created_at', { ascending: true });
   if (error) {
-    console.error('Unable to read Google Drive project connection:', error);
+    console.error('Unable to read Google Drive project connections:', error);
     throw new ProjectStorageProviderError('Unable to read the Google Drive project connection.', 503, { kind: 'unavailable' });
   }
-  return data ? data as unknown as GoogleDriveConnectionRow : null;
+  return Array.isArray(data) ? data as unknown as GoogleDriveConnectionRow[] : [];
+};
+
+/** The link for one Google account (by its stable Google id), or the primary link when none is named. */
+export const getConnectionRow = async (
+  ownerUserId: string,
+  accountId: string | null = null,
+): Promise<GoogleDriveConnectionRow | null> => {
+  const rows = await listConnectionRows(ownerUserId);
+  const wanted = accountId?.trim() ?? '';
+  if (wanted) return rows.find((row) => row.external_account_id === wanted) ?? null;
+  return rows[0] ?? null;
 };
 
 export const toConnectionSummary = (
@@ -223,10 +241,20 @@ export const toConnectionSummary = (
   };
 };
 
-export const getGoogleDriveProjectConnection = async (ownerUserId: string): Promise<GoogleDriveProjectConnectionSummary> => {
+export const getGoogleDriveProjectConnection = async (
+  ownerUserId: string,
+  accountId: string | null = null,
+): Promise<GoogleDriveProjectConnectionSummary> => {
   const config = getGoogleDriveProjectStorageConfiguration();
   if (!config.configured) return toConnectionSummary(null, false);
-  return toConnectionSummary(await getConnectionRow(ownerUserId), true);
+  return toConnectionSummary(await getConnectionRow(ownerUserId, accountId), true);
+};
+
+/** Every linked Google account, primary first. Empty when none is linked or storage is not configured. */
+export const listGoogleDriveProjectConnections = async (ownerUserId: string): Promise<GoogleDriveProjectConnectionSummary[]> => {
+  const config = getGoogleDriveProjectStorageConfiguration();
+  if (!config.configured) return [];
+  return (await listConnectionRows(ownerUserId)).map((row) => toConnectionSummary(row, true));
 };
 
 /**
@@ -236,9 +264,9 @@ export const getGoogleDriveProjectConnection = async (ownerUserId: string): Prom
  * when a grant comes back without offline access.
  */
 /** Reconnects preselect the Google account that is already linked. */
-export const getGoogleDriveConnectionLoginHint = async (ownerUserId: string): Promise<string | null> => {
+export const getGoogleDriveConnectionLoginHint = async (ownerUserId: string, accountId: string | null = null): Promise<string | null> => {
   try {
-    const row = await getConnectionRow(ownerUserId);
+    const row = await getConnectionRow(ownerUserId, accountId);
     const email = row?.display_name?.trim() ?? '';
     return email.includes('@') ? email : null;
   } catch {
@@ -248,7 +276,11 @@ export const getGoogleDriveConnectionLoginHint = async (ownerUserId: string): Pr
 
 export const buildGoogleDriveProjectAuthorizationUrl = (
   state: string,
-  { loginHint = null, forceConsent = false }: { loginHint?: string | null; forceConsent?: boolean } = {},
+  {
+    loginHint = null,
+    forceConsent = false,
+    chooseAccount = false,
+  }: { loginHint?: string | null; forceConsent?: boolean; chooseAccount?: boolean } = {},
 ): string => {
   const config = requireConfiguration();
   const url = new URL(GOOGLE_AUTHORIZATION_ENDPOINT);
@@ -257,7 +289,10 @@ export const buildGoogleDriveProjectAuthorizationUrl = (
   url.searchParams.set('response_type', 'code');
   url.searchParams.set('scope', getRequestedGoogleDriveScopes(getGoogleDriveScopePolicy()).join(' '));
   url.searchParams.set('access_type', 'offline');
-  if (forceConsent) url.searchParams.set('prompt', 'consent');
+  // Adding another Google account shows Google's account chooser instead of
+  // silently reusing the browser's signed-in account.
+  const prompt = [chooseAccount ? 'select_account' : null, forceConsent ? 'consent' : null].filter(Boolean).join(' ');
+  if (prompt) url.searchParams.set('prompt', prompt);
   const hint = loginHint?.trim() ?? '';
   if (hint && hint.length <= 320) url.searchParams.set('login_hint', hint);
   url.searchParams.set('include_granted_scopes', 'true');
@@ -318,8 +353,8 @@ export const resolveGoogleDriveRootOnConnect = async ({
   externalAccountId: string;
   accessToken: string;
 }): Promise<{ rootFolderId: string | null; rootFolderResourceKey: string | null; status: 'active' | 'error'; statusNote: string }> => {
-  const existing = await getConnectionRow(ownerUserId);
-  if (!existing || existing.external_account_id !== externalAccountId) {
+  const existing = await getConnectionRow(ownerUserId, externalAccountId);
+  if (!existing) {
     return {
       rootFolderId: null,
       rootFolderResourceKey: null,
@@ -395,18 +430,6 @@ export const connectGoogleDriveProjectStorage = async ({
   if (!externalAccountId) {
     throw new ProjectStorageProviderError('Google did not return a stable account identifier.', 401, { kind: 'authentication' });
   }
-  const existing = await getConnectionRow(ownerUserId);
-  if (existing && existing.external_account_id !== externalAccountId) {
-    // One link per CardForge account for now. Replacing it here would drop the
-    // project folder and strand every Set saved through the linked account,
-    // so a switch goes through disconnect, with its review and receipt.
-    const linked = existing.display_name || 'another Google account';
-    throw new ProjectStorageProviderError(
-      `CardForge is linked to ${linked}, and Google's screen picked ${displayName}. Nothing changed. To use ${displayName} instead, disconnect ${linked} in Library → Locations first.`,
-      409,
-      { kind: 'conflict', code: 'google_drive_account_mismatch' },
-    );
-  }
   const refreshToken = tokens.refresh_token?.trim();
   if (!refreshToken) {
     throw new ProjectStorageProviderError(
@@ -438,7 +461,7 @@ export const connectGoogleDriveProjectStorage = async ({
       status: root.status,
       status_note: root.statusNote,
       last_verified_at: now,
-    }, { onConflict: 'owner_user_id,provider' })
+    }, { onConflict: 'owner_user_id,provider,external_account_id' })
     .select(CONNECTION_COLUMNS)
     .single();
   if (error || !data) {
@@ -471,10 +494,20 @@ export const refreshGoogleAccessToken = async (row: GoogleDriveConnectionRow): P
   return access.accessToken;
 };
 
-export const requireConnection = async (ownerUserId: string): Promise<{ row: GoogleDriveConnectionRow; accessToken: string }> => {
+const accountNotLinked = () => new ProjectStorageProviderError(
+  'That Google account is no longer linked to CardForge. Link it again in Locations → Google Drive; nothing in Drive changed.',
+  409,
+  { kind: 'conflict', code: 'google_drive_account_not_linked', nextAction: 'Link the Google account again in Locations → Google Drive.' },
+);
+
+export const requireConnection = async (
+  ownerUserId: string,
+  accountId: string | null = null,
+): Promise<{ row: GoogleDriveConnectionRow; accessToken: string }> => {
   requireConfiguration();
-  const row = await getConnectionRow(ownerUserId);
+  const row = await getConnectionRow(ownerUserId, accountId);
   if (!row) {
+    if (accountId?.trim()) throw accountNotLinked();
     throw new ProjectStorageProviderError('Connect Google Drive before using it for CardForge projects.', 404, {
       kind: 'not_found',
       nextAction: 'Connect Google Drive in Library → Locations.',

@@ -50,6 +50,7 @@ describe('Google Drive connection status ownership', () => {
     const query = {} as Record<string, ReturnType<typeof vi.fn>>;
     query.select = vi.fn(() => query);
     query.eq = vi.fn(() => query);
+    query.order = vi.fn(() => (query.maybeSingle as unknown as () => Promise<{ data: unknown; error: unknown }>)().then((result: { data: unknown; error: unknown }) => ({ data: result.data ? [result.data] : [], error: result.error })));
     query.maybeSingle = vi.fn(async () => ({
       data: connectionRow({
         root_folder_id: null,
@@ -80,6 +81,7 @@ describe('Google Drive connection status ownership', () => {
     const query = {} as Record<string, ReturnType<typeof vi.fn>>;
     query.select = vi.fn(() => query);
     query.eq = vi.fn(() => query);
+    query.order = vi.fn(() => (query.maybeSingle as unknown as () => Promise<{ data: unknown; error: unknown }>)().then((result: { data: unknown; error: unknown }) => ({ data: result.data ? [result.data] : [], error: result.error })));
     query.maybeSingle = vi.fn(async () => ({ data: connectionRow(), error: null }));
     query.update = vi.fn((payload: Record<string, unknown>) => {
       updates.push(payload);

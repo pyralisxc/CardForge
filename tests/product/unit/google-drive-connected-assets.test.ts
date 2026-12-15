@@ -61,6 +61,8 @@ const createReadQuery = (data: unknown) => {
   };
   query.select.mockReturnValue(query);
   query.eq.mockReturnValue(query);
+  // Linked Google accounts are read as an ordered list; one linked account here.
+  Object.assign(query, { order: vi.fn(() => (query as unknown as { maybeSingle: () => Promise<{ data: unknown; error: unknown }> }).maybeSingle().then((result) => ({ data: result.data ? [result.data] : [], error: result.error }))) });
   return query;
 };
 
@@ -73,6 +75,8 @@ const createUpdateQuery = () => {
   };
   query.update.mockReturnValue(query);
   query.eq.mockReturnValue(query);
+  // Linked Google accounts are read as an ordered list; one linked account here.
+  Object.assign(query, { order: vi.fn(() => (query as unknown as { maybeSingle: () => Promise<{ data: unknown; error: unknown }> }).maybeSingle().then((result) => ({ data: result.data ? [result.data] : [], error: result.error }))) });
   query.select.mockReturnValue(query);
   return query;
 };

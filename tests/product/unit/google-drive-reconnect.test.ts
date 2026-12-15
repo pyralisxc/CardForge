@@ -34,6 +34,7 @@ const installConnectionStore = (existing = existingConnection()) => {
   const query = {} as Record<string, ReturnType<typeof vi.fn>>;
   query.select = vi.fn(() => query);
   query.eq = vi.fn(() => query);
+  query.order = vi.fn(() => (query.maybeSingle as unknown as () => Promise<{ data: unknown; error: unknown }>)().then((result: { data: unknown; error: unknown }) => ({ data: result.data ? [result.data] : [], error: result.error })));
   query.maybeSingle = vi.fn(async () => ({ data: existing, error: null }));
   query.upsert = vi.fn((payload: Record<string, unknown>) => {
     upsertPayload = payload;
@@ -161,20 +162,22 @@ describe('Google Drive reconnect destination safety', () => {
     });
   });
 
-  it('never replaces the link when Google\'s screen picks a different account', async () => {
+  it('links a different Google account as its own link and leaves the existing link as it was', async () => {
     const store = installConnectionStore();
     const fetch = vi.fn()
       .mockResolvedValueOnce(tokenResponse())
       .mockResolvedValueOnce(userInfoResponse('google-user-2'));
     vi.stubGlobal('fetch', fetch);
 
-    await expect(connectGoogleDriveProjectStorage({ ownerUserId: 'user-1', code: 'fresh-code' })).rejects.toMatchObject({
-      status: 409,
-      kind: 'conflict',
-      code: 'google_drive_account_mismatch',
-    });
-    expect(store.query.upsert).not.toHaveBeenCalled();
-    expect(fetch).toHaveBeenCalledTimes(2);
+    await connectGoogleDriveProjectStorage({ ownerUserId: 'user-1', code: 'fresh-code' });
+
+    // One row per Google account: the upsert is keyed by that account, and the new
+    // account starts without the other account's folder.
+    expect(store.query.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({ external_account_id: 'google-user-2', root_folder_id: null }),
+      { onConflict: 'owner_user_id,provider,external_account_id' },
+    );
+    expect(store.getUpsertPayload()).not.toHaveProperty('external_account_id', 'google-user-1');
   });
 
   it('preserves an intentionally empty destination on same-account reconnect', async () => {
