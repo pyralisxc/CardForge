@@ -145,7 +145,7 @@ const readGoogleDriveConnectionRows = async (ownerUserId: string): Promise<Drive
   if (rows.length === 0) {
     throw new PersonalLibraryStoreError('Connect Google Drive before adding files to your personal library.', 404, {
       kind: 'not_found',
-      nextAction: 'Connect Google Drive in Library → Locations.',
+      nextAction: 'Link Google Drive in Library → Locations.',
     });
   }
   return rows;

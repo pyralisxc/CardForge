@@ -85,7 +85,7 @@ export const getWorkLocationCapabilities = ({
   },
   {
     id: 'google-drive', label: 'Google Drive', available: canUseProjectFiles && signedIn && driveConnected,
-    reason: !canUseProjectFiles ? 'Connected project locations are temporarily unavailable for this account.' : !signedIn ? 'Sign in before saving to Google Drive.' : !driveConnected ? 'Connect Google Drive in Locations first.' : null,
+    reason: !canUseProjectFiles ? 'Connected project locations are temporarily unavailable for this account.' : !signedIn ? 'Sign in before saving to Google Drive.' : !driveConnected ? 'Link Google Drive in Locations first.' : null,
     create: canUseProjectFiles && signedIn && driveConnected, read: canUseProjectFiles && signedIn && driveConnected, write: canUseProjectFiles && signedIn && driveConnected,
     remove: canUseProjectFiles && signedIn && driveConnected, revisionSafe: true, serverReachable: true,
   },

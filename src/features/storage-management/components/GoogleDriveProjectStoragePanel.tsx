@@ -33,7 +33,8 @@ import {
   type GoogleDriveDisconnectTarget,
   type GoogleDriveProjectConnectionSummary,
 } from '@/features/project/client/provider-google-drive';
-import { createGoogleDriveConnectHref, GOOGLE_DRIVE_TRUST_LINE } from '@/features/project/client/googleDriveConnect';
+import { createGoogleDriveConnectHref } from '@/features/project/client/googleDriveConnect';
+import { GoogleDriveLinkStep } from '@/features/project/client/locations';
 import { fallBackFromRemovedDriveDefault, pinDriveDefaultToAccount } from '@/features/project/client/defaultWorkLocation';
 import { hydrateProjectLibraryWorkspaceForScope, useProjectLibraryWorkspace } from '@/features/project/client/libraryWorkspace';
 import { type ProjectPersistenceScope } from '@/features/project/client/persistence-workspace';
@@ -53,9 +54,9 @@ type PanelProps = {
  * panel it always was.
  */
 export function GoogleDriveProjectStoragePanel(props: PanelProps) {
-  const router = useRouter();
   const returnTo = useSafeCurrentReturnPath('/account?section=library&tool=locations');
   const [connections, setConnections] = useState<GoogleDriveProjectConnectionSummary[] | null>(null);
+  const [addingAccount, setAddingAccount] = useState(false);
   const reload = useCallback(() => {
     if (!props.isSignedIn) { setConnections(null); return; }
     void loadGoogleDriveConnections().then((loaded) => {
@@ -81,13 +82,18 @@ export function GoogleDriveProjectStoragePanel(props: PanelProps) {
         />
       )) : <GoogleDriveAccountPanel key="single" {...props} onConnectionsChanged={reload} />}
       {props.isSignedIn && linked.length > 0 ? (
-        <div className="flex flex-wrap items-center gap-3">
-          <Button type="button" size="sm" variant="outline" disabled={!props.canUseProjectFiles}
-            onClick={() => router.push(createGoogleDriveConnectHref({ returnTo, add: true }))}>
+        addingAccount ? (
+          <GoogleDriveLinkStep
+            lead="Link another Google account. Google asks which one, and accounts already linked stay as they are."
+            continueHref={createGoogleDriveConnectHref({ returnTo, add: true })}
+            enabled={props.canUseProjectFiles}
+            onNotNow={() => setAddingAccount(false)}
+          />
+        ) : (
+          <Button type="button" size="sm" variant="outline" disabled={!props.canUseProjectFiles} onClick={() => setAddingAccount(true)}>
             <Link2 className="mr-2 h-4 w-4" /> Add another Google account
           </Button>
-          <span className="text-xs text-[var(--cf-text-muted)]">Google asks which account to link. Accounts already linked stay as they are.</span>
-        </div>
+        )
       ) : null}
     </div>
   );
@@ -433,16 +439,11 @@ function GoogleDriveAccountPanel({
           </div>
         ) : !connection.connected ? (
           <div className="mt-4 border border-[var(--cf-border-subtle)] bg-[var(--cf-surface)] p-3">
-            <p className="text-sm text-[var(--cf-text-muted)]">{GOOGLE_DRIVE_TRUST_LINE}</p>
-            <Button
-              type="button"
-              className="mt-3"
-              size="sm"
-              disabled={!disconnectCheckReady || !canUseProjectFiles || Boolean(disconnectNotice)}
-              onClick={() => router.push(createGoogleDriveConnectHref({ returnTo }))}
-            >
-              <Link2 className="mr-2 h-4 w-4" /> Connect Google Drive
-            </Button>
+            <GoogleDriveLinkStep
+              lead="Link your Google Drive so your Sets can save there."
+              continueHref={createGoogleDriveConnectHref({ returnTo })}
+              enabled={disconnectCheckReady && canUseProjectFiles && !disconnectNotice}
+            />
             {!canUseProjectFiles ? <p className="mt-2 text-xs text-[var(--cf-text-subtle)]">Portable and connected project storage are temporarily unavailable. Refresh and try again.</p> : null}
           </div>
         ) : (

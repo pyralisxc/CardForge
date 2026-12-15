@@ -11,6 +11,7 @@ import {
   createSiteContentMap,
   getCachedAllSiteContentBlocks,
 } from '@/features/public-site/server';
+import { DRIVE_OPEN_SIGN_IN_LINE, isDriveOpenReturnPath } from '@/features/project/server';
 import { createPageMetadata } from '@/shared/siteMetadata';
 import { cardforgeClerkAuthPageAppearance } from '@/features/account/client/appearance';
 
@@ -47,6 +48,8 @@ export default async function SignInPage({
 
   const params = await searchParams;
   const fallbackRedirectUrl = getSafeLocalReturnPath(params.redirect_url);
+  // Arriving from Drive's "Open with": say why, and hide guest, which can't open a Drive file.
+  const openingDriveFile = isDriveOpenReturnPath(fallbackRedirectUrl);
   // Sign-in must stay usable when Owner copy cannot be read, so fall back to the compiled defaults.
   const content = createSiteContentMap(await getCachedAllSiteContentBlocks().catch((error: unknown) => {
     unstable_rethrow(error);
@@ -66,6 +69,7 @@ export default async function SignInPage({
         <div>
           <h1 data-site-content-slug="auth.sign-in.heading" className="font-[var(--font-cardforge-spectral)] text-3xl font-semibold text-[var(--cf-text-strong)]">{content['auth.sign-in.heading']}</h1>
           <p data-site-content-slug="auth.sign-in.body" className="mt-2 text-sm leading-6 text-[var(--cf-text-muted)]">{content['auth.sign-in.body']}</p>
+          {openingDriveFile ? <p className="mt-2 text-sm font-semibold leading-6 text-[var(--cf-text)]">{DRIVE_OPEN_SIGN_IN_LINE}</p> : null}
         </div>
         <SignIn
           appearance={cardforgeClerkAuthPageAppearance}
@@ -73,7 +77,7 @@ export default async function SignInPage({
           signUpFallbackRedirectUrl={fallbackRedirectUrl}
           signUpUrl={createAuthRouteHref('/sign-up', fallbackRedirectUrl)}
         />
-        <Link data-site-content-slug="auth.sign-in.guest-action" href="/account" prefetch={false} className="inline-flex min-h-11 items-center border border-[var(--cf-border-strong)] px-5 font-bold text-[var(--cf-accent-text)] hover:border-[var(--cf-accent)]">{content['auth.sign-in.guest-action']}</Link>
+        {openingDriveFile ? null : <Link data-site-content-slug="auth.sign-in.guest-action" href="/account" prefetch={false} className="inline-flex min-h-11 items-center border border-[var(--cf-border-strong)] px-5 font-bold text-[var(--cf-accent-text)] hover:border-[var(--cf-accent)]">{content['auth.sign-in.guest-action']}</Link>}
       </div>
     </main>
   );

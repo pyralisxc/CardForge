@@ -336,7 +336,7 @@ export function ProjectWorkLocationDialog({
           ? `${target.name} was verified at ${capabilities.find((capability) => capability.id === destination)?.label} before the source copy was removed.`
           : saveLinkedLocation
           ? `${target.name} was saved to ${capabilities.find((capability) => capability.id === destination)?.label}.`
-          : `${target.name} is now available at ${capabilities.find((capability) => capability.id === destination)?.label}.`,
+          : `${target.name} is now available in ${capabilities.find((capability) => capability.id === destination)?.label}.`,
       });
       onChanged?.();
       onOpenChange(false);

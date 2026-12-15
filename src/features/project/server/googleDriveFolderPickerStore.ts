@@ -74,7 +74,7 @@ const getPickerConnection = async (ownerUserId: string, accountId: string | null
     }
     throw new ProjectStorageProviderError('Connect Google Drive before choosing a project folder.', 404, {
       kind: 'not_found',
-      nextAction: 'Connect Google Drive in Library → Locations.',
+      nextAction: 'Link Google Drive in Library → Locations.',
     });
   }
   return row;

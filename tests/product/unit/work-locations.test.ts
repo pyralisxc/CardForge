@@ -27,7 +27,7 @@ describe('work location policy', () => {
   it('does not pretend an unconnected provider is writable', () => {
     const capabilities = getWorkLocationCapabilities({ signedIn: true, canUseProjectFiles: true, driveConnected: false, localFolderSupported: false });
     expect(canTransferWork({ source: 'device', destination: 'google-drive', capabilities })).toBe(false);
-    expect(capabilities.find((capability) => capability.id === 'google-drive')?.reason).toContain('Connect Google Drive');
+    expect(capabilities.find((capability) => capability.id === 'google-drive')?.reason).toContain('Link Google Drive');
   });
 
   it('keeps portable and provider locations visible but unavailable when the account capability is unavailable', () => {

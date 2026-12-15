@@ -8,6 +8,8 @@ export type {
 export { LinkedFolderSave } from '../components/LinkedFolderSave';
 export { SelectedDriveFileActions } from '../components/SelectedDriveFileActions';
 export { GoogleDriveConnectFollowUp } from '../components/GoogleDriveConnectFollowUp';
+export { GoogleDriveLinkStep } from '../components/GoogleDriveLinkStep';
+export { GoogleDriveOpenLinkStep } from '../components/GoogleDriveOpenLinkStep';
 export { exportCardProjectPackage } from './cardPackageExport';
 export {
   canMoveWork,

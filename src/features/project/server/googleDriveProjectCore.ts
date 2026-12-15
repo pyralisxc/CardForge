@@ -510,7 +510,7 @@ export const requireConnection = async (
     if (accountId?.trim()) throw accountNotLinked();
     throw new ProjectStorageProviderError('Connect Google Drive before using it for CardForge projects.', 404, {
       kind: 'not_found',
-      nextAction: 'Connect Google Drive in Library → Locations.',
+      nextAction: 'Link Google Drive in Library → Locations.',
     });
   }
   assertGoogleDriveLeastPrivilege(row.granted_scopes);
