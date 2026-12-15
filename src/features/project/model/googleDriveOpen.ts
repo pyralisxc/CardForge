@@ -18,3 +18,13 @@ export const readDriveOpenState = (raw: string | null): DriveOpenState | null =>
     return null;
   }
 };
+
+/** Where Drive's "Open with CardForge" lands; a sign-in that returns here is opening a Drive file. */
+export const DRIVE_OPEN_PATH = '/api/project-sources/google-drive/open';
+
+export const isDriveOpenReturnPath = (path: string | null | undefined): boolean => (
+  typeof path === 'string' && (path === DRIVE_OPEN_PATH || path.startsWith(`${DRIVE_OPEN_PATH}?`))
+);
+
+/** Said on sign-in and sign-up when someone arrives from Drive's "Open with". */
+export const DRIVE_OPEN_SIGN_IN_LINE = 'Sign in or create a free account to open your file from Google Drive.';

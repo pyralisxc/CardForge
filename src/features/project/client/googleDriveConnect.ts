@@ -37,6 +37,24 @@ export const readSignedInGoogleEmail = (): string | null => {
   return getGoogleSignInEmail(clerk?.user);
 };
 
+type ClerkBrowserSignOut = (options?: { redirectUrl?: string }) => Promise<unknown>;
+
+const readClerkBrowser = (): { signOut?: ClerkBrowserSignOut } | null => (
+  typeof window === 'undefined' ? null : (window as { Clerk?: { signOut?: ClerkBrowserSignOut } }).Clerk ?? null
+);
+
+/**
+ * Signs out of CardForge, then signs in again and returns to `returnTo` (for
+ * "use another CardForge account"). False when sign-in hasn't loaded yet, so
+ * nothing happened and the caller can say so.
+ */
+export const switchCardforgeAccount = (returnTo: string): boolean => {
+  const clerk = readClerkBrowser();
+  if (!clerk?.signOut) return false;
+  void clerk.signOut({ redirectUrl: `/sign-in?${new URLSearchParams({ redirect_url: returnTo }).toString()}` });
+  return true;
+};
+
 /** The current page without a previous Drive result, so returning from Google lands where the person was. */
 export const getCurrentReturnPath = (): string => {
   if (typeof window === 'undefined') return '/account';

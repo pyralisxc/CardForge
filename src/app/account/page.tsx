@@ -28,7 +28,7 @@ import {
   getMcpAllowances,
 } from '@/features/mcp-usage/server';
 import { AccountProjectWorkspaceBoundary } from '@/features/project/client';
-import { createProjectPersistenceScope } from '@/features/project/server';
+import { createProjectPersistenceScope, readDriveOpenState } from '@/features/project/server';
 import { SiteContentProvider } from '@/features/public-site/client';
 import {
   createSiteContentMap,
@@ -43,7 +43,7 @@ import {
   LocalProjectFolderPanel,
   UnifiedAccountLibrary,
 } from '@/features/storage-management/client';
-import { GoogleDriveConnectFollowUp } from '@/features/project/client/locations';
+import { GoogleDriveConnectFollowUp, GoogleDriveOpenLinkStep } from '@/features/project/client/locations';
 import { createPageMetadata } from '@/shared/siteMetadata';
 import { AccountProfileEnvironment } from './_components/AccountProfileEnvironment';
 
@@ -57,7 +57,7 @@ export const metadata: Metadata = createPageMetadata({
 export default async function AccountPage({
   searchParams,
 }: {
-  searchParams: Promise<{ artifact?: string; checkout?: string; document?: string; outputRef?: string; focus?: string; intent?: string; storage?: string; message?: string; returnContext?: string; returnTo?: string; revision?: string; section?: string; utility?: string; ownerWorkspace?: string; meta?: string; tool?: string }>;
+  searchParams: Promise<{ artifact?: string; checkout?: string; document?: string; outputRef?: string; focus?: string; intent?: string; storage?: string; message?: string; driveLink?: string; driveLinkReason?: string; returnContext?: string; returnTo?: string; revision?: string; section?: string; utility?: string; ownerWorkspace?: string; meta?: string; tool?: string }>;
 }) {
   const params = await searchParams;
   const initialFocusedWorkId = typeof params.focus === 'string' && params.focus.length <= 256
@@ -77,6 +77,10 @@ export default async function AccountPage({
     : null;
   const checkoutStatus = params.checkout === 'success' || params.checkout === 'cancelled'
     ? params.checkout
+    : null;
+  // Drive's "Open with" from a Google account that isn't linked: the Desk asks before Google's screen.
+  const driveOpenLink = params.driveLink && readDriveOpenState(params.driveLink)
+    ? { rawState: params.driveLink, reason: params.driveLinkReason === 'reconnect' ? 'reconnect' as const : 'link' as const }
     : null;
   const storageStatus = params.storage === 'google-drive-connected' || params.storage === 'google-drive-error' || params.storage === 'google-drive-cancelled'
     ? params.storage
@@ -130,6 +134,9 @@ export default async function AccountPage({
     ? applyProductAccessPricePresentation(basePlans, productAccessPrices)
     : basePlans;
   const { entitlement, unavailable: entitlementUnavailable } = entitlementResult;
+  const driveOpenAccountLabel = driveOpenLink
+    ? identity.user?.email ?? ([identity.user?.firstName, identity.user?.lastName].filter(Boolean).join(' ') || null)
+    : null;
   const authConfigured = entitlement.authConfigured;
   const persistenceScope = createProjectPersistenceScope({
     authConfigured,
@@ -217,6 +224,7 @@ export default async function AccountPage({
           <WorkspaceUpdatesBoundary scope={persistenceScope}>
           <GoogleDrivePreviewWarmupBoundary enabled={entitlement.isSignedIn}>
             {storageStatus !== null && entitlement.isSignedIn ? <GoogleDriveConnectFollowUp announceResult={activeSection === 'desk'} /> : null}
+            {driveOpenLink && entitlement.isSignedIn ? <GoogleDriveOpenLinkStep rawState={driveOpenLink.rawState} reason={driveOpenLink.reason} accountLabel={driveOpenAccountLabel} /> : null}
             {/* Desk, Library and Profile are siblings: switching slides across
                 (a crossfade on the motion tokens) while the zone rail stays put. */}
             <ViewTransition key={activeSection} enter="cf-zone-across" exit="cf-zone-across" default="none">

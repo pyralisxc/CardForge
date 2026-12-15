@@ -11,9 +11,9 @@ import {
   createGoogleDriveConnectHref,
   createSignInHref,
   readSignedInGoogleEmail,
-  GOOGLE_DRIVE_TRUST_LINE,
 } from '../client/googleDriveConnect';
 import { GOOGLE_DRIVE_ROOT_FOLDER_NAME } from '../model/googleDriveProject';
+import { GoogleDriveLinkStep } from './GoogleDriveLinkStep';
 import styles from './ProjectWorkLocationDialog.module.css';
 
 export interface GoogleDriveSaveOfferProps {
@@ -93,16 +93,21 @@ function SignedInGoogleDriveSaveOffer({ driveLinked, driveNeedsReconnect, linked
     );
   }
 
+  if (confirming) {
+    return (
+      <GoogleDriveLinkStep
+        className={styles.driveOffer}
+        lead={googleEmail ? `Save to Google Drive as ${googleEmail}.` : 'Save to your Google Drive.'}
+        continueHref={createGoogleDriveConnectHref({ hint: googleEmail })}
+        onNotNow={() => setConfirming(false)}
+      />
+    );
+  }
+
   return (
     <div className={styles.driveOffer}>
       <span>{googleEmail ? `Save to Google Drive as ${googleEmail}.` : 'Save to your Google Drive.'}</span>
-      {confirming ? <>
-        <span className={styles.driveTrustLine}>{GOOGLE_DRIVE_TRUST_LINE}</span>
-        <div className={styles.driveOfferActions}>
-          <Button asChild size="sm"><a href={createGoogleDriveConnectHref({ hint: googleEmail })}>Continue with Google</a></Button>
-          <Button type="button" size="sm" variant="ghost" onClick={() => setConfirming(false)}>Not now</Button>
-        </div>
-      </> : <Button type="button" size="sm" onClick={() => setConfirming(true)}>Use Google Drive</Button>}
+      <Button type="button" size="sm" onClick={() => setConfirming(true)}>Use Google Drive</Button>
     </div>
   );
 }

@@ -52,7 +52,8 @@ export async function GET(request: Request) {
       ...library,
       connection: {
         ...library.connection,
-        statusNote: `Project folder: “${folder.name}”. ${folderHealth}`,
+        // The folder name is shown from selectedFolder; the note says only how the folder is.
+        statusNote: folderHealth,
       },
       selectedFolder: folder,
     });

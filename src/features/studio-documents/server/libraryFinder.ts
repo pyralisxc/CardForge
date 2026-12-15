@@ -270,6 +270,6 @@ export const notConnectedDriveReport = (configured: boolean): LibrarySourceRepor
   scope: SOURCE_SCOPES.drive,
   count: 0,
   nextAction: configured
-    ? 'Connect Google Drive in Library > Locations, then search again.'
+    ? 'Link Google Drive in Library > Locations, then search again.'
     : 'Google Drive storage is not configured for this CardForge deployment yet.',
 });
