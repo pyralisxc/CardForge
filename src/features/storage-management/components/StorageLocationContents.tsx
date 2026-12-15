@@ -10,7 +10,7 @@ import { SetTrashDialog } from './SetTrashDialog';
 import { WorkLocationDialog } from './WorkLocationDialog';
 
 type Projection = ReturnType<typeof useAccountLibraryProjection>;
-type LocationProjection = Pick<Projection, 'items' | 'refresh' | 'driveConnection' | 'localFolderSupported' | 'selectedLocalFolder'> & {
+type LocationProjection = Pick<Projection, 'items' | 'refresh' | 'driveConnection' | 'driveAccounts' | 'localFolderSupported' | 'selectedLocalFolder'> & {
   sourceStatuses: Array<{ id: string; phase: string; failure: { message: string } | null }>;
 };
 interface StorageLocationContextValue {
@@ -64,8 +64,14 @@ export function StorageLocationContents({ source }: { source: 'device' | 'google
     : [sourceStatus, assetStatus].some((entry) => entry?.phase === 'loading') ? 'Loading this location…'
     : problem ? problem.failure?.message ?? 'This location needs attention. The list may be incomplete.'
     : source === 'google-drive' && !projection.driveConnection?.connected ? 'Connect Google Drive to see its projects.' : null;
+  // With several Google accounts linked, each Set names its account, and each account its folder.
+  const driveAccounts = source === 'google-drive' && (projection.driveAccounts?.length ?? 0) > 1 ? projection.driveAccounts ?? [] : [];
+  const driveAccountEmail = (accountId: string | undefined) => driveAccounts.find((entry) => entry.connection.accountId === accountId)?.connection.displayName ?? null;
   return <section className="mt-5 space-y-2" aria-label={source === 'device' ? 'Browser storage contents' : 'Google Drive project folder contents'}>
-    <h4 className="font-semibold">{source === 'device' ? 'In browser storage' : 'In the selected project folder'}</h4>
+    <h4 className="font-semibold">{source === 'device' ? 'In browser storage' : driveAccounts.length ? 'In your linked Google Drive folders' : 'In the selected project folder'}</h4>
+    {driveAccounts.length ? <ul className="space-y-1 text-xs" aria-label="Linked Google accounts">{driveAccounts.map((entry) => <li key={entry.connection.accountId ?? entry.connection.displayName}>
+      <span className="font-medium">{entry.connection.displayName ?? 'Google account'}</span>{entry.error ? ` · ${entry.error}` : entry.selectedFolder ? ` · Sets folder: ${entry.selectedFolder.name}` : ' · No Sets folder chosen yet'}
+    </li>)}</ul> : null}
     {source === 'google-drive' ? <p className="text-xs">CardForge shows the project files this connection can access. Google Drive owns the folder and its full path.</p> : null}
     {statusText ? <p role="status" className="text-sm">{statusText}</p> : null}
     {!statusText && !items.length ? <p className="text-sm">No {source === 'device' ? 'device work' : 'accessible projects'} found.</p> : null}
@@ -79,7 +85,7 @@ export function StorageLocationContents({ source }: { source: 'device' | 'google
       const canDelete = isSet && (source === 'device' ? Boolean(item.references.localSetId) : Boolean(item.references.driveFileId));
       const canSave = Boolean(item.references.localSetId && canUseProjectFiles && (item.references.driveFileId || item.references.localFolderCopy));
       return <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 border border-[var(--cf-border-subtle)] p-3">
-        <div className="min-w-0"><p className="break-words font-medium">{name}</p><p className="text-xs text-[var(--cf-text-muted)]">{item.kind === 'set' ? 'Set' : item.kind === 'template' ? 'Template' : 'Asset'}{source === 'google-drive' ? ' · Google Drive' : ' · Browser storage'}</p></div>
+        <div className="min-w-0"><p className="break-words font-medium">{name}</p><p className="text-xs text-[var(--cf-text-muted)]">{item.kind === 'set' ? 'Set' : item.kind === 'template' ? 'Template' : 'Asset'}{source === 'google-drive' ? ` · Google Drive${driveAccountEmail(item.references.driveAccountId) ? ` (${driveAccountEmail(item.references.driveAccountId)})` : ''}` : ' · Browser storage'}</p></div>
         <div className="flex flex-wrap gap-2">{canSave ? <Button type="button" size="sm" variant="outline" aria-label={`Save ${item.name}`} disabled={!sourceReady} onClick={() => setMoveSelection({ item, mode: 'save', folder: null })}>Save</Button> : null}{canMove ? <Button type="button" size="sm" variant="outline" aria-label={`Move ${item.name}`} disabled={!sourceReady} onClick={() => { const connection = projection.driveConnection; setMoveSelection({ item, mode: 'move', accountId: connection?.accountId ?? undefined, folderId: connection?.rootFolderId ?? undefined, folder: folderReady ? folder : null }); }}>Move</Button> : null}{canDelete ? <Button type="button" size="sm" variant="outline" aria-label={`Delete ${name} from ${source === 'device' ? 'browser storage' : 'Google Drive'}`} disabled={!sourceReady || (source === 'google-drive' && (!isSignedIn || !canUseProjectFiles))} onClick={() => setTrashItem(item)}>Delete</Button> : null}</div>
         {!canMove && !canDelete ? <p className="w-full text-xs text-[var(--cf-text-muted)]">Move and Delete are not available here for this item.</p> : source === 'google-drive' ? <p className="w-full text-xs text-[var(--cf-text-muted)]">Moving a Drive original is not available; Delete uses Google Drive Trash.</p> : !canMove ? <p className="w-full text-xs text-[var(--cf-text-muted)]">Connect Drive or select a writable folder to move this Set from browser storage.</p> : null}
       </div>;

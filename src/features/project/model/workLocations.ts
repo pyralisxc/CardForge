@@ -3,6 +3,39 @@ export type WorkLocationId = typeof WORK_LOCATION_IDS[number];
 
 export const DEFAULT_WORK_LOCATION_PREFERENCE = 'default-work-location';
 
+/**
+ * The saved default. Drive names the Google account and its email when several
+ * can be linked; a bare 'google-drive' (saved before that) means the first-linked
+ * account.
+ */
+export interface DefaultWorkLocation {
+  id: WorkLocationId;
+  driveAccountId: string | null;
+  driveAccountEmail: string | null;
+}
+
+export const readDefaultWorkLocationPreference = (value: unknown): DefaultWorkLocation | null => {
+  const id = WORK_LOCATION_IDS.find((candidate) => candidate === value);
+  if (id) return { id, driveAccountId: null, driveAccountEmail: null };
+  if (!value || typeof value !== 'object' || (value as { location?: unknown }).location !== 'google-drive') return null;
+  const accountId = (value as { accountId?: unknown }).accountId;
+  const email = (value as { email?: unknown }).email;
+  return {
+    id: 'google-drive',
+    driveAccountId: typeof accountId === 'string' && accountId.trim() ? accountId.trim() : null,
+    driveAccountEmail: typeof email === 'string' && email.includes('@') ? email : null,
+  };
+};
+
+export const toDefaultWorkLocationPreference = (
+  id: WorkLocationId,
+  drive: { accountId?: string | null; email?: string | null } = {},
+): WorkLocationId | { location: 'google-drive'; accountId: string; email: string | null } => (
+  id === 'google-drive' && drive.accountId
+    ? { location: 'google-drive', accountId: drive.accountId, email: drive.email ?? null }
+    : id
+);
+
 interface DriveConnectionLike {
   connected: boolean;
   rootFolderId: string | null;
@@ -68,7 +101,7 @@ export const normalizeDefaultWorkLocation = (
   value: unknown,
   capabilities: readonly WorkLocationCapability[],
 ): WorkLocationId => {
-  const requested = WORK_LOCATION_IDS.find((id) => id === value);
+  const requested = readDefaultWorkLocationPreference(value)?.id;
   if (requested && capabilities.some((capability) => capability.id === requested && capability.available && capability.create)) return requested;
   return capabilities.find((capability) => capability.available && capability.create)?.id ?? 'device';
 };

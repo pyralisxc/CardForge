@@ -26,8 +26,9 @@ const TOP_PLACES: Array<Place & { icon: typeof HardDrive }> = [
   { parent: 'drives', name: 'Shared drives', icon: HardDrive },
 ];
 
-const loadPage = async ({ parent, cursor, mimeTypes, search }: { parent: string; cursor: string | null; mimeTypes: readonly string[]; search: string }) => {
+const loadPage = async ({ parent, cursor, mimeTypes, search, accountId }: { parent: string; cursor: string | null; mimeTypes: readonly string[]; search: string; accountId?: string | null }) => {
   const params = new URLSearchParams({ parent });
+  if (accountId) params.set('account', accountId);
   if (cursor) params.set('cursor', cursor);
   if (search) params.set('search', search);
   for (const mimeType of mimeTypes) params.append('mime', mimeType);
@@ -73,7 +74,7 @@ export function GoogleDriveBrowserDialog({
     setLoading(true);
     setError(null);
     try {
-      const page = await loadPage({ parent: current.parent, cursor: append, mimeTypes: fileMimeTypes, search });
+      const page = await loadPage({ parent: current.parent, cursor: append, mimeTypes: fileMimeTypes, search, accountId: request.accountId });
       if (ticket !== generation.current) return;
       setItems((previous) => append ? [...previous, ...page.items] : page.items);
       setCursor(page.nextCursor);
@@ -82,7 +83,7 @@ export function GoogleDriveBrowserDialog({
     } finally {
       if (ticket === generation.current) setLoading(false);
     }
-  }, [current.parent, fileMimeTypes, search]);
+  }, [current.parent, fileMimeTypes, search, request.accountId]);
 
   useEffect(() => { void fetchPage(null); }, [fetchPage]);
 

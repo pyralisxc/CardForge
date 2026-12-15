@@ -21,6 +21,7 @@ const MAX_PROJECT_FOLDER_NAME_LENGTH = 120;
 
 type PickerConnectionRow = {
   id: string;
+  external_account_id: string;
   refresh_token_ciphertext: string;
   refresh_token_iv: string;
   refresh_token_auth_tag: string;
@@ -39,7 +40,7 @@ type GoogleDriveFolderMetadata = {
   capabilities?: { canAddChildren?: boolean };
 };
 
-const PICKER_CONNECTION_COLUMNS = 'id,refresh_token_ciphertext,refresh_token_iv,refresh_token_auth_tag,granted_scopes,root_folder_id,root_folder_resource_key';
+const PICKER_CONNECTION_COLUMNS = 'id,external_account_id,refresh_token_ciphertext,refresh_token_iv,refresh_token_auth_tag,granted_scopes,root_folder_id,root_folder_resource_key';
 
 const requireStore = () => {
   const database = getSupabaseServerClient();
@@ -49,24 +50,34 @@ const requireStore = () => {
   return database;
 };
 
-const getPickerConnection = async (ownerUserId: string): Promise<PickerConnectionRow> => {
+/** The link for one Google account, or the primary (oldest) link when none is named. */
+const getPickerConnection = async (ownerUserId: string, accountId: string | null = null): Promise<PickerConnectionRow> => {
   const { data, error } = await requireStore()
     .from('cardforge_project_storage_connections')
     .select(PICKER_CONNECTION_COLUMNS)
     .eq('owner_user_id', ownerUserId)
     .eq('provider', GOOGLE_DRIVE_PROJECT_PROVIDER)
-    .maybeSingle();
+    .order('created_at', { ascending: true });
   if (error) {
     console.error('Unable to load Google Drive connection for Picker:', error);
     throw new ProjectStorageProviderError('Unable to load the Google Drive connection.', 503, { kind: 'unavailable' });
   }
-  if (!data) {
+  const rows = Array.isArray(data) ? data as unknown as PickerConnectionRow[] : [];
+  const wanted = accountId?.trim() ?? '';
+  const row = wanted ? rows.find((candidate) => candidate.external_account_id === wanted) : rows[0];
+  if (!row) {
+    if (wanted) {
+      throw new ProjectStorageProviderError('That Google account is no longer linked to CardForge. Link it again in Locations → Google Drive.', 409, {
+        kind: 'conflict',
+        code: 'google_drive_account_not_linked',
+      });
+    }
     throw new ProjectStorageProviderError('Connect Google Drive before choosing a project folder.', 404, {
       kind: 'not_found',
       nextAction: 'Connect Google Drive in Library → Locations.',
     });
   }
-  return data as unknown as PickerConnectionRow;
+  return row;
 };
 
 const refreshPickerAccessToken = async (row: PickerConnectionRow): Promise<string> => {
@@ -237,8 +248,9 @@ const persistFolder = async ({
 
 export const getGoogleDrivePickerConfiguration = async (
   ownerUserId: string,
+  accountId: string | null = null,
 ): Promise<GoogleDrivePickerConfiguration> => {
-  const row = await getPickerConnection(ownerUserId);
+  const row = await getPickerConnection(ownerUserId, accountId);
   if (getGoogleDriveAccessLevel(row.granted_scopes, getGoogleDriveScopePolicy()) === 'full') {
     // Google's Picker needs a browser-held access token. A full-Drive token
     // never leaves the server; full links browse through CardForge instead.
@@ -259,8 +271,9 @@ export const getGoogleDrivePickerConfiguration = async (
 
 export const getGoogleDriveSelectedProjectFolder = async (
   ownerUserId: string,
+  accountId: string | null = null,
 ): Promise<GoogleDriveFolderSelection | null> => {
-  const row = await getPickerConnection(ownerUserId);
+  const row = await getPickerConnection(ownerUserId, accountId);
   if (!row.root_folder_id) return null;
   if (!isGoogleDriveFileId(row.root_folder_id)) {
     throw new ProjectStorageProviderError('The selected Google Drive project folder id is invalid.', 409, { kind: 'conflict' });
@@ -275,10 +288,12 @@ export const getGoogleDriveSelectedProjectFolder = async (
 
 export const selectGoogleDriveProjectFolder = async ({
   ownerUserId,
+  accountId = null,
   folderId,
   resourceKey = null,
 }: {
   ownerUserId: string;
+  accountId?: string | null;
   folderId: string;
   resourceKey?: string | null;
 }): Promise<GoogleDriveFolderSelection> => {
@@ -286,7 +301,7 @@ export const selectGoogleDriveProjectFolder = async ({
     throw new ProjectStorageProviderError('The selected Google Drive folder id is invalid.', 400, { kind: 'invalid' });
   }
   const normalizedResourceKey = normalizeResourceKey(resourceKey);
-  const row = await getPickerConnection(ownerUserId);
+  const row = await getPickerConnection(ownerUserId, accountId);
   const accessToken = await refreshPickerAccessToken(row);
   const folder = await readDriveFolder({
     accessToken,
@@ -298,16 +313,18 @@ export const selectGoogleDriveProjectFolder = async ({
 
 export const createGoogleDriveProjectFolder = async ({
   ownerUserId,
+  accountId = null,
   name,
 }: {
   ownerUserId: string;
+  accountId?: string | null;
   name: string;
 }): Promise<GoogleDriveFolderSelection> => {
   const normalizedName = name.trim();
   if (!normalizedName || normalizedName.length > MAX_PROJECT_FOLDER_NAME_LENGTH || /[\u0000-\u001f\u007f]/u.test(normalizedName)) {
     throw new ProjectStorageProviderError(`Folder name must be between 1 and ${MAX_PROJECT_FOLDER_NAME_LENGTH} visible characters.`, 400, { kind: 'invalid' });
   }
-  const row = await getPickerConnection(ownerUserId);
+  const row = await getPickerConnection(ownerUserId, accountId);
   const accessToken = await refreshPickerAccessToken(row);
   const url = new URL(`${GOOGLE_DRIVE_API}/files`);
   url.searchParams.set('fields', 'id,name,mimeType,driveId,resourceKey,capabilities(canAddChildren)');

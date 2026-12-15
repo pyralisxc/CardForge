@@ -132,7 +132,32 @@ export interface GoogleDriveProjectSummary {
   driveId?: string | null;
   resourceKey?: string | null;
   capabilities?: GoogleDriveProjectCapabilities;
+  /** True when the Google account this summary was read through owns the file. */
+  ownedByMe?: boolean;
 }
+
+const driveProjectAccessRank = (project: GoogleDriveProjectSummary): number => {
+  const canEdit = project.capabilities ? project.capabilities.canEdit && project.capabilities.canModifyContent : true;
+  if (canEdit && project.ownedByMe) return 3;
+  if (canEdit) return 2;
+  return 1;
+};
+
+/**
+ * One Set per Drive file: when two linked Google accounts reach the same file,
+ * keep the summary read through the account with the best access (owner with
+ * edit access first, then edit access, then read). Newest first.
+ */
+export const mergeGoogleDriveProjectLists = (lists: readonly (readonly GoogleDriveProjectSummary[])[]): GoogleDriveProjectSummary[] => {
+  const byFile = new Map<string, GoogleDriveProjectSummary>();
+  for (const list of lists) {
+    for (const project of list) {
+      const previous = byFile.get(project.fileId);
+      if (!previous || driveProjectAccessRank(project) > driveProjectAccessRank(previous)) byFile.set(project.fileId, project);
+    }
+  }
+  return [...byFile.values()].sort((left, right) => Date.parse(right.modifiedAt) - Date.parse(left.modifiedAt));
+};
 
 export interface GoogleDriveFolderSelection {
   id: string;
@@ -149,6 +174,16 @@ export interface GoogleDriveProjectListResult {
   selectedFolder?: GoogleDriveFolderSelection | null;
   /** Native Drive cursor. Clients may follow it until no page remains. */
   nextPageToken?: string | null;
+  /** With several linked Google accounts: each account's link, folder and any read failure, primary first. */
+  accounts?: GoogleDriveLinkedAccountState[];
+  /** Set on a first page when several Google accounts are linked: every linked account, primary first. */
+  linkedAccountIds?: string[];
+}
+
+export interface GoogleDriveLinkedAccountState {
+  connection: GoogleDriveProjectConnectionSummary;
+  selectedFolder: GoogleDriveFolderSelection | null;
+  error?: string;
 }
 
 export interface GoogleDrivePickerConfiguration {

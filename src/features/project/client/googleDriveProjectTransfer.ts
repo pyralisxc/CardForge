@@ -15,6 +15,7 @@ import {
   isGoogleDriveFileId,
   isGoogleDriveProviderRevision,
   createGoogleDriveProviderRevision,
+  mergeGoogleDriveProjectLists,
   type GoogleDriveProjectListResult,
   type GoogleDriveProjectSummary,
   type GoogleDriveUploadCompletion,
@@ -37,6 +38,7 @@ import {
 import type { ProjectDocumentV1 } from '../model/projectDocument';
 import { mapProjectDocumentIdentity, type ProjectDocumentIdentityMap } from '../model/projectDocumentIdentity';
 import { primeProjectBinaryAssetUrls } from './useProjectBinaryAssetUrl';
+import { loadGoogleDriveConnections, withGoogleDriveAccount } from './googleDriveConnect';
 
 const GOOGLE_DRIVE_BINDING_KEY = 'google-drive-project-binding';
 const GOOGLE_DRIVE_WORK_BINDING_KEY = 'google-drive-work-binding';
@@ -66,9 +68,10 @@ export interface GoogleDriveProjectBinding {
   localProjectRevision?: string;
 }
 
-const findOpenDriveBinding = async (fileId: string, accountId: string): Promise<GoogleDriveProjectBinding | null> => {
+// One Set per Drive file: a file reached through two linked Google accounts is still one file.
+const findOpenDriveBinding = async (fileId: string): Promise<GoogleDriveProjectBinding | null> => {
   const bindings = await Promise.all(useProjectStore.getState().cardSets.map((set) => getGoogleDriveWorkBinding(set.id)));
-  return bindings.find((binding) => binding?.fileId === fileId && binding.accountId === accountId) ?? null;
+  return bindings.find((binding) => binding?.fileId === fileId) ?? null;
 };
 
 const getBindingStorageKey = (namespace = getScopedProjectStorageNamespace('project-assets')) => (
@@ -259,6 +262,25 @@ export const getGoogleDriveWorkBinding = async (workId: string, namespace = getS
   validateBinding(await readStructuredBrowserValue<GoogleDriveProjectBinding>(getWorkBindingStorageKey(workId, namespace)))
 );
 
+/**
+ * Stops one Set saving to its Drive file and keeps it as browser work. Used
+ * when the file is in Drive's Trash and the person chooses to keep the Set
+ * here. Nothing in Drive changes; a newer link installed meanwhile is kept.
+ */
+export const detachGoogleDriveWorkBinding = async (
+  workId: string,
+  expected: Pick<GoogleDriveProjectBinding, 'fileId'>,
+): Promise<void> => {
+  const namespace = getScopedProjectStorageNamespace('project-assets');
+  await serializeGoogleDriveWorkCommitment(namespace, workId, async () => {
+    const current = await getGoogleDriveWorkBinding(workId, namespace);
+    assertBindingScope(namespace);
+    if (!current || current.fileId !== expected.fileId) return;
+    await removeDriveAttachment(namespace, (value) => attachmentMatches(value, current));
+    await removeStructuredBrowserValue(getWorkBindingStorageKey(workId, namespace));
+  });
+};
+
 export const getGoogleDriveProjectBinding = async (): Promise<GoogleDriveProjectBinding | null> => {
   const namespace = getScopedProjectStorageNamespace('project-assets');
   const attached = await readStructuredBrowserValue<GoogleDriveProjectBinding | { workId: string }>(getBindingStorageKey(namespace));
@@ -270,8 +292,20 @@ export const getGoogleDriveProjectBinding = async (): Promise<GoogleDriveProject
   return binding;
 };
 
-export const disconnectGoogleDriveProjectBinding = async (): Promise<void> => {
-  await removeDriveAttachment(getScopedProjectStorageNamespace('project-assets'), () => true);
+/**
+ * Detaches the browser from its attached Drive file. With a Google account,
+ * only an attachment to that account is detached; another account's stays.
+ */
+export const disconnectGoogleDriveProjectBinding = async (accountId: string | null = null): Promise<void> => {
+  const namespace = getScopedProjectStorageNamespace('project-assets');
+  if (!accountId) {
+    await removeDriveAttachment(namespace, () => true);
+    return;
+  }
+  const attached = await getGoogleDriveProjectBinding().catch(() => null);
+  assertBindingScope(namespace);
+  if (attached?.accountId && attached.accountId !== accountId) return;
+  await removeDriveAttachment(namespace, () => true);
 };
 
 export const getGoogleDriveProjectSourceDescriptor = async (): Promise<ProjectSourceDescriptor> => {
@@ -286,17 +320,19 @@ export const getGoogleDriveProjectSourceDescriptor = async (): Promise<ProjectSo
   };
 };
 
-export const loadGoogleDriveProjectLibraryFromProvider = async (): Promise<GoogleDriveProjectListResult> => {
+/** One linked Google account's Sets folder; the primary link when no account is named. */
+export const loadGoogleDriveProjectLibraryFromProvider = async (accountId: string | null = null): Promise<GoogleDriveProjectListResult> => {
   const namespace = getScopedProjectStorageNamespace('project-assets');
   let cursor: string | null = null;
   let connection: GoogleDriveProjectListResult['connection'] | null = null;
   let selectedFolder: GoogleDriveProjectListResult['selectedFolder'];
+  let linkedAccountIds: string[] | undefined;
   const projects: GoogleDriveProjectListResult['projects'] = [];
   const seenCursors = new Set<string>();
   do {
     const params = cursor ? `?cursor=${encodeURIComponent(cursor)}` : '';
     const response = await observeProviderBoundaryResponse('google_drive', 'project_list', () => (
-      fetch(`/api/project-sources/google-drive${params}`, { cache: 'no-store' })
+      fetch(withGoogleDriveAccount(`/api/project-sources/google-drive${params}`, accountId), { cache: 'no-store' })
     ));
     if (!response.ok) throw await readApiError(response, 'Unable to load Google Drive projects.');
     const page = await response.json() as GoogleDriveProjectListResult;
@@ -306,6 +342,7 @@ export const loadGoogleDriveProjectLibraryFromProvider = async (): Promise<Googl
     if (page.connection.accountId && page.projects.some((project) => project.accountId !== page.connection.accountId)) {
       throw new ProjectPackageError('Google Drive returned projects from a different connected account. Refresh the selected folder.');
     }
+    linkedAccountIds ??= page.linkedAccountIds;
     connection = page.connection;
     selectedFolder = page.selectedFolder;
     projects.push(...page.projects);
@@ -320,7 +357,60 @@ export const loadGoogleDriveProjectLibraryFromProvider = async (): Promise<Googl
   } while (cursor);
   if (!connection) throw new ProjectPackageError('Google Drive did not return a project-library connection state.');
   assertBindingScope(namespace);
-  return { connection, projects, selectedFolder, nextPageToken: null };
+  return { connection, projects, selectedFolder, nextPageToken: null, ...(linkedAccountIds ? { linkedAccountIds } : {}) };
+};
+
+/**
+ * Every linked Google account's Sets, as one list. A Drive file reachable from
+ * two accounts appears once, through the account that can edit it (owner
+ * first). The primary account's connection and folder stay the top-level ones;
+ * each account's own state is in `accounts`. One account that can't be read
+ * doesn't hide the others' Sets.
+ */
+export const loadGoogleDriveProjectLibraryFromAllAccounts = async (): Promise<GoogleDriveProjectListResult> => {
+  // The primary list's first page names the other linked accounts, if any, so
+  // one linked account costs no extra request.
+  let primaryLibrary: GoogleDriveProjectListResult | null = null;
+  let primaryError: unknown = null;
+  try {
+    primaryLibrary = await loadGoogleDriveProjectLibraryFromProvider(null);
+  } catch (error) {
+    primaryError = error;
+  }
+  if (primaryLibrary && !(primaryLibrary.linkedAccountIds?.length)) return primaryLibrary;
+  const connections = await loadGoogleDriveConnections().catch(() => []);
+  // An unreadable primary must not hide the other accounts' Sets.
+  if (!primaryLibrary && connections.length <= 1) throw primaryError;
+  const primaryConnection = primaryLibrary?.connection ?? connections[0]!;
+  const otherIds = (primaryLibrary?.linkedAccountIds ?? connections.flatMap((item) => item.accountId ? [item.accountId] : []))
+    .filter((id) => id !== primaryConnection.accountId);
+  const others = await Promise.all(otherIds.map(async (accountId) => {
+    const account = connections.find((item) => item.accountId === accountId)
+      ?? { ...primaryConnection, accountId, displayName: null, rootFolderId: null };
+    try {
+      return { account, library: await loadGoogleDriveProjectLibraryFromProvider(accountId) as GoogleDriveProjectListResult | null, error: null as string | null };
+    } catch (error) {
+      return { account, library: null, error: error instanceof Error ? error.message : 'Google Drive could not be read.' };
+    }
+  }));
+  const results = [{
+    account: primaryConnection,
+    library: primaryLibrary,
+    error: primaryLibrary ? null : primaryError instanceof Error ? primaryError.message : 'Google Drive could not be read.',
+  }, ...others];
+  const primary = results[0]!;
+  if (!results.some((result) => result.library)) throw primaryError;
+  return {
+    connection: primary.library?.connection ?? primary.account,
+    selectedFolder: primary.library?.selectedFolder ?? null,
+    projects: mergeGoogleDriveProjectLists(results.map((result) => result.library?.projects ?? [])),
+    nextPageToken: null,
+    accounts: results.map((result) => ({
+      connection: result.library?.connection ?? result.account,
+      selectedFolder: result.library?.selectedFolder ?? null,
+      ...(result.error ? { error: result.error } : {}),
+    })),
+  };
 };
 
 /** Re-read device bindings after a shared provider read; the workspace may have changed while it was in flight. */
@@ -328,17 +418,26 @@ export const attachGoogleDriveWorkBindings = async (library: GoogleDriveProjectL
   const namespace = getScopedProjectStorageNamespace('project-assets');
   const bindings = await Promise.all(useProjectStore.getState().cardSets.map((set) => getGoogleDriveWorkBinding(set.id)));
   assertBindingScope(namespace);
-  return { ...library, projects: library.projects.map((project) => ({
-    ...project,
-    thumbnailLink: project.thumbnailLink ? `/api/project-sources/google-drive/${encodeURIComponent(project.fileId)}/thumbnail` : null,
-    localWorkId: bindings.find((binding) => binding?.fileId === project.fileId
-      && binding.accountId === project.accountId)?.workId ?? undefined,
-  })) };
+  const linkedAccountIds = new Set((library.accounts?.map((account) => account.connection) ?? [library.connection])
+    .flatMap((connection) => connection?.connected && connection.accountId ? [connection.accountId] : []));
+  return { ...library, projects: library.projects.map((project) => {
+    // A Set already open from this file keeps saving through the account it uses, while that account stays linked.
+    const binding = bindings.find((item) => item?.fileId === project.fileId) ?? null;
+    const accountId = binding?.accountId && linkedAccountIds.has(binding.accountId) ? binding.accountId : project.accountId;
+    return {
+      ...project,
+      accountId,
+      thumbnailLink: project.thumbnailLink ? withGoogleDriveAccount(`/api/project-sources/google-drive/${encodeURIComponent(project.fileId)}/thumbnail`, accountId) : null,
+      localWorkId: binding?.workId ?? undefined,
+    };
+  }) };
 };
 
-export const loadGoogleDriveProjectLibrary = async (): Promise<GoogleDriveProjectListResult> => {
+export const loadGoogleDriveProjectLibrary = async (accountId?: string | null): Promise<GoogleDriveProjectListResult> => {
   const namespace = getScopedProjectStorageNamespace('project-assets');
-  const library = await loadGoogleDriveProjectLibraryFromProvider();
+  const library = accountId === undefined
+    ? await loadGoogleDriveProjectLibraryFromAllAccounts()
+    : await loadGoogleDriveProjectLibraryFromProvider(accountId);
   assertBindingScope(namespace);
   return attachGoogleDriveWorkBindings(library);
 };
@@ -348,7 +447,7 @@ export const probeGoogleDriveProject = async (
   binding: Pick<GoogleDriveProjectBinding, 'fileId' | 'accountId'>,
 ): Promise<GoogleDriveProjectSummary> => {
   const response = await observeProviderBoundaryResponse('google_drive', 'project_list', () => (
-    fetch(`/api/project-sources/google-drive/${encodeURIComponent(binding.fileId)}?metadata=1`, { cache: 'no-store' })
+    fetch(withGoogleDriveAccount(`/api/project-sources/google-drive/${encodeURIComponent(binding.fileId)}?metadata=1`, binding.accountId), { cache: 'no-store' })
   ));
   if (!response.ok) throw await readApiError(response, 'Unable to check the Google Drive project.');
   const project = await response.json() as GoogleDriveProjectSummary;
@@ -398,6 +497,7 @@ const prepareUpload = async ({
   workId,
   thumbnail,
   expectedDestination,
+  accountId,
 }: {
   name: string;
   size: number;
@@ -406,6 +506,8 @@ const prepareUpload = async ({
   workId?: string | null;
   thumbnail?: string | null;
   expectedDestination?: { accountId: string; folderId: string };
+  /** For a new file: the linked Google account whose Sets folder receives it. */
+  accountId?: string | null;
 }): Promise<GoogleDriveUploadPrepareResult> => {
   const response = await observeProviderBoundaryResponse('google_drive', 'project_prepare', () => fetch('/api/project-sources/google-drive/prepare', {
     method: 'POST',
@@ -418,7 +520,7 @@ const prepareUpload = async ({
       fileId: binding?.fileId ?? null,
       expectedProviderRevision: binding?.providerRevision ?? null,
       expectedProjectRevision: binding?.projectRevision ?? null,
-      expectedAccountId: expectedDestination?.accountId ?? binding?.accountId ?? null,
+      expectedAccountId: expectedDestination?.accountId ?? binding?.accountId ?? accountId ?? null,
       expectedFolderId: expectedDestination?.folderId ?? null,
       workId: workId ?? null,
     }),
@@ -564,10 +666,12 @@ export const saveCurrentProjectToGoogleDrive = async ({
   name,
   asNew = false,
   renderThumbnail,
+  accountId = null,
 }: {
   name: string;
   asNew?: boolean;
   renderThumbnail?: (document: ProjectDocumentV1) => Promise<string | null>;
+  accountId?: string | null;
 }): Promise<GoogleDriveProjectBinding> => {
   const namespace = getScopedProjectStorageNamespace('project-assets');
   const initial = asNew ? null : await getGoogleDriveProjectBinding();
@@ -597,6 +701,7 @@ export const saveCurrentProjectToGoogleDrive = async ({
         binding: existing,
         workId: null,
         thumbnail,
+        accountId,
       });
       assertBindingScope(namespace);
       const completed = await uploadPackage(plan, blob);
@@ -621,9 +726,11 @@ export const saveCardSetToGoogleDrive = async ({
   expectedDestination,
   expectedLocalProjectRevision,
   signal,
+  accountId = null,
 }: {
   setId: string;
   name: string;
+  accountId?: string | null;
   asNew?: boolean;
   renderThumbnail?: (document: ProjectDocumentV1) => Promise<string | null>;
   expectedBinding?: Pick<GoogleDriveProjectBinding, 'fileId' | 'accountId' | 'providerRevision' | 'projectRevision'> | null;
@@ -676,6 +783,7 @@ export const saveCardSetToGoogleDrive = async ({
         workId: existing?.portableWorkId ?? setId,
         thumbnail,
         expectedDestination,
+        accountId,
       });
       assertBindingScope(namespace);
       if (expectedDestination && plan.accountId !== expectedDestination.accountId) {
@@ -716,7 +824,7 @@ const downloadGoogleDriveProject = async (
 ) => {
   const namespace = getScopedProjectStorageNamespace('project-assets');
   const response = await observeProviderBoundaryResponse('google_drive', 'project_download', () => (
-    fetch(`/api/project-sources/google-drive/${encodeURIComponent(summary.fileId)}`, { cache: 'no-store' })
+    fetch(withGoogleDriveAccount(`/api/project-sources/google-drive/${encodeURIComponent(summary.fileId)}`, summary.accountId), { cache: 'no-store' })
   ));
   if (!response.ok) throw await readApiError(response, 'Unable to download the Google Drive project.');
   const providerRevision = response.headers.get('X-CardForge-Provider-Revision') ?? '';
@@ -769,7 +877,7 @@ export const openGoogleDriveProject = async (
 ): Promise<GoogleDriveProjectBinding> => {
   const namespace = getScopedProjectStorageNamespace('project-assets');
   if (summary.accountId) {
-    const existing = await findOpenDriveBinding(summary.fileId, summary.accountId);
+    const existing = await findOpenDriveBinding(summary.fileId);
     assertBindingScope(namespace);
     if (existing) {
       if (options.requireSingleSet && existing.packageScope !== 'set') {
@@ -781,7 +889,7 @@ export const openGoogleDriveProject = async (
   const expectedState = useProjectStore.getState();
   const { decoded, accountId, providerRevision, projectRevision, modifiedAt } = await downloadGoogleDriveProject(summary, options.requireSingleSet);
   assertBindingScope(namespace);
-  const existing = await findOpenDriveBinding(summary.fileId, accountId);
+  const existing = await findOpenDriveBinding(summary.fileId);
   assertBindingScope(namespace);
   if (existing) {
     if (options.requireSingleSet && existing.packageScope !== 'set') {
@@ -1013,50 +1121,65 @@ export const deleteGoogleDriveProjectCopy = async ({
 export interface GoogleDriveDisconnectReview { generation: string | null; receipt: string | null }
 const validDisconnectValue = (value: unknown): value is string => typeof value === 'string' && /^[a-f0-9]{64}$/u.test(value);
 
-export const getGoogleDriveDisconnectReview = async (): Promise<GoogleDriveDisconnectReview | null> => {
+/**
+ * Which linked Google account a disconnect review belongs to. The primary
+ * link keeps the original key, so a review saved before several accounts
+ * could be linked still shows on it.
+ */
+export interface GoogleDriveDisconnectTarget { accountId?: string | null; primary?: boolean }
+
+const disconnectReviewKey = (namespace: string, target: GoogleDriveDisconnectTarget = {}) => (
+  !target.accountId || target.primary
+    ? `${namespace}:${GOOGLE_DRIVE_DISCONNECT_REVIEW_KEY}`
+    : `${namespace}:${GOOGLE_DRIVE_DISCONNECT_REVIEW_KEY}:${target.accountId}`
+);
+
+export const getGoogleDriveDisconnectReview = async (target: GoogleDriveDisconnectTarget = {}): Promise<GoogleDriveDisconnectReview | null> => {
   const namespace = getScopedProjectStorageNamespace('project-assets');
-  const value = await readStructuredBrowserValue<unknown>(`${namespace}:${GOOGLE_DRIVE_DISCONNECT_REVIEW_KEY}`);
+  const value = await readStructuredBrowserValue<unknown>(disconnectReviewKey(namespace, target));
   assertBindingScope(namespace);
   if (value === null) return null;
   if (!value || typeof value !== 'object' || !('generation' in value) || !validDisconnectValue(value.generation)) return { generation: null, receipt: null };
   return { generation: value.generation, receipt: 'receipt' in value && validDisconnectValue(value.receipt) ? value.receipt : null };
 };
 
-export const getGoogleDriveDisconnectReviewRequired = async (): Promise<boolean> => (await getGoogleDriveDisconnectReview()) !== null;
+export const getGoogleDriveDisconnectReviewRequired = async (target: GoogleDriveDisconnectTarget = {}): Promise<boolean> => (await getGoogleDriveDisconnectReview(target)) !== null;
 
-export const inspectGoogleDriveDisconnectReview = async (review: GoogleDriveDisconnectReview): Promise<{ record: 'same' | 'changed' | 'absent'; google: 'confirmed' | 'unknown' }> => {
+export const inspectGoogleDriveDisconnectReview = async (review: GoogleDriveDisconnectReview, target: GoogleDriveDisconnectTarget = {}): Promise<{ record: 'same' | 'changed' | 'absent'; google: 'confirmed' | 'unknown' }> => {
   if (!review.generation) throw new ProjectPackageError('The original connection identity is unavailable. Review Google access before continuing.');
-  const response = await fetch('/api/project-sources/google-drive', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'inspect_disconnect', generation: review.generation, receipt: review.receipt }) });
+  const response = await fetch('/api/project-sources/google-drive', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'inspect_disconnect', generation: review.generation, receipt: review.receipt, accountId: target.accountId ?? null }) });
   if (!response.ok) throw await readApiError(response, 'CardForge could not check the saved connection.');
   const value: unknown = await response.json();
   if (!value || typeof value !== 'object' || !('record' in value) || !('google' in value) || !['same', 'changed', 'absent'].includes(String(value.record)) || !['confirmed', 'unknown'].includes(String(value.google))) throw new ProjectPackageError('CardForge could not check the saved connection.');
   return value as { record: 'same' | 'changed' | 'absent'; google: 'confirmed' | 'unknown' };
 };
 
-export const removeGoogleDriveDisconnectRecord = async (review: GoogleDriveDisconnectReview): Promise<'same' | 'changed' | 'absent'> => {
+export const removeGoogleDriveDisconnectRecord = async (review: GoogleDriveDisconnectReview, target: GoogleDriveDisconnectTarget = {}): Promise<'same' | 'changed' | 'absent'> => {
   if (!review.generation) throw new ProjectPackageError('The original connection identity is unavailable. No saved connection was removed.');
-  const response = await fetch('/api/project-sources/google-drive', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'remove_connection_only', generation: review.generation, acknowledged: true }) });
+  const response = await fetch('/api/project-sources/google-drive', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'remove_connection_only', generation: review.generation, acknowledged: true, accountId: target.accountId ?? null }) });
   if (!response.ok) throw await readApiError(response, 'CardForge could not confirm removal of the saved connection. Check the record again.');
   const value: unknown = await response.json();
   if (!value || typeof value !== 'object' || !('record' in value) || !['same', 'changed', 'absent'].includes(String(value.record))) throw new ProjectPackageError('CardForge could not confirm removal of the saved connection. Check the record again.');
   return value.record as 'same' | 'changed' | 'absent';
 };
 
-export const clearGoogleDriveDisconnectReview = async (): Promise<void> => {
+export const clearGoogleDriveDisconnectReview = async (target: GoogleDriveDisconnectTarget = {}): Promise<void> => {
   const namespace = getScopedProjectStorageNamespace('project-assets');
   assertBindingScope(namespace);
-  await removeStructuredBrowserValue(`${namespace}:${GOOGLE_DRIVE_DISCONNECT_REVIEW_KEY}`);
+  await removeStructuredBrowserValue(disconnectReviewKey(namespace, target));
   assertBindingScope(namespace);
 };
 
-export const disconnectGoogleDriveStorage = async (): Promise<{ attachmentCleanup: 'complete' | 'incomplete'; recoveryPending?: boolean }> => {
+export const disconnectGoogleDriveStorage = async (target: GoogleDriveDisconnectTarget = {}): Promise<{ attachmentCleanup: 'complete' | 'incomplete'; recoveryPending?: boolean }> => {
   const namespace = getScopedProjectStorageNamespace('project-assets');
-  const attached = await getGoogleDriveProjectBinding();
+  const current = await getGoogleDriveProjectBinding();
+  // Removing one Google account leaves another account's attached Set attached.
+  const attached = target.accountId && current?.accountId && current.accountId !== target.accountId ? null : current;
   assertBindingScope(namespace);
   const unconfirmed = () => new ApiClientError('The Google Drive disconnect needs review. Your Drive files are unchanged.', 503, 'google_drive_disconnect_unconfirmed', 'unavailable', false, null, 'Check Google Account third-party access, then review the saved CardForge connection. Do not disconnect again while the outcome is unknown.');
-  const reviewKey = `${namespace}:${GOOGLE_DRIVE_DISCONNECT_REVIEW_KEY}`;
-  if (await getGoogleDriveDisconnectReviewRequired()) throw unconfirmed();
-  const snapshot = await fetch('/api/project-sources/google-drive?disconnect=1', { cache: 'no-store' });
+  const reviewKey = disconnectReviewKey(namespace, target);
+  if (await getGoogleDriveDisconnectReviewRequired(target)) throw unconfirmed();
+  const snapshot = await fetch(withGoogleDriveAccount('/api/project-sources/google-drive?disconnect=1', target.accountId), { cache: 'no-store' });
   if (!snapshot.ok) throw await readApiError(snapshot, 'CardForge could not check the saved connection. Google access was not changed.');
   const original: unknown = await snapshot.json();
   if (!original || typeof original !== 'object' || !('generation' in original) || !validDisconnectValue(original.generation)) throw new ProjectPackageError('CardForge could not identify the saved connection. Google access was not changed.');
@@ -1067,7 +1190,7 @@ export const disconnectGoogleDriveStorage = async (): Promise<{ attachmentCleanu
   let response: Response;
   try {
     response = await observeProviderBoundaryResponse('google_drive', 'disconnect', () => (
-      fetch('/api/project-sources/google-drive', { method: 'DELETE', headers: { 'x-cardforge-disconnect-generation': generation } })
+      fetch(withGoogleDriveAccount('/api/project-sources/google-drive', target.accountId), { method: 'DELETE', headers: { 'x-cardforge-disconnect-generation': generation } })
     ));
   } catch { throw unconfirmed(); }
   if (!response.ok) {

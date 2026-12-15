@@ -5,6 +5,7 @@ import {
 import { browseGoogleDrive } from '@/features/project/server';
 import {
   getGoogleDriveProjectAccount,
+  readGoogleDriveAccountId,
   toGoogleDriveProjectErrorResponse,
 } from '../_helpers';
 
@@ -20,6 +21,7 @@ export async function GET(request: Request) {
     const params = new URL(request.url).searchParams;
     return Response.json(await browseGoogleDrive({
       ownerUserId,
+      accountId: readGoogleDriveAccountId(params.get('account')),
       parent: params.get('parent')?.trim() || 'root',
       cursor: params.get('cursor'),
       mimeTypes: params.getAll('mime').slice(0, 24),

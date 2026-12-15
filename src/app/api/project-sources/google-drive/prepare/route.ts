@@ -6,6 +6,7 @@ import {
 import {
   getGoogleDriveProjectAccount,
   parseGoogleDriveProjectJson,
+  readGoogleDriveAccountId,
   toGoogleDriveProjectErrorResponse,
 } from '../_helpers';
 
@@ -34,7 +35,7 @@ export async function POST(request: Request) {
       fileId: optionalString(body.fileId),
       expectedProviderRevision: optionalString(body.expectedProviderRevision),
       expectedProjectRevision: optionalString(body.expectedProjectRevision),
-      expectedAccountId: optionalString(body.expectedAccountId),
+      expectedAccountId: readGoogleDriveAccountId(body.expectedAccountId),
       expectedFolderId: optionalString(body.expectedFolderId),
       workId,
     });

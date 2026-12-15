@@ -798,9 +798,11 @@ export function UnifiedAccountLibrary({ persistenceScope, experience, businessId
       <p role="status" className="text-sm text-muted-foreground">{driveWorkingSession.state.message}</p>
       <div className="flex flex-wrap gap-2">
         <Button type="button" variant="outline" disabled={!isSignedIn || !experience.capabilities.canUseProjectFiles || !['clean', 'dirty'].includes(driveWorkingSession.state.phase)} onClick={() => { void driveWorkingSession.saveNow(); }}>Save to Google Drive</Button>
-        {driveWorkingSession.state.needsReconnect ? <Button asChild variant="outline"><a href={createGoogleDriveConnectHref({ hint: projection.driveConnection?.displayName ?? null })}>Reconnect Google Drive</a></Button> : null}
+        {driveWorkingSession.state.needsReconnect ? <Button asChild variant="outline"><a href={createGoogleDriveConnectHref(driveWorkingSession.state.receipt?.accountId ? { account: driveWorkingSession.state.receipt.accountId } : { hint: projection.driveConnection?.displayName ?? null })}>Reconnect Google Drive</a></Button> : null}
+        {driveWorkingSession.state.phase === 'trashed' ? <Button type="button" variant="outline" onClick={() => { void driveWorkingSession.saveNewCopy(); }}>Save a new copy to Drive</Button> : null}
+        {driveWorkingSession.state.phase === 'trashed' ? <Button type="button" variant="outline" onClick={() => { void driveWorkingSession.keepInBrowser().then(() => projection.refresh()); }}>Keep in this browser only</Button> : null}
         {driveWorkingSession.state.phase === 'recovery-required' ? <Button type="button" variant="outline" onClick={() => { void driveWorkingSession.repairLink(); }}>Repair link</Button> : null}
-        {shouldOfferGoogleDriveReconciliation(driveWorkingSession.state.phase) ? <Button type="button" variant="outline" onClick={() => { void driveWorkingSession.reconcile(); }}>Check Drive</Button> : null}
+        {shouldOfferGoogleDriveReconciliation(driveWorkingSession.state.phase) && !driveWorkingSession.state.needsReconnect ? <Button type="button" variant="outline" onClick={() => { void driveWorkingSession.reconcile(); }}>Check Drive</Button> : null}
       </div>
     </section> : null}
     {currentItem?.scope === 'personal' && currentItem.personal.references.localFolder && experience.capabilities.canUseProjectFiles ? <section className="pt-3" aria-label="Linked folder save"><LinkedFolderSave key={selectedLocalSet.id} setId={selectedLocalSet.id} onChanged={projection.refresh} /></section> : null}

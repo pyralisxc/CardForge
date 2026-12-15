@@ -4,6 +4,7 @@ import { getCurrentCardforgeEntitlement } from '@/features/account/server';
 import {
   getGoogleDriveProjectConnection,
   getGoogleDriveProjectSummary,
+  listGoogleDriveProjectConnections,
   ProjectStorageProviderError,
   readDriveOpenState,
 } from '@/features/project/server';
@@ -24,9 +25,10 @@ const deskNotice = (status: 'error' | 'cancelled', message?: string) => {
 
 /**
  * Drive's "Open with CardForge". Treated as a sign-in: a signed-out person
- * signs in first; a CardForge account with no Drive link, or a link that needs
- * signing in again, connects the account Drive opened the file from, once.
- * A link to a different Google account is left alone. Then the Desk opens the Set.
+ * signs in first; when the Google account Drive opened the file from is not
+ * linked yet (or its link needs signing in again), Google's screen asks to link
+ * that account, once, alongside any accounts already linked. Then the Desk
+ * opens the Set through that account.
  */
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
@@ -44,7 +46,12 @@ export async function GET(request: Request) {
     return redirectTo(createAuthRouteHref('/sign-in', selfPath));
   }
   try {
-    const connection = await getGoogleDriveProjectConnection(entitlement.accountUserId);
+    const ownerUserId = entitlement.accountUserId;
+    const linked = state.googleUserId
+      ? (await listGoogleDriveProjectConnections(ownerUserId)).find((item) => item.accountId === state.googleUserId) ?? null
+      : await getGoogleDriveProjectConnection(ownerUserId);
+    const connection = linked ?? { connected: false as const };
+    const accountId = state.googleUserId ?? null;
     const reconnect = () => {
       const connect = new URLSearchParams({ returnTo: selfPath });
       if (state.googleUserId) connect.set('hint', state.googleUserId);
@@ -55,17 +62,15 @@ export async function GET(request: Request) {
       if (!firstPass) return deskNotice('error', 'Google Drive didn’t finish linking, so the file didn’t open. Open it again from Drive.');
       return reconnect();
     }
-    if (state.googleUserId && connection.accountId !== state.googleUserId) {
-      // Never replace a link from here: the linked account's Sets depend on it.
-      return deskNotice('error', `This file is in a different Google account from ${connection.displayName ?? 'the one linked to CardForge'}. Nothing changed. Open the file from the linked account's Drive.`);
-    }
     try {
-      await getGoogleDriveProjectSummary({ ownerUserId: entitlement.accountUserId, fileId: state.fileId });
+      await getGoogleDriveProjectSummary({ ownerUserId, fileId: state.fileId, accountId });
     } catch (error) {
       if (firstPass && error instanceof ProjectStorageProviderError && error.kind === 'authentication') return reconnect();
       throw error;
     }
-    return redirectTo(`/account?${new URLSearchParams({ section: 'desk', openDrive: state.fileId }).toString()}`);
+    const open = new URLSearchParams({ section: 'desk', openDrive: state.fileId });
+    if (accountId) open.set('driveAccount', accountId);
+    return redirectTo(`/account?${open.toString()}`);
   } catch (error) {
     const message = error instanceof ProjectStorageProviderError
       ? error.message

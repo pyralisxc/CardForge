@@ -1,6 +1,6 @@
 import { getCurrentCardforgeEntitlement } from '@/features/account/server';
 import { ProjectStorageProviderError } from '@/features/project/server';
-import { createApiErrorResponse } from '@/infrastructure/http/apiResponses';
+import { createApiErrorResponse, type ApiErrorCode } from '@/infrastructure/http/apiResponses';
 import { parseJsonBodyWithLimit, STUDIO_CONTENT_MAX_JSON_BODY_BYTES } from '@/infrastructure/http/apiValidation';
 
 export const getGoogleDriveProjectAccount = async () => {
@@ -24,10 +24,30 @@ export const parseGoogleDriveProjectJson = async (request: Request) => {
   return parsed.data as Record<string, unknown>;
 };
 
+/**
+ * The linked Google account a request is for (its Google profile id). Absent
+ * means the CardForge account's first linked Google account.
+ */
+export const readGoogleDriveAccountId = (value: unknown): string | null => {
+  if (value === undefined || value === null) return null;
+  const accountId = typeof value === 'string' ? value.trim() : '';
+  if (!accountId) return null;
+  if (accountId.length > 255 || /[\u0000-\u001f\u007f\s]/u.test(accountId)) {
+    throw new ProjectStorageProviderError('The Google account id is invalid.', 400, { kind: 'invalid' });
+  }
+  return accountId;
+};
+
+const PASS_THROUGH_CODES = new Set<ApiErrorCode>([
+  'google_drive_disconnect_unconfirmed',
+  'google_drive_account_not_linked',
+  'google_drive_file_trashed',
+]);
+
 export const toGoogleDriveProjectErrorResponse = (error: unknown, fallback: string) => {
   if (error instanceof ProjectStorageProviderError) {
-    const code = error.code === 'google_drive_disconnect_unconfirmed'
-      ? error.code
+    const code: ApiErrorCode = error.code && PASS_THROUGH_CODES.has(error.code as ApiErrorCode)
+      ? error.code as ApiErrorCode
       : error.status === 401
       ? 'google_drive_auth_required'
       : error.status === 403

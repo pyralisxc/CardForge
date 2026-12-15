@@ -64,6 +64,8 @@ const selectConnectionQuery = () => {
   query.select.mockReturnValue(query);
   query.update.mockReturnValue(query);
   query.eq.mockReturnValue(query);
+  // Linked Google accounts are read as an ordered list; one linked account here.
+  Object.assign(query, { order: vi.fn(() => (query as unknown as { maybeSingle: () => Promise<{ data: unknown; error: unknown }> }).maybeSingle().then((result) => ({ data: result.data ? [result.data] : [], error: result.error }))) });
   return query;
 };
 
@@ -83,16 +85,14 @@ const writableProjectCapabilities = {
 };
 
 describe('Google Drive provider boundaries', () => {
-  it('projects a confirmed working binding only onto the matching file and account', () => {
+  it('projects a confirmed working binding onto its Drive file, through the account that Set saves with', () => {
     const library = { connection: { status: 'active' }, projects: [
-      { fileId: 'same', accountId: 'account-a' },
-      { fileId: 'same', accountId: 'account-b' },
+      { fileId: 'same', accountId: 'owner-account' },
       { fileId: 'other', accountId: 'account-a' },
     ] } as Parameters<typeof withConfirmedDriveWorkBinding>[0];
-    const binding = { fileId: 'same', accountId: 'account-a', workId: 'local-set' } as Parameters<typeof withConfirmedDriveWorkBinding>[1];
+    const binding = { fileId: 'same', accountId: 'editor-account', workId: 'local-set' } as Parameters<typeof withConfirmedDriveWorkBinding>[1];
     expect(withConfirmedDriveWorkBinding(library, binding).projects).toEqual([
-      { fileId: 'same', accountId: 'account-a', localWorkId: 'local-set' },
-      { fileId: 'same', accountId: 'account-b' },
+      { fileId: 'same', accountId: 'editor-account', localWorkId: 'local-set' },
       { fileId: 'other', accountId: 'account-a' },
     ]);
     expect(library.projects[0]).not.toHaveProperty('localWorkId');
@@ -158,8 +158,9 @@ describe('Google Drive provider boundaries', () => {
     mockedGetSupabaseServerClient.mockReturnValue({ from: vi.fn().mockReturnValue(selectConnectionQuery()) } as never);
     const fetch = vi.fn().mockResolvedValueOnce(Response.json({ access_token: 'private-access' }));
     vi.stubGlobal('fetch', fetch);
-    await expect(prepareGoogleDriveProjectUpload({ ownerUserId: 'user-1', name: 'Set', size: 3, projectRevision: 'a'.repeat(64), expectedAccountId: 'other-google-account', fileId: 'drive-file-12345' })).rejects.toMatchObject({ status: 409 });
-    expect(fetch).toHaveBeenCalledTimes(1);
+    // Several Google accounts can be linked; a save names its account, and an unlinked one stops before Google is contacted.
+    await expect(prepareGoogleDriveProjectUpload({ ownerUserId: 'user-1', name: 'Set', size: 3, projectRevision: 'a'.repeat(64), expectedAccountId: 'other-google-account', fileId: 'drive-file-12345' })).rejects.toMatchObject({ status: 409, code: 'google_drive_account_not_linked' });
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it('rejects a move to a changed Drive folder before creating an upload session', async () => {
@@ -229,7 +230,8 @@ describe('Google Drive provider boundaries', () => {
   });
 
   it('does not persist a fake expired connection after a transient token failure', async () => {
-    const from = vi.fn().mockReturnValue(selectConnectionQuery());
+    const query = selectConnectionQuery();
+    const from = vi.fn().mockReturnValue(query);
     mockedGetSupabaseServerClient.mockReturnValue({ from } as never);
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({
       error: 'temporarily_unavailable',
@@ -240,7 +242,7 @@ describe('Google Drive provider boundaries', () => {
       status: 503,
       kind: 'unavailable',
     });
-    expect(from).toHaveBeenCalledTimes(1);
+    expect(query.update).not.toHaveBeenCalled();
   });
 
   it('follows Google Drive native page tokens instead of stopping at the first page', async () => {
@@ -274,7 +276,8 @@ describe('Google Drive provider boundaries', () => {
   });
 
   it('classifies a token-endpoint network failure as unavailable without changing the connection', async () => {
-    const from = vi.fn().mockReturnValue(selectConnectionQuery());
+    const query = selectConnectionQuery();
+    const from = vi.fn().mockReturnValue(query);
     mockedGetSupabaseServerClient.mockReturnValue({ from } as never);
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('network unreachable')));
 
@@ -283,7 +286,7 @@ describe('Google Drive provider boundaries', () => {
       kind: 'unavailable',
       nextAction: expect.stringContaining('saved connection remains unchanged'),
     });
-    expect(from).toHaveBeenCalledTimes(1);
+    expect(query.update).not.toHaveBeenCalled();
   });
 
   it('bounds the shared Google token request used by Drive and Library actions', async () => {
@@ -308,9 +311,7 @@ describe('Google Drive provider boundaries', () => {
     const selectQuery = selectConnectionQuery();
     const updateQuery = { update: vi.fn(), eq: vi.fn().mockResolvedValue({ error: null }) };
     updateQuery.update.mockReturnValue(updateQuery);
-    const from = vi.fn()
-      .mockReturnValueOnce(selectQuery)
-      .mockReturnValueOnce(updateQuery);
+    const from = vi.fn(() => ({ select: selectQuery.select, update: updateQuery.update }));
     mockedGetSupabaseServerClient.mockReturnValue({ from } as never);
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({
       error: 'invalid_grant',

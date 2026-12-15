@@ -49,16 +49,33 @@ export const getCurrentReturnPath = (): string => {
   return `${url.pathname}${url.search}${url.hash}`;
 };
 
+/**
+ * Starts Google's screen. `hint` preselects an account; `add` shows Google's
+ * account chooser to link another Google account beside those already linked.
+ */
 export const createGoogleDriveConnectHref = ({
   returnTo = getCurrentReturnPath(),
   hint = null,
+  add = false,
+  account = null,
 }: {
   returnTo?: string;
   hint?: string | null;
+  add?: boolean;
+  /** Reconnect a linked Google account; the server supplies its sign-in hint. */
+  account?: string | null;
 } = {}): string => {
   const params = new URLSearchParams({ returnTo });
   if (hint) params.set('hint', hint);
+  else if (account) params.set('account', account);
+  else if (add) params.set('add', '1');
   return `/api/project-sources/google-drive/connect?${params.toString()}`;
+};
+
+/** Adds `account=` to a Drive API path when a request is for one linked Google account. */
+export const withGoogleDriveAccount = (path: string, accountId: string | null | undefined): string => {
+  if (!accountId) return path;
+  return `${path}${path.includes('?') ? '&' : '?'}account=${encodeURIComponent(accountId)}`;
 };
 
 export const createSignInHref = (returnTo = getCurrentReturnPath()): string => (
@@ -73,8 +90,16 @@ export const readGoogleDriveConnectResult = (params: URLSearchParams): GoogleDri
         : null;
 };
 
-export const loadGoogleDriveConnection = async (): Promise<GoogleDriveProjectConnectionSummary> => {
-  const response = await fetch('/api/project-sources/google-drive?connection=1', { cache: 'no-store' });
+export const loadGoogleDriveConnection = async (accountId: string | null = null): Promise<GoogleDriveProjectConnectionSummary> => {
+  const response = await fetch(withGoogleDriveAccount('/api/project-sources/google-drive?connection=1', accountId), { cache: 'no-store' });
   if (!response.ok) throw await readApiError(response, 'CardForge could not read the Google Drive link.');
   return await response.json() as GoogleDriveProjectConnectionSummary;
+};
+
+/** Every linked Google account, the first-linked (primary) one first. */
+export const loadGoogleDriveConnections = async (): Promise<GoogleDriveProjectConnectionSummary[]> => {
+  const response = await fetch('/api/project-sources/google-drive?connections=1', { cache: 'no-store' });
+  if (!response.ok) throw await readApiError(response, 'CardForge could not read the linked Google accounts.');
+  const value = await response.json() as { connections?: GoogleDriveProjectConnectionSummary[] };
+  return Array.isArray(value.connections) ? value.connections : [];
 };

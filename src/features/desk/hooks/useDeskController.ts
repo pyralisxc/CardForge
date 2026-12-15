@@ -62,6 +62,7 @@ const driveWorkingNeedsAttention = (phase: GoogleDriveWorkingSessionPhase) => (
   || phase === 'read-only'
   || phase === 'remote-changed'
   || phase === 'recovery-required'
+  || phase === 'trashed'
   || phase === 'error'
 );
 
@@ -427,10 +428,18 @@ export function useDeskController({
       ? () => { void driveWorkingSession.repairLink(); }
       : undefined,
     reconnectHref: driveWorkingState.needsReconnect
-      ? createGoogleDriveConnectHref({ hint: projection.driveConnection?.displayName ?? null })
+      ? createGoogleDriveConnectHref(driveWorkingState.receipt?.accountId
+        ? { account: driveWorkingState.receipt.accountId }
+        : { hint: projection.driveConnection?.displayName ?? null })
       : undefined,
-    onReconcile: shouldOfferGoogleDriveReconciliation(driveWorkingState.phase)
+    onReconcile: shouldOfferGoogleDriveReconciliation(driveWorkingState.phase) && !driveWorkingState.needsReconnect
       ? () => { void driveWorkingSession.reconcile(); }
+      : undefined,
+    onSaveNewCopy: driveWorkingState.phase === 'trashed'
+      ? () => { void driveWorkingSession.saveNewCopy(); }
+      : undefined,
+    onKeepInBrowser: driveWorkingState.phase === 'trashed'
+      ? () => { void driveWorkingSession.keepInBrowser().then(() => projection.refresh()); }
       : undefined,
   };
   useEffect(() => {
@@ -836,6 +845,10 @@ export function useDeskController({
         projection.refresh();
         return;
       }
+      if (result.reason === 'drive-account-removed') {
+        toast({ title: 'This Set stayed on this device', description: result.message });
+        return;
+      }
       if (result.reason === 'permission' || result.reason === 'failed' || result.reason === 'drive-unavailable') {
         toast({ title: 'This Set is browser-only for now', description: result.message ?? 'The default location was not written.', variant: 'destructive' });
       }
@@ -854,15 +867,18 @@ export function useDeskController({
     const clearParam = () => {
       const url = new URL(window.location.href);
       url.searchParams.delete('openDrive');
+      url.searchParams.delete('driveAccount');
       window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
     };
     void (async () => {
-      const response = await fetch(`/api/project-sources/google-drive/${encodeURIComponent(openDriveId)}?metadata=1`, { cache: 'no-store' });
+      // The server names the linked Google account that Drive opened the file from.
+      const account = searchParams.get('driveAccount');
+      const response = await fetch(`/api/project-sources/google-drive/${encodeURIComponent(openDriveId)}?metadata=1${account ? `&account=${encodeURIComponent(account)}` : ''}`, { cache: 'no-store' });
       if (!response.ok) throw await readApiError(response, 'CardForge could not open that Drive file.');
       const summary = await response.json() as { fileId: string; name: string; accountId?: string | null };
       const prepared = await prepareSelectedSet({
         name: summary.name,
-        references: { driveFileId: summary.fileId, driveAccountId: summary.accountId ?? undefined },
+        references: { driveFileId: summary.fileId, driveAccountId: summary.accountId ?? account ?? undefined },
       }, { requireSingleSet: true });
       if (prepared.driveBinding) projection.recordDriveWorkBinding(prepared.driveBinding);
       setActiveCardSetId(prepared.setId);

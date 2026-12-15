@@ -6,7 +6,7 @@ import {
   trackProviderBoundaryFailure,
 } from '@/features/analytics/client/tracking';
 import type { GoogleDrivePickerConfiguration } from '../model/googleDriveProject';
-import { loadGoogleDriveConnection } from './googleDriveConnect';
+import { loadGoogleDriveConnection, withGoogleDriveAccount } from './googleDriveConnect';
 
 const GOOGLE_PICKER_SCRIPT_SRC = 'https://apis.google.com/js/api.js';
 
@@ -24,6 +24,8 @@ export interface GoogleDrivePickerRequest {
   selectFolders?: boolean;
   multiselect?: boolean;
   initialFolderId?: string | null;
+  /** The linked Google account to browse; the primary link when absent. */
+  accountId?: string | null;
 }
 
 type PickerDocument = {
@@ -143,9 +145,9 @@ export const isGoogleDrivePickerTarget = (target: EventTarget | null): boolean =
   && Boolean(target.closest('.picker-dialog, .picker-dialog-bg'))
 );
 
-export const loadGoogleDrivePickerConfiguration = async (): Promise<GoogleDrivePickerConfiguration> => {
+export const loadGoogleDrivePickerConfiguration = async (accountId: string | null = null): Promise<GoogleDrivePickerConfiguration> => {
   const response = await observeProviderBoundaryResponse('google_drive', 'picker_config', () => (
-    fetch('/api/project-sources/google-drive/picker-config', { cache: 'no-store' })
+    fetch(withGoogleDriveAccount('/api/project-sources/google-drive/picker-config', accountId), { cache: 'no-store' })
   ));
   if (!response.ok) throw await readApiError(response, 'Unable to prepare Google Drive selection.');
   return await response.json() as GoogleDrivePickerConfiguration;
@@ -158,15 +160,16 @@ export const pickGoogleDriveItems = async ({
   selectFolders = false,
   multiselect = false,
   initialFolderId,
+  accountId = null,
 }: GoogleDrivePickerRequest): Promise<GoogleDrivePickerItem[] | null> => {
   // One Drive connection: what it may reach decides how it is browsed. Full
   // access uses CardForge's own browser, so its token stays on the server;
   // narrow access needs Google's Picker, because picking is what grants
   // CardForge each file.
-  const connection = await loadGoogleDriveConnection();
+  const connection = await loadGoogleDriveConnection(accountId);
   if (connection.accessLevel === 'full') {
     const { browseGoogleDriveWithCardForge } = await import('./googleDriveBrowser');
-    return await browseGoogleDriveWithCardForge({ title, mimeTypes, includeFolders, selectFolders, multiselect, initialFolderId });
+    return await browseGoogleDriveWithCardForge({ title, mimeTypes, includeFolders, selectFolders, multiselect, initialFolderId, accountId });
   }
   const pickerLoad = loadPickerLibrary().catch((error: unknown) => {
     trackProviderBoundaryFailure('google_drive', 'picker_load');
@@ -174,7 +177,7 @@ export const pickGoogleDriveItems = async ({
   });
   // Settle the load in the background so a failed configuration read doesn't leave it unhandled.
   pickerLoad.catch(() => undefined);
-  const config = await loadGoogleDrivePickerConfiguration();
+  const config = await loadGoogleDrivePickerConfiguration(accountId);
   const picker = await pickerLoad;
 
   return await new Promise<GoogleDrivePickerItem[] | null>((resolve, reject) => {

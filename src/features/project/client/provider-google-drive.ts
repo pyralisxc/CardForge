@@ -1,5 +1,5 @@
 import { getCachedGoogleDriveProjectPreview } from '../client/googleDriveProjectPreviewCache';
-import { attachGoogleDriveWorkBindings, loadGoogleDriveProjectLibraryFromProvider } from '../client/googleDriveProjectTransfer';
+import { attachGoogleDriveWorkBindings, loadGoogleDriveProjectLibraryFromAllAccounts, loadGoogleDriveProjectLibraryFromProvider } from '../client/googleDriveProjectTransfer';
 import type { GoogleDriveProjectListResult } from '../model/googleDriveProject';
 import { getProjectPersistenceScope } from '../persistence/projectPersistenceScope';
 
@@ -15,6 +15,7 @@ export {
 } from '../model/googleDriveProject';
 export type {
   GoogleDriveFolderSelection,
+  GoogleDriveLinkedAccountState,
   GoogleDrivePickerConfiguration,
   GoogleDriveProjectConnectionSummary,
   GoogleDriveProjectDownload,
@@ -46,6 +47,7 @@ export {
   inspectGoogleDriveDisconnectReview,
   removeGoogleDriveDisconnectRecord,
   type GoogleDriveDisconnectReview,
+  type GoogleDriveDisconnectTarget,
   clearGoogleDriveDisconnectReview,
   getGoogleDriveProjectBinding,
   getGoogleDriveProjectSourceDescriptor,
@@ -64,6 +66,7 @@ export {
   clearCachedGoogleDriveProjectPreviews,
   getCachedGoogleDriveProjectPreview,
 } from '../client/googleDriveProjectPreviewCache';
+export { loadGoogleDriveConnections } from '../client/googleDriveConnect';
 export { repairConfirmedGoogleDriveLink } from '../client/googleDriveLinkRepair';
 export {
   revalidateGoogleDriveWorkBinding,
@@ -87,7 +90,7 @@ const readNativeGoogleDriveProjectLibrary = (): Promise<GoogleDriveProjectListRe
   const scope = getProjectPersistenceScope();
   if (inFlightLibraryRead?.scope === scope) return inFlightLibraryRead.request;
 
-  const request = loadGoogleDriveProjectLibraryFromProvider();
+  const request = loadGoogleDriveProjectLibraryFromAllAccounts();
   const entry: InFlightLibraryRead = { scope, request };
   inFlightLibraryRead = entry;
   const clearIfCurrent = () => {
@@ -119,9 +122,12 @@ export const applyCachedGoogleDriveProjectPreviews = (
  * after settlement so a later refresh still reaches Drive. Account changes
  * never reuse an older owner's in-flight request.
  */
-export const loadGoogleDriveProjectLibrary = async (): Promise<GoogleDriveProjectListResult> => {
+export const loadGoogleDriveProjectLibrary = async (accountId?: string | null): Promise<GoogleDriveProjectListResult> => {
   const scope = getProjectPersistenceScope();
-  const library = await readNativeGoogleDriveProjectLibrary();
+  // No account: every linked account's Sets as one list. One account: only its folder.
+  const library = accountId === undefined
+    ? await readNativeGoogleDriveProjectLibrary()
+    : await loadGoogleDriveProjectLibraryFromProvider(accountId);
   if (getProjectPersistenceScope() !== scope) throw new Error('The browser account changed while loading Google Drive.');
   return applyCachedGoogleDriveProjectPreviews(await attachGoogleDriveWorkBindings(library));
 };

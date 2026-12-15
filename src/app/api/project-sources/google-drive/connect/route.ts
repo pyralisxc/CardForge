@@ -4,7 +4,7 @@ import { NextResponse } from 'next/server';
 
 import { buildGoogleDriveProjectAuthorizationUrl, getGoogleDriveConnectionLoginHint } from '@/features/project/server';
 import { getSafeLocalReturnPath } from '@/infrastructure/auth/clerk';
-import { getGoogleDriveProjectAccount, toGoogleDriveProjectErrorResponse } from '../_helpers';
+import { getGoogleDriveProjectAccount, readGoogleDriveAccountId, toGoogleDriveProjectErrorResponse } from '../_helpers';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,7 +27,12 @@ export async function GET(request: Request) {
       '/account?section=library&tool=locations',
     );
     const forceConsent = params.get('consent') === '1';
-    const loginHint = readLoginHint(params.get('hint')) ?? await getGoogleDriveConnectionLoginHint(ownerUserId);
+    // "Add another Google account" asks Google to show its account chooser with no hint.
+    const chooseAccount = params.get('add') === '1';
+    const accountId = readGoogleDriveAccountId(params.get('account'));
+    // Relinking a removed account: its saved email is gone, but its Google profile id still names it.
+    const loginHint = readLoginHint(params.get('hint'))
+      ?? (chooseAccount ? null : await getGoogleDriveConnectionLoginHint(ownerUserId, accountId) ?? (accountId ? readLoginHint(accountId) : null));
     const cookieStore = await cookies();
     cookieStore.set('cardforge_google_drive_oauth_state', state, {
       httpOnly: true,
@@ -58,6 +63,14 @@ export async function GET(request: Request) {
       path: '/api/project-sources/google-drive',
       maxAge: loginHint ? 10 * 60 : 0,
     });
+    // Keeps the account chooser on the one consent retry when adding another account.
+    cookieStore.set('cardforge_google_drive_add', chooseAccount ? '1' : '', {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      path: '/api/project-sources/google-drive',
+      maxAge: chooseAccount ? 10 * 60 : 0,
+    });
     // Marks the one consent retry so a grant that still lacks offline access cannot loop.
     cookieStore.set('cardforge_google_drive_consent_retry', forceConsent ? '1' : '', {
       httpOnly: true,
@@ -66,7 +79,7 @@ export async function GET(request: Request) {
       path: '/api/project-sources/google-drive',
       maxAge: forceConsent ? 10 * 60 : 0,
     });
-    return NextResponse.redirect(buildGoogleDriveProjectAuthorizationUrl(state, { loginHint, forceConsent }));
+    return NextResponse.redirect(buildGoogleDriveProjectAuthorizationUrl(state, { loginHint, forceConsent, chooseAccount: chooseAccount && !loginHint }));
   } catch (error) {
     return toGoogleDriveProjectErrorResponse(error, 'Unable to start Google Drive authorization.');
   }
