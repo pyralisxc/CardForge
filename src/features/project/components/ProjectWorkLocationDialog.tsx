@@ -30,6 +30,7 @@ import {
   canTransferWork,
   DEFAULT_WORK_LOCATION_PREFERENCE,
   readDefaultWorkLocationPreference,
+  toDefaultWorkLocationPreference,
   getWorkLocationCapabilities,
   normalizeDefaultWorkLocation,
   type WorkLocationId,
@@ -40,6 +41,7 @@ import { isGoogleDrivePickerTarget } from '../client/googleDrivePicker';
 import { GoogleDriveSaveOffer } from './GoogleDriveSaveOffer';
 import { loadGoogleDriveConnections } from '../client/googleDriveConnect';
 import { pinDriveDefaultToAccount } from '../client/defaultWorkLocation';
+import type { GoogleDriveProjectConnectionSummary } from '../model/googleDriveProject';
 
 export interface ProjectWorkLocationTarget {
   name: string;
@@ -90,11 +92,14 @@ const locationIcon = {
 const useDefaultWorkLocation = (capabilities: ReturnType<typeof getWorkLocationCapabilities>) => {
   const { toast } = useToast();
   const [defaultLocation, setDefaultLocation] = useState<WorkLocationId>('device');
+  const [defaultDriveAccountId, setDefaultDriveAccountId] = useState<string | null>(null);
   useEffect(() => {
     let cancelled = false;
     void readProjectPreference<unknown>(DEFAULT_WORK_LOCATION_PREFERENCE)
       .then((value) => {
-        if (!cancelled) setDefaultLocation(normalizeDefaultWorkLocation(value, capabilities));
+        if (cancelled) return;
+        setDefaultLocation(normalizeDefaultWorkLocation(value, capabilities));
+        setDefaultDriveAccountId(readDefaultWorkLocationPreference(value)?.driveAccountId ?? null);
       })
       .catch(() => {
         if (!cancelled) toast({
@@ -106,10 +111,17 @@ const useDefaultWorkLocation = (capabilities: ReturnType<typeof getWorkLocationC
     return () => { cancelled = true; };
   }, [capabilities, toast]);
 
-  const changeDefault = async (value: WorkLocationId) => {
+  const changeDefault = async (value: WorkLocationId, driveAccount?: { accountId: string; email: string | null }) => {
     const previous = defaultLocation;
+    const previousDriveAccountId = defaultDriveAccountId;
     setDefaultLocation(value);
     try {
+      if (value === 'google-drive' && driveAccount) {
+        // With several Google accounts linked, the person picks which one new Sets save to.
+        setDefaultDriveAccountId(driveAccount.accountId);
+        await writeProjectPreference(DEFAULT_WORK_LOCATION_PREFERENCE, toDefaultWorkLocationPreference('google-drive', driveAccount));
+        return;
+      }
       // Picking Drive again keeps the Google account a saved Drive default already names.
       const stored = value === 'google-drive'
         ? await readProjectPreference<unknown>(DEFAULT_WORK_LOCATION_PREFERENCE).catch(() => null)
@@ -119,6 +131,7 @@ const useDefaultWorkLocation = (capabilities: ReturnType<typeof getWorkLocationC
       if (value === 'google-drive') await loadGoogleDriveConnections().then(pinDriveDefaultToAccount).catch(() => undefined);
     } catch {
       setDefaultLocation(previous);
+      setDefaultDriveAccountId(previousDriveAccountId);
       toast({
         title: 'Default location was not changed',
         description: 'This browser did not save the preference. Your previous default remains active.',
@@ -126,7 +139,7 @@ const useDefaultWorkLocation = (capabilities: ReturnType<typeof getWorkLocationC
       });
     }
   };
-  return { defaultLocation, changeDefault };
+  return { defaultLocation, defaultDriveAccountId, changeDefault };
 };
 
 export function ProjectWorkLocationDialog({
@@ -199,7 +212,45 @@ export function ProjectWorkLocationDialog({
     driveConnected,
     localFolderSupported,
   }), [canUseProjectFiles, driveConnected, isSignedIn, localFolderSupported]);
-  const { defaultLocation, changeDefault } = useDefaultWorkLocation(capabilities);
+  const { defaultLocation, defaultDriveAccountId, changeDefault } = useDefaultWorkLocation(capabilities);
+  // With several Google accounts linked, a new Drive copy (and the default) names which account it goes to.
+  const [linkedDrive, setLinkedDrive] = useState<GoogleDriveProjectConnectionSummary[] | null>(null);
+  const [chosenDriveAccountId, setChosenDriveAccountId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!open || !isSignedIn || !driveConnected) { setLinkedDrive([]); return; }
+    let active = true;
+    setLinkedDrive(null);
+    void loadGoogleDriveConnections()
+      .then((items) => { if (active) setLinkedDrive(items.filter((item) => item.connected && item.accountId)); })
+      .catch(() => { if (active) setLinkedDrive([]); });
+    return () => { active = false; };
+  }, [driveConnected, isSignedIn, open]);
+  // Only accounts with a Sets folder can receive a new copy.
+  const driveAccounts = useMemo(() => (linkedDrive ?? []).filter((item) => item.rootFolderId), [linkedDrive]);
+  const driveAccountsLoading = linkedDrive === null;
+  const severalDriveAccounts = driveAccounts.length > 1;
+  useEffect(() => {
+    setChosenDriveAccountId((current) => (
+      current && driveAccounts.some((item) => item.accountId === current)
+        ? current
+        : (driveAccounts.find((item) => item.accountId === expectedDriveDestination?.accountId)
+          ?? driveAccounts.find((item) => item.accountId === defaultDriveAccountId)
+          ?? driveAccounts[0])?.accountId ?? null
+    ));
+  }, [defaultDriveAccountId, driveAccounts, expectedDriveDestination?.accountId]);
+  const chosenDriveAccount = driveAccounts.find((item) => item.accountId === chosenDriveAccountId) ?? null;
+  const driveAccountLabel = (item: GoogleDriveProjectConnectionSummary | null | undefined) => item?.displayName ?? 'Google account';
+  // The same rule new Sets save by: the account the default names, or the first-linked one when it names none.
+  const defaultDriveShown = defaultDriveAccountId
+    ? (linkedDrive ?? []).find((item) => item.accountId === defaultDriveAccountId) ?? null
+    : (linkedDrive ?? [])[0] ?? null;
+  const defaultDriveUsable = Boolean(defaultDriveShown && driveAccounts.some((item) => item.accountId === defaultDriveShown.accountId));
+  const defaultSelectValue = defaultLocation === 'google-drive' && severalDriveAccounts
+    ? defaultDriveUsable ? `google-drive@${defaultDriveShown!.accountId}` : 'google-drive@needs-setup'
+    : defaultLocation;
+  const defaultSelectLabel = defaultLocation === 'google-drive' && severalDriveAccounts
+    ? defaultDriveUsable ? `Google Drive (${driveAccountLabel(defaultDriveShown)})` : `Google Drive (${defaultDriveShown ? `${driveAccountLabel(defaultDriveShown)} needs a Sets folder` : 'account no longer linked'})`
+    : capabilities.find((capability) => capability.id === defaultLocation)?.label ?? 'Browser storage';
   const orderedCapabilities = useMemo(() => capabilities.toSorted((left, right) => (
     Number(target?.locations.includes(right.id) ?? false) - Number(target?.locations.includes(left.id) ?? false)
     || Number(right.id === defaultLocation) - Number(left.id === defaultLocation)
@@ -225,11 +276,18 @@ export function ProjectWorkLocationDialog({
           const exactDrive = target.driveFileId && target.driveAccountId && target.driveProviderRevision && target.driveProjectRevision
             ? { fileId: target.driveFileId, accountId: target.driveAccountId, providerRevision: target.driveProviderRevision, projectRevision: target.driveProjectRevision }
             : null;
-          if (move && strictMoveDestination && !expectedDriveDestination) throw new Error('Refresh the connected Drive account and folder before moving.');
+          // A Set not yet on Drive goes to the Google account the person picked, into that account's Sets folder.
+          const pickedDrive = severalDriveAccounts && !target.locations.includes('google-drive') && chosenDriveAccount?.accountId && chosenDriveAccount.rootFolderId
+            ? { accountId: chosenDriveAccount.accountId, folderId: chosenDriveAccount.rootFolderId }
+            : null;
+          const moveDriveDestination = pickedDrive ?? expectedDriveDestination;
+          if (move && strictMoveDestination && !moveDriveDestination) throw new Error('Refresh the connected Drive account and folder before moving.');
           if (move && strictMoveDestination && target.locations.includes('google-drive') && !exactDrive) throw new Error('Refresh this Drive location before moving; the account or revision is unavailable.');
           if (pinPresentedLocations && saveLinkedLocation && !asNew && !exactDrive) throw new Error('Refresh this Drive copy before saving; its identity or revision is unavailable.');
+          // A picked account is checked end to end: no Drive link may exist yet, and the file must land in that account's folder.
           await saveCardSetToGoogleDrive({ setId: target.localSetId, name: target.name, asNew, renderThumbnail,
-            ...(move && strictMoveDestination ? { expectedBinding: exactDrive, expectedDestination: expectedDriveDestination } : pinPresentedLocations && saveLinkedLocation && !asNew ? { expectedBinding: exactDrive } : {}) });
+            ...(pickedDrive ? { accountId: pickedDrive.accountId, expectedBinding: null, expectedDestination: pickedDrive } : {}),
+            ...(pickedDrive ? {} : move && strictMoveDestination ? { expectedBinding: exactDrive, expectedDestination: moveDriveDestination } : pinPresentedLocations && saveLinkedLocation && !asNew ? { expectedBinding: exactDrive } : {}) });
         } else if (destination === 'local-folder') {
           const shownBinding = strictMoveDestination || (pinPresentedLocations && saveLinkedLocation) ? expectedFolderBinding : presentedFolder?.setId === target.localSetId && presentedFolder.scope === scope ? presentedFolder.binding : null;
           if ((strictMoveDestination || target.locations.includes('local-folder')) && !shownBinding) throw new Error('The selected folder is unavailable. The device Set remains unchanged.');
@@ -438,17 +496,24 @@ export function ProjectWorkLocationDialog({
             // Offer Drive in place when it is not usable yet; never while a Drive check needs review.
             const showDriveOffer = capability.id === 'google-drive' && !capability.available && canUseProjectFiles
               && driveLinked !== undefined && !strictMoveDestination && driveAvailabilityMessage === null;
+            const driveAccountChoice = severalDriveAccounts && !isCurrent && (copyAvailable || moveAvailable);
+            // Wait for the account list before a Drive copy, so it never goes somewhere the person could not see.
+            const driveAccountsPending = capability.id === 'google-drive' && !isCurrent && driveAccountsLoading;
             return (
               <div key={capability.id} className={styles.locationRow} data-default={defaultLocation === capability.id}>
                 <span className={styles.locationIcon}><Icon aria-hidden="true" /></span>
                 <div className={styles.locationCopy}>
                   <strong>{capability.label}</strong>
-                  <span>{isCurrent ? 'Current copy' : capability.available ? capability.revisionSafe ? 'Revision-safe provider copy' : 'User-owned portable copy' : showDriveOffer ? 'Not set up yet' : capability.reason}</span>
+                  <span>{isCurrent ? 'Current copy' : capability.id === 'google-drive' && driveAccountChoice ? 'Saves into the Sets folder of the Google account you pick' : capability.available ? capability.revisionSafe ? 'Revision-safe provider copy' : 'User-owned portable copy' : showDriveOffer ? 'Not set up yet' : capability.reason}</span>
+                  {capability.id === 'google-drive' && driveAccountChoice ? <Select value={chosenDriveAccountId ?? undefined} onValueChange={setChosenDriveAccountId}>
+                    <SelectTrigger aria-label="Google account to save to" className={styles.defaultSelect}><span>{driveAccountLabel(chosenDriveAccount)}</span></SelectTrigger>
+                    <SelectContent>{driveAccounts.map((item) => <SelectItem key={item.accountId!} value={item.accountId!}>{driveAccountLabel(item)}</SelectItem>)}</SelectContent>
+                  </Select> : null}
                 </div>
                 <div className={styles.locationActions}>
-                  {!strictMoveDestination && copyAvailable ? <Button type="button" size="sm" disabled={busyAction !== null || driveUpdateBlocked} onClick={() => void transfer(capability.id, false)}>{busyAction === `${capability.id}:copy` ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}{isCurrent ? 'Save changes' : 'Copy here'}</Button> : null}
+                  {!strictMoveDestination && copyAvailable ? <Button type="button" size="sm" disabled={busyAction !== null || driveUpdateBlocked || driveAccountsPending} onClick={() => void transfer(capability.id, false)}>{busyAction === `${capability.id}:copy` ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}{isCurrent ? 'Save changes' : 'Copy here'}</Button> : null}
                   {!strictMoveDestination && (driveUpdateBlocked || (capability.id === 'google-drive' && isCurrent && copyAvailable)) && target?.localSetId ? <Button type="button" size="sm" variant="outline" disabled={busyAction !== null} onClick={() => void transfer('google-drive', false, true)}>{busyAction === 'google-drive:save-new' ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}Save as new</Button> : null}
-                  {moveAvailable ? <Button type="button" size="sm" variant={strictMoveDestination ? 'default' : 'outline'} disabled={busyAction !== null || Boolean(retainedFolderMove) || driveUpdateBlocked || (strictMoveDestination && capability.id === 'local-folder' && !expectedFolderBinding)} onClick={() => void transfer(capability.id, true)}>{busyAction === `${capability.id}:move` ? <Loader2 className="animate-spin" aria-hidden="true" /> : <MoveRight aria-hidden="true" />}Move here</Button> : null}
+                  {moveAvailable ? <Button type="button" size="sm" variant={strictMoveDestination ? 'default' : 'outline'} disabled={busyAction !== null || Boolean(retainedFolderMove) || driveUpdateBlocked || driveAccountsPending || (strictMoveDestination && capability.id === 'local-folder' && !expectedFolderBinding)} onClick={() => void transfer(capability.id, true)}>{busyAction === `${capability.id}:move` ? <Loader2 className="animate-spin" aria-hidden="true" /> : <MoveRight aria-hidden="true" />}Move here</Button> : null}
                   {!strictMoveDestination && capability.id === 'local-folder' && source === 'device' && target?.localSetId && isCurrent ? <Button type="button" size="sm" variant="outline" disabled={busyAction !== null} onClick={() => void transfer('local-folder', false, true)}>Save as new copy</Button> : null}
                   {!copyAvailable && !isCurrent && !showDriveOffer ? <span className={styles.unavailable}>{capability.available ? 'Open on device first' : 'Not available'}</span> : null}
                 </div>
@@ -469,11 +534,18 @@ export function ProjectWorkLocationDialog({
           <summary className="cursor-pointer text-sm font-medium">Save destination preference</summary>
           <div className={styles.defaultRow}>
             <div><strong>Preferred save destination</strong><span>Shown first among other destinations. Existing attachments keep their destination.</span></div>
-            <Select value={defaultLocation} onValueChange={(value) => { void changeDefault(value as WorkLocationId); }}>
+            <Select value={defaultSelectValue} onValueChange={(value) => {
+              const account = value.startsWith('google-drive@') ? driveAccounts.find((item) => `google-drive@${item.accountId}` === value) : null;
+              void (account?.accountId
+                ? changeDefault('google-drive', { accountId: account.accountId, email: account.displayName })
+                : changeDefault(value as WorkLocationId));
+            }}>
               <SelectTrigger aria-label="Preferred save destination" className={styles.defaultSelect}>
-                <span>{capabilities.find((capability) => capability.id === defaultLocation)?.label ?? 'Browser storage'}</span>
+                <span>{defaultSelectLabel}</span>
               </SelectTrigger>
-              <SelectContent>{capabilities.map((capability) => <SelectItem key={capability.id} value={capability.id} disabled={!capability.available || !capability.create}>{capability.label}</SelectItem>)}</SelectContent>
+              <SelectContent>{capabilities.flatMap((capability) => capability.id === 'google-drive' && severalDriveAccounts
+                ? [...(defaultSelectValue === 'google-drive@needs-setup' ? [<SelectItem key="google-drive@needs-setup" value="google-drive@needs-setup" disabled>{defaultSelectLabel}</SelectItem>] : []), ...driveAccounts.map((item) => <SelectItem key={`google-drive@${item.accountId}`} value={`google-drive@${item.accountId}`} disabled={!capability.available || !capability.create}>{`Google Drive (${driveAccountLabel(item)})`}</SelectItem>)]
+                : [<SelectItem key={capability.id} value={capability.id} disabled={!capability.available || !capability.create}>{capability.label}</SelectItem>])}</SelectContent>
             </Select>
           </div>
         </details>
