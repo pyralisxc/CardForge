@@ -17,10 +17,9 @@ export async function GET() {
     const [summary, productAccessPrices] = await Promise.all([
       getAccountMcpUsageSummary({
         accountUserId: entitlement.accountUserId,
-        accessMode: entitlement.accessMode,
+        plan: entitlement.plan,
         isOwner: entitlement.ownerAccess.isOwner,
         isSignedIn: entitlement.isSignedIn,
-        paidPlan: entitlement.paidPlan,
       }),
       getCurrentProductAccessPricePresentation(),
     ]);

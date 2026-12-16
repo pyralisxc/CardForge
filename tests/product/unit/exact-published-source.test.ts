@@ -5,7 +5,7 @@ const state=vi.hoisted(()=>({rows:{} as Record<string,Record<string,unknown>|nul
 vi.mock('@/infrastructure/database/supabaseServer',()=>({getSupabaseServerClient:()=>({from:(table:string)=>{const query={select:()=>query,eq:()=>query,maybeSingle:async()=>{state.reads++;if(state.reads===4)state.after?.();return {data:state.rows[table],error:state.error?{}:null};}};return query;},storage:{from:()=>({download:state.download})}})}));
 import { readExactPublishedSource } from '@/features/pipeline/server/exactPublishedSource';
 const target={assetId:'asset',submissionId:'submission',lineageId:'lineage',selection:'current' as 'current'|'historical'};
-const access={user:{id:'viewer'},isOwner:false,entitlement:{accessMode:'free'}} as never;
+const access={user:{id:'viewer'},isOwner:false,entitlement:{libraryAccess:'free'}} as never;
 const names={s:'cardforge_contributor_asset_submissions',r:'cardforge_asset_registry',l:'cardforge_pipeline_asset_lineages'};
 const style={id:'style',name:'Exact',kind:'material',targets:['shape'],appearance:{material:{baseColor:'#cc0000'}}};
 describe('exact Pipeline source visibility and identity',()=>{

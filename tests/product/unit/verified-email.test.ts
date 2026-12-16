@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import { primaryEmailAddress, resolveOwnerAccess, verifiedEmailAddresses } from '@/domain/entitlements';
-import { hasEnvironmentContributorGrant } from '@/features/account/lib/accountEntitlement';
 
 const addr = (emailAddress: string, status?: string) => ({ emailAddress, verification: status ? { status } : null });
 
@@ -11,12 +10,11 @@ describe('verified email trust', () => {
     expect(verifiedEmailAddresses(undefined)).toEqual([]);
   });
 
-  it('does not grant owner or contributor from an unverified email', () => {
+  it('does not grant Owner from an unverified email', () => {
     const env = { CARDFORGE_OWNER_ACCOUNT_EMAILS: 'owner@x.com' };
     const emails = (list: ReturnType<typeof addr>[]) => verifiedEmailAddresses(list);
     expect(resolveOwnerAccess({ authConfigured: true, isSignedIn: true, emailAddresses: emails([addr('owner@x.com', 'unverified')]), env }).isOwner).toBe(false);
     expect(resolveOwnerAccess({ authConfigured: true, isSignedIn: true, emailAddresses: emails([addr('owner@x.com', 'verified')]), env }).isOwner).toBe(true);
-    expect(hasEnvironmentContributorGrant(emails([addr('c@x.com', 'unverified')]), { CARDFORGE_CONTRIBUTOR_ACCOUNT_EMAILS: 'c@x.com' } as never)).toBe(false);
   });
 
   it('uses the primary email, not the first entry', () => {

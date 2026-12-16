@@ -55,9 +55,19 @@ export interface OwnerPerson {
   email: string | null;
   name: string;
   identityState: OwnerPersonIdentityState;
-  access: 'free' | 'paid' | 'contributor';
-  commercialPlan: 'free' | 'creator' | 'designer';
-  ownerCommercialPlan: 'free' | 'creator' | 'designer' | null;
+  /** The account's plan: the best of Stripe, the Owner grant and the role. */
+  plan: 'free' | 'creator' | 'designer';
+  planSource: 'stripe' | 'grant' | 'role' | 'none';
+  /** End date of the plan when it comes from a grant with one. */
+  planEndsAt: string | null;
+  /** What Stripe alone gives, and whether that subscription is set to end. */
+  stripePlan: 'free' | 'creator' | 'designer';
+  stripeEndsAtPeriodEnd: boolean;
+  /** The Owner grant as set in People, with its own end date even after it passes. */
+  ownerGrantPlan: 'free' | 'creator' | 'designer';
+  ownerGrantEndsAt: string | null;
+  /** The role gives Designer while a paid Stripe plan still renews: its cancel is pending. */
+  roleBillingPending: boolean;
   contributorAuthority: boolean;
   isOwner: boolean;
   ownerSource: 'clerk_private_metadata' | 'environment' | 'none';

@@ -1,50 +1,71 @@
-import type {
-  AccessMode,
-  ExportEntitlementCopy,
-  PaidPlan,
-  ProjectCapabilities,
+import {
+  getExportEntitlementCopy,
+  getProjectCapabilities,
+  readLocalCleanExports,
+  readOwnerGrant,
+  readRolePlan,
+  readStripePaidThrough,
+  readStripePlan,
+  resolvePlan,
+  type ExportEntitlementCopy,
+  type LibraryAccess,
+  type OwnerAccess,
+  type Plan,
+  type PlanSource,
+  type ProjectCapabilities,
+  type RoleTag,
 } from '@/domain/entitlements';
-import type { OwnerAccess } from '@/domain/entitlements';
 import { getStripeCustomerIdFromMetadata } from '@/features/billing/client';
-import { parseEmailList } from '@/domain/entitlements/emailList';
-import { getExportEntitlementCopy, getProjectCapabilities, resolveAccessMode } from '@/domain/entitlements';
 
 type EntitlementEnvironment = Partial<Record<
-  | 'NODE_ENV'
   | 'NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY'
   | 'CLERK_SECRET_KEY'
-  | 'CARDFORGE_ACCESS_MODE'
-  | 'NEXT_PUBLIC_CARDFORGE_ACCESS_MODE'
-  | 'CARDFORGE_PAID_ACCOUNT_EMAILS'
-  | 'CARDFORGE_CONTRIBUTOR_ACCOUNT_EMAILS',
+  | 'NEXT_PUBLIC_CARDFORGE_LOCAL_CLEAN_EXPORTS',
   string
 >>;
 
 type AccountMetadata = Record<string, unknown>;
 
-export interface ResolveAccountAccessModeInput {
-  authConfigured: boolean;
-  isSignedIn: boolean;
-  emailAddresses: string[];
-  publicMetadata?: AccountMetadata;
+/** The Contributor profile status as stored, or null when the account has no Contributor role. */
+export type ContributorRoleStatus = 'invited' | 'active' | 'inactive' | 'suspended' | null;
+
+export interface ResolveAccountEntitlementInput {
+  accountUserId?: string | null;
+  authConfigured?: boolean;
+  isSignedIn?: boolean;
+  emailAddresses?: string[];
   privateMetadata?: AccountMetadata;
+  ownerAccess?: OwnerAccess;
+  /**
+   * Read from the Contributor profile by the server. Only an active profile
+   * gives the Contributor tag and the Designer plan that comes with it.
+   */
+  contributorStatus?: ContributorRoleStatus;
   env?: EntitlementEnvironment;
   now?: Date | string;
 }
 
-export interface ResolveAccountEntitlementInput extends Partial<ResolveAccountAccessModeInput> {
-  accountUserId?: string | null;
-  env?: EntitlementEnvironment;
-  ownerAccess?: OwnerAccess;
-}
-
 export interface AccountEntitlement {
-  accessMode: AccessMode;
-  accessExpiresAt: string | null;
+  /** The one plan this account has: the strongest of Stripe, Owner grant and role. */
+  plan: Plan;
+  /** Where that plan comes from. 'none' on Free; 'local' only without sign-in. */
+  planSource: PlanSource;
+  /** When the plan ends: a grant's end date, or the paid-through date of a Stripe plan that will not renew. */
+  planEndsAt: string | null;
+  /** Paid-through date of a Stripe plan that will not renew, whatever plan wins. Null while it renews. */
+  stripePaidThrough: string | null;
+  /** Each source on its own, for People and the plan pages. */
+  planSources: { stripe: Plan; grant: Plan; role: Plan };
+  /** Owner, active Contributor, or null. Shown as a tag beside the plan. */
+  role: RoleTag;
   authorities: {
+    /** The account holds the Contributor role in Clerk, whatever its profile status. */
     contributor: boolean;
     owner: boolean;
   };
+  contributorStatus: ContributorRoleStatus;
+  /** Which shared-library rows the account can see. Derived, never stored. */
+  libraryAccess: LibraryAccess;
   accountEmail: string | null;
   accountUserId: string | null;
   authConfigured: boolean;
@@ -54,14 +75,7 @@ export interface AccountEntitlement {
   hasStripeCustomer: boolean;
   isSignedIn: boolean;
   ownerAccess: OwnerAccess;
-  commercialPlan: 'free' | PaidPlan;
-  grants: readonly {
-    kind: 'creator-capabilities';
-    source: 'contributor' | 'owner' | 'temporary' | 'environment';
-    expiresAt: string | null;
-  }[];
-  paidPlan: PaidPlan | null;
-  source: 'clerk' | 'environment';
+  source: 'clerk' | 'local';
 }
 
 const defaultOwnerAccess: OwnerAccess = {
@@ -70,13 +84,9 @@ const defaultOwnerAccess: OwnerAccess = {
 };
 
 const readEnvironment = (env?: EntitlementEnvironment): EntitlementEnvironment => env ?? {
-  NODE_ENV: process.env.NODE_ENV,
   NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY,
   CLERK_SECRET_KEY: process.env.CLERK_SECRET_KEY,
-  CARDFORGE_ACCESS_MODE: process.env.CARDFORGE_ACCESS_MODE,
-  NEXT_PUBLIC_CARDFORGE_ACCESS_MODE: process.env.NEXT_PUBLIC_CARDFORGE_ACCESS_MODE,
-  CARDFORGE_PAID_ACCOUNT_EMAILS: process.env.CARDFORGE_PAID_ACCOUNT_EMAILS,
-  CARDFORGE_CONTRIBUTOR_ACCOUNT_EMAILS: process.env.CARDFORGE_CONTRIBUTOR_ACCOUNT_EMAILS,
+  NEXT_PUBLIC_CARDFORGE_LOCAL_CLEAN_EXPORTS: process.env.NEXT_PUBLIC_CARDFORGE_LOCAL_CLEAN_EXPORTS,
 };
 
 export const isClerkAuthConfigured = (env?: EntitlementEnvironment): boolean => {
@@ -84,125 +94,25 @@ export const isClerkAuthConfigured = (env?: EntitlementEnvironment): boolean => 
   return Boolean(source.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY && source.CLERK_SECRET_KEY);
 };
 
-const parseEmailSet = (value?: string): Set<string> => new Set(parseEmailList(value));
-
-const readMetadataAccessMode = (metadata: AccountMetadata | undefined): AccessMode | null => {
-  const value = metadata?.cardforgeAccess;
-  return value === 'contributor' || value === 'paid' || value === 'free' ? value : null;
-};
-
-const readMetadataPaidPlan = (metadata: AccountMetadata | undefined): PaidPlan => (
-  metadata?.cardforgeCommercialPlan === 'designer' || metadata?.cardforgePaidPlan === 'designer' ? 'designer' : 'creator'
+/** The Contributor role as Owner > People stores it. The profile says whether it is active. */
+export const hasContributorRole = (metadata: AccountMetadata | undefined): boolean => (
+  Array.isArray(metadata?.cardforgeAuthorityRoles) && metadata.cardforgeAuthorityRoles.includes('contributor')
 );
 
-export const hasEnvironmentContributorGrant = (emailAddresses: string[], env?: EntitlementEnvironment): boolean => {
-  const allowed = parseEmailSet(readEnvironment(env).CARDFORGE_CONTRIBUTOR_ACCOUNT_EMAILS);
-  return emailAddresses.some((email) => allowed.has(email.trim().toLowerCase()));
-};
+export const readRoleTag = ({ isOwner, contributorRole, contributorStatus }: {
+  isOwner: boolean;
+  contributorRole: boolean;
+  contributorStatus: ContributorRoleStatus;
+}): RoleTag => (isOwner ? 'owner' : contributorRole && contributorStatus === 'active' ? 'contributor' : null);
 
-const readAuthorityRoles = (metadata: AccountMetadata | undefined): Set<string> => {
-  const roles = Array.isArray(metadata?.cardforgeAuthorityRoles)
-    ? metadata.cardforgeAuthorityRoles.filter((role): role is string => typeof role === 'string')
-    : [];
-  if (metadata?.cardforgeAccess === 'contributor') roles.push('contributor');
-  return new Set(roles);
-};
-
-/**
- * A past_due Stripe plan keeps access only until its payment grace ends. After
- * that the Stripe part of the projection no longer counts, without waiting for
- * another webhook; an owner grant (cardforgeOwnerCommercialPlan) still does.
- */
-const isStripeGraceExpired = (metadata: AccountMetadata | undefined, now?: Date | string): boolean => {
-  const graceEndsAt = toValidDate(metadata?.cardforgeStripeGraceEndsAt);
-  return graceEndsAt !== null && isExpired(graceEndsAt, now);
-};
-
-const readOwnerGrantPlan = (metadata: AccountMetadata | undefined): 'free' | PaidPlan => (
-  metadata?.cardforgeOwnerCommercialPlan === 'creator' || metadata?.cardforgeOwnerCommercialPlan === 'designer'
-    ? metadata.cardforgeOwnerCommercialPlan
-    : 'free'
+const readLibraryAccess = (plan: Plan, role: RoleTag): LibraryAccess => (
+  role ? 'contributor' : plan === 'free' ? 'free' : 'paid'
 );
 
-const readCommercialPlan = (
-  metadata: AccountMetadata | undefined,
-  activeMode: AccessMode,
-  now?: Date | string,
-): 'free' | PaidPlan => {
-  if (isStripeGraceExpired(metadata, now)) return readOwnerGrantPlan(metadata);
-  if (metadata?.cardforgeCommercialPlan === 'creator' || metadata?.cardforgeCommercialPlan === 'designer') {
-    return metadata.cardforgeCommercialPlan;
-  }
-  // Backward-compatible read for Stripe-backed accounts written before the
-  // commercial-plan and authority axes were separated.
-  if (activeMode === 'paid' && getStripeCustomerIdFromMetadata(metadata)) return readMetadataPaidPlan(metadata);
-  return 'free';
-};
-
-const toValidDate = (value: unknown): Date | null => {
-  if (typeof value !== 'string' || value.trim().length === 0) return null;
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date;
-};
-
-const readMetadataAccessExpiresAt = (metadata: AccountMetadata | undefined): Date | null =>
-  toValidDate(metadata?.cardforgeAccessExpiresAt);
-
-const isExpired = (expiresAt: Date | null, now?: Date | string): boolean => {
-  if (!expiresAt) return false;
-  const current = now instanceof Date ? now : now ? new Date(now) : new Date();
-  if (Number.isNaN(current.getTime())) return false;
-  return expiresAt.getTime() <= current.getTime();
-};
-
-const readActiveMetadataAccessMode = (
-  metadata: AccountMetadata | undefined,
-  now?: Date | string
-): AccessMode | null => {
-  const mode = readMetadataAccessMode(metadata);
-  if (mode === 'paid' && isExpired(readMetadataAccessExpiresAt(metadata), now)) return 'free';
-  if (mode === 'paid' && isStripeGraceExpired(metadata, now) && readOwnerGrantPlan(metadata) === 'free') return 'free';
-  return mode;
-};
-
-const readActiveMetadataAccessExpiresAt = (
-  metadata: AccountMetadata | undefined,
-  now?: Date | string
-): string | null => {
-  const mode = readMetadataAccessMode(metadata);
-  const expiresAt = readMetadataAccessExpiresAt(metadata);
-  if (mode !== 'paid' || !expiresAt || isExpired(expiresAt, now)) return null;
-  return expiresAt.toISOString();
-};
-
-export const resolveAccountAccessMode = ({
-  authConfigured,
-  isSignedIn,
-  emailAddresses,
-  privateMetadata,
-  env,
-  now,
-}: ResolveAccountAccessModeInput): AccessMode => {
-  if (!authConfigured) return resolveAccessMode(readEnvironment(env));
-  if (!isSignedIn) return 'free';
-
-  const privateMode = readActiveMetadataAccessMode(privateMetadata, now);
-  if (privateMode === 'contributor') return 'contributor';
-  if (privateMode === 'paid') return 'paid';
-
-  const source = readEnvironment(env);
-  const normalizedEmails = emailAddresses.map((email) => email.trim().toLowerCase()).filter(Boolean);
-  const paidEmails = parseEmailSet(source.CARDFORGE_PAID_ACCOUNT_EMAILS);
-
-  if (hasEnvironmentContributorGrant(normalizedEmails, source)) return 'contributor';
-  if (normalizedEmails.some((email) => paidEmails.has(email))) return 'paid';
-  return 'free';
-};
-
 /**
- * Do not admit a local export from provisional Free/Contributor capabilities.
- * The browser's signed-in flag is itself unresolved until the account fetch
- * finishes, so it must not bypass this gate.
+ * Do not admit a local export from a provisional Free plan. The browser's
+ * signed-in flag is itself unresolved until the account fetch finishes, so it
+ * must not bypass this gate.
  */
 export const isExportEntitlementUnresolved = ({
   authConfigured,
@@ -212,71 +122,81 @@ export const isExportEntitlementUnresolved = ({
   entitlementStatus: 'loading' | 'ready' | 'unavailable';
 }): boolean => authConfigured && entitlementStatus !== 'ready';
 
+const buildEntitlement = (
+  base: Omit<AccountEntitlement, 'canExportClean' | 'capabilities' | 'copy' | 'libraryAccess'>,
+): AccountEntitlement => {
+  const capabilities = getProjectCapabilities(base.plan);
+  return {
+    ...base,
+    libraryAccess: readLibraryAccess(base.plan, base.role),
+    canExportClean: capabilities.canExportClean,
+    capabilities,
+    copy: getExportEntitlementCopy(base.plan, base.role, base.planEndsAt),
+  };
+};
+
 export const resolveAccountEntitlement = ({
   accountUserId = null,
   authConfigured,
   isSignedIn = false,
   emailAddresses = [],
   privateMetadata = {},
+  ownerAccess = defaultOwnerAccess,
+  contributorStatus = null,
   env,
   now,
-  ownerAccess = defaultOwnerAccess,
 }: ResolveAccountEntitlementInput = {}): AccountEntitlement => {
   const configured = authConfigured ?? isClerkAuthConfigured(env);
-  const baseAccessMode = resolveAccountAccessMode({
-    authConfigured: configured,
-    isSignedIn,
-    emailAddresses,
-    privateMetadata,
-    env,
-    now,
-  });
-  const roles = readAuthorityRoles(privateMetadata);
-  const contributor = roles.has('contributor') || baseAccessMode === 'contributor' || ownerAccess.isOwner;
-  const commercialPlan = configured && isSignedIn
-    ? readCommercialPlan(privateMetadata, baseAccessMode, now)
-    : 'free';
-  const hasCreatorGrant = contributor || baseAccessMode === 'paid';
-  const accessMode: AccessMode = contributor ? 'contributor' : hasCreatorGrant || commercialPlan !== 'free' ? 'paid' : 'free';
-  const capabilities = getProjectCapabilities(accessMode);
-  const paidPlan = commercialPlan !== 'free'
-    ? commercialPlan
-    : baseAccessMode === 'paid'
-      ? readMetadataPaidPlan(privateMetadata)
-      : null;
-  const copy = getExportEntitlementCopy(accessMode, paidPlan);
-  const accessExpiresAt = configured && isSignedIn
-    ? readActiveMetadataAccessExpiresAt(privateMetadata, now)
-    : null;
-  const grants: AccountEntitlement['grants'] = !hasCreatorGrant || commercialPlan !== 'free'
-    ? []
-    : [{
-        kind: 'creator-capabilities',
-        source: ownerAccess.isOwner ? 'owner' : contributor ? 'contributor' : configured ? 'temporary' : 'environment',
-        expiresAt: accessExpiresAt,
-      }];
-  const stripeCustomerId = configured && isSignedIn
-    ? getStripeCustomerIdFromMetadata(privateMetadata)
-    : null;
-
-  return {
-    accessMode,
-    accessExpiresAt,
-    authorities: { contributor, owner: ownerAccess.isOwner },
+  const common = {
     accountEmail: emailAddresses[0] || null,
     accountUserId,
     authConfigured: configured,
-    canExportClean: capabilities.canExportClean,
-    capabilities,
-    copy,
-    hasStripeCustomer: Boolean(stripeCustomerId),
     isSignedIn,
     ownerAccess,
-    commercialPlan,
-    grants,
-    // Compatibility projection for consumers that need the effective paid
-    // tier while they migrate to commercialPlan + grants.
-    paidPlan,
-    source: configured ? 'clerk' : 'environment',
   };
+
+  if (!configured) {
+    const plan: Plan = readLocalCleanExports(readEnvironment(env)) ? 'designer' : 'free';
+    return buildEntitlement({
+      ...common,
+      plan,
+      planSource: plan === 'free' ? 'none' : 'local',
+      planEndsAt: null,
+      stripePaidThrough: null,
+      planSources: { stripe: 'free', grant: 'free', role: 'free' },
+      role: null,
+      authorities: { contributor: false, owner: false },
+      contributorStatus: null,
+      hasStripeCustomer: false,
+      source: 'local',
+    });
+  }
+
+  const signedInMetadata = isSignedIn ? privateMetadata : {};
+  const contributorRole = isSignedIn && hasContributorRole(signedInMetadata);
+  const status: ContributorRoleStatus = contributorRole ? contributorStatus : null;
+  const isOwner = isSignedIn && ownerAccess.isOwner;
+  const role = readRoleTag({ isOwner, contributorRole, contributorStatus: status });
+  const stripePlan = readStripePlan(signedInMetadata, now);
+  const stripePaidThrough = stripePlan === 'free' ? null : readStripePaidThrough(signedInMetadata);
+  const resolved = resolvePlan({
+    stripePlan,
+    stripeEndsAt: stripePaidThrough,
+    grant: readOwnerGrant(signedInMetadata, now),
+    rolePlan: readRolePlan(role),
+  });
+
+  return buildEntitlement({
+    ...common,
+    plan: resolved.plan,
+    planSource: resolved.source,
+    planEndsAt: resolved.endsAt,
+    stripePaidThrough,
+    planSources: { stripe: resolved.stripePlan, grant: resolved.grantPlan, role: resolved.rolePlan },
+    role,
+    authorities: { contributor: contributorRole, owner: isOwner },
+    contributorStatus: status,
+    hasStripeCustomer: Boolean(getStripeCustomerIdFromMetadata(signedInMetadata)),
+    source: 'clerk',
+  });
 };

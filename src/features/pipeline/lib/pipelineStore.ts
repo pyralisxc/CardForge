@@ -244,7 +244,6 @@ export const updateContributorProfileOverrides = async ({
     monthly_submission_limit_override: normalized.monthly_submission_limit_override,
     monthly_published_requirement_override: normalized.monthly_published_requirement_override,
     owner_note: normalized.owner_note,
-    ...(normalized.status ? { status: normalized.status } : {}),
   };
   try {
     await updateContributorPipelineRules({

@@ -33,7 +33,13 @@ vi.mock('@clerk/nextjs/server', () => ({ clerkClient: async () => ({ users: {
     return { id, privateMetadata: state.metadata };
   },
   updateUserMetadata: async (_id: string, patch: { privateMetadata: Record<string, unknown> }) => {
-    state.updates(patch); state.metadata = patch.privateMetadata;
+    // Clerk merges a patch into the stored metadata, and a null value removes the key.
+    state.updates(patch);
+    const merged: Record<string, unknown> = { ...state.metadata };
+    for (const [key, value] of Object.entries(patch.privateMetadata)) {
+      if (value === null) delete merged[key]; else merged[key] = value;
+    }
+    state.metadata = merged;
   },
 } }) }));
 vi.mock('@/infrastructure/database/supabaseServer', () => ({ getSupabaseServerClient: () => ({
@@ -72,7 +78,7 @@ describe('one current Stripe entitlement projection', () => {
     if (reverse) state.subscriptions.reverse();
     const response = await reconcileBillingState();
     expect(response.status).toBe(200);
-    expect(state.metadata).toMatchObject({ cardforgeCommercialPlan: 'creator', cardforgeStripeSubscriptionId: 'sub_active' });
+    expect(state.metadata).toMatchObject({ cardforgePaidPlan: 'creator', cardforgeStripeSubscriptionId: 'sub_active' });
     expect(state.updates).toHaveBeenCalledTimes(1);
   });
   it('keeps Designer across different customers and event ordering, excluding another account', async () => {
@@ -82,7 +88,7 @@ describe('one current Stripe entitlement projection', () => {
     state.subscriptions.push(foreign);
     await syncSubscriptionAccess('sub_designer', stripe);
     await syncSubscriptionAccess('sub_creator', stripe);
-    expect(state.metadata.cardforgeCommercialPlan).toBe('designer');
+    expect(state.metadata.cardforgePaidPlan).toBe('designer');
     expect(state.metadata.cardforgeStripeSubscriptionId).toBe('sub_designer');
     expect(state.updates).toHaveBeenCalledTimes(1);
   });
@@ -92,52 +98,54 @@ describe('one current Stripe entitlement projection', () => {
     expect(state.metadata.cardforgeStripeSubscriptionId).toBe('sub_active');
     expect(providers.stripe.subscriptions.list).toHaveBeenCalledWith(expect.objectContaining({ starting_after: 'sub_old_99' }));
   });
-  it('preserves Contributor authority and manual grants when unrelated subscriptions end', async () => {
+  it('preserves the Contributor role and Owner grants when unrelated subscriptions end', async () => {
     state.subscriptions = [subscription('sub_old', 'canceled')];
-    state.metadata = { cardforgeAccess: 'paid', cardforgeCommercialPlan: 'designer', cardforgeRole: 'owner' };
+    state.metadata = { cardforgeOwnerCommercialPlan: 'designer', cardforgeAuthorityRoles: ['contributor'] };
     await expect(syncSubscriptionAccess('sub_old', stripe)).resolves.toBe('unchanged');
     expect(state.updates).not.toHaveBeenCalled();
-    state.metadata = { cardforgeAccess: 'paid', cardforgeStripeSubscriptionId: 'sub_old', cardforgeAuthorityRoles: ['contributor'] };
+    state.metadata = { cardforgePaidPlan: 'creator', cardforgeStripeSubscriptionId: 'sub_old', cardforgeAuthorityRoles: ['contributor'] };
     await syncSubscriptionAccess('sub_old', stripe);
-    expect(state.metadata).toMatchObject({ cardforgeAccess: 'contributor', cardforgeAuthorityRoles: ['contributor'] });
+    expect(state.metadata).toMatchObject({ cardforgeAuthorityRoles: ['contributor'] });
+    expect(state.metadata).not.toHaveProperty('cardforgePaidPlan');
   });
   it('leaves metadata untouched on provider failure and releases the account lock', async () => {
     state.subscriptions = [subscription('sub_old', 'canceled')]; state.failList = true;
     await expect(syncSubscriptionAccess('sub_old', stripe)).rejects.toThrow('Stripe unavailable');
     expect(state.updates).not.toHaveBeenCalled(); expect(state.locked).toBe(false);
   });
-  it('preserves an explicit extra grant after Stripe cancellation', async () => {
+  it('preserves an Owner grant after Stripe cancellation', async () => {
     state.subscriptions = [subscription('sub_old', 'canceled')];
-    state.metadata = { cardforgeAccess: 'paid', cardforgeStripeSubscriptionId: 'sub_old', cardforgeOwnerCommercialPlan: 'designer', cardforgePaidPlan: 'creator' };
+    state.metadata = { cardforgeStripeSubscriptionId: 'sub_old', cardforgeOwnerCommercialPlan: 'designer', cardforgeOwnerGrantEndsAt: '2027-03-03T00:00:00.000Z', cardforgePaidPlan: 'creator' };
     await syncSubscriptionAccess('sub_old', stripe);
-    expect(state.metadata).toMatchObject({ cardforgeAccess: 'paid', cardforgeCommercialPlan: 'designer', cardforgeOwnerCommercialPlan: 'designer', cardforgePaidPlan: null });
-  });
-  it('requires confirmation for ambiguous older owner+Stripe records without changing access', async () => {
-    state.subscriptions = [subscription('sub_old', 'canceled')];
-    state.metadata = { cardforgeAccess: 'paid', cardforgeStripeSubscriptionId: 'sub_old', cardforgeCommercialPlan: 'designer', cardforgeOwnerUpdatedAt: '2026-09-08T00:00:00Z' };
-    await expect(syncSubscriptionAccess('sub_old', stripe)).rejects.toThrow('ambiguous provenance');
-    expect(state.updates).not.toHaveBeenCalled();
-    expect(state.metadata.cardforgeCommercialPlan).toBe('designer');
+    expect(state.metadata).toMatchObject({ cardforgeOwnerCommercialPlan: 'designer', cardforgeOwnerGrantEndsAt: '2027-03-03T00:00:00.000Z' });
+    expect(state.metadata).not.toHaveProperty('cardforgePaidPlan');
   });
   it('refuses concurrent repair while another projection owns the same lock', async () => {
     state.subscriptions = [subscription('sub_active', 'active')]; state.locked = true;
     await expect(syncSubscriptionAccess('sub_active', stripe, undefined, { lockRetryDelaysMs: [] })).rejects.toThrow('still processing');
     expect(state.updates).not.toHaveBeenCalled();
   });
-  it('preserves an unbound legacy Designer grant when the first active Creator subscription arrives', async () => {
+  it('clears the retired access fields when Stripe writes its plan', async () => {
     state.subscriptions = [subscription('sub_creator', 'active')];
-    const legacy = { cardforgeAccess: 'paid', cardforgeCommercialPlan: 'designer' };
-    state.metadata = { ...legacy };
-    await expect(syncSubscriptionAccess('sub_creator', stripe)).rejects.toThrow('ambiguous provenance');
-    expect(state.updates).not.toHaveBeenCalled();
-    expect(state.metadata).toEqual(legacy);
+    state.metadata = { cardforgeAccess: 'paid', cardforgeCommercialPlan: 'designer', cardforgeAccessExpiresAt: '2099-01-01T00:00:00Z' };
+    await syncSubscriptionAccess('sub_creator', stripe);
+    expect(state.metadata).toMatchObject({ cardforgePaidPlan: 'creator', cardforgeStripeSubscriptionId: 'sub_creator' });
+    for (const retired of ['cardforgeAccess', 'cardforgeCommercialPlan', 'cardforgeAccessExpiresAt']) expect(state.metadata).not.toHaveProperty(retired);
     expect(state.locked).toBe(false);
+  });
+  it('records a cancel scheduled in Stripe with its paid-through date, so the account keeps the plan until then and can see when it ends', async () => {
+    const periodEnd = Date.UTC(2027, 0, 15) / 1000;
+    const ending = subscription('sub_ending', 'active');
+    state.subscriptions = [{ ...ending, cancel_at_period_end: true, items: { data: [{ ...ending.items.data[0], current_period_end: periodEnd }] } } as never];
+    await syncSubscriptionAccess('sub_ending', stripe);
+    expect(state.metadata).toMatchObject({ cardforgePaidPlan: 'creator', cardforgeStripeEndsAtPeriodEnd: true, cardforgeStripePaidThroughAt: '2027-01-15T00:00:00.000Z' });
   });
   it('waits briefly for a busy account lock instead of failing at once', async () => {
     state.subscriptions = [subscription('sub_active', 'active')]; state.locked = true;
     setTimeout(() => { state.locked = false; }, 5);
     await expect(syncSubscriptionAccess('sub_active', stripe, undefined, { lockRetryDelaysMs: [20, 20] })).resolves.toBe('paid');
-    expect(state.metadata).toMatchObject({ cardforgeCommercialPlan: 'creator', cardforgeStripeGraceEndsAt: null });
+    expect(state.metadata).toMatchObject({ cardforgePaidPlan: 'creator' });
+    expect(state.metadata).not.toHaveProperty('cardforgeStripeGraceEndsAt');
   });
   it('records a deleted account without writing anything and releases the lock', async () => {
     state.subscriptions = [subscription('sub_gone', 'canceled')]; state.missingUser = true;
@@ -148,9 +156,10 @@ describe('one current Stripe entitlement projection', () => {
     const due = { ...subscription('sub_due', 'past_due'), items: { data: [{ current_period_start: Date.parse('2026-12-01T00:00:00Z') / 1000, price: { id: 'price_creator', unit_amount: 1000, currency: 'usd' } }] } };
     state.subscriptions = [due];
     await syncSubscriptionAccess('sub_due', stripe, undefined, { now: new Date('2026-12-03T00:00:00Z') });
-    expect(state.metadata).toMatchObject({ cardforgeCommercialPlan: 'creator', cardforgeStripeSubscriptionId: 'sub_due', cardforgeStripeGraceEndsAt: '2026-12-15T00:00:00.000Z' });
+    expect(state.metadata).toMatchObject({ cardforgePaidPlan: 'creator', cardforgeStripeSubscriptionId: 'sub_due', cardforgeStripeGraceEndsAt: '2026-12-15T00:00:00.000Z' });
     await syncSubscriptionAccess('sub_due', stripe, undefined, { now: new Date('2026-12-16T00:00:00Z') });
-    expect(state.metadata).toMatchObject({ cardforgeCommercialPlan: 'free', cardforgePaidPlan: null, cardforgeStripeGraceEndsAt: null });
+    expect(state.metadata).not.toHaveProperty('cardforgePaidPlan');
+    expect(state.metadata).not.toHaveProperty('cardforgeStripeGraceEndsAt');
   });
   it('reports every plan subscription that grants access so a duplicate is visible', async () => {
     state.subscriptions = [subscription('sub_a', 'active'), subscription('sub_b', 'active', 'designer', 'cus_two')];

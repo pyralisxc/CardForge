@@ -3,33 +3,17 @@ export interface AccountDisplayInput {
   email?: string | null;
 }
 
+import { getExportEntitlementCopy, type Plan, type RoleTag } from '@/domain/entitlements';
+
 export interface AccountAccessDisplayInput {
-  isOwner: boolean;
-  isContributor: boolean;
-  accessExpiresAt: string | null;
-  paidPlan: 'creator' | 'designer' | null;
-  canExportClean: boolean;
+  plan: Plan;
+  planEndsAt: string | null;
+  role: RoleTag;
 }
 
-export function formatAccountAccessExpiration(value: string | null, locale?: string): string | null {
-  if (!value) return null;
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return null;
-  return new Intl.DateTimeFormat(locale, {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  }).format(date);
-}
-
-export function getAccountAccessLabel(input: AccountAccessDisplayInput, locale?: string): string {
-  if (input.isOwner) return 'Owner access';
-  if (input.isContributor) return 'Contributor access';
-
-  const expiration = formatAccountAccessExpiration(input.accessExpiresAt, locale);
-  if (expiration) return `Creator Pass through ${expiration}`;
-  if (input.paidPlan === 'designer') return 'Designer Pass';
-  return input.canExportClean ? 'Creator Pass' : 'Free';
+/** One plan name everywhere, with Owner or Contributor as a tag: "Designer Pass · Owner". */
+export function getAccountAccessLabel({ plan, planEndsAt, role }: AccountAccessDisplayInput): string {
+  return getExportEntitlementCopy(plan, role, planEndsAt).modeLabel;
 }
 
 export function getAccountDisplayName({ displayName, email }: AccountDisplayInput): string | null {

@@ -121,7 +121,7 @@ export function ContributorProgramPage({
               )}
             </div>
             {!accessLoading && !accessError && entitlement.authConfigured && signedIn && !isContributor ? (
-              <>
+              <div id="contributor-request" className="scroll-mt-24">
                 {hasContributorRole ? <p className="mt-4 text-sm text-[var(--cf-text-muted)]">Your Contributor profile is not active. Open your account to check your access, or contact us for help.</p> : null}
                 <ContactRequestForm
                   kind="contributor"
@@ -129,7 +129,7 @@ export function ContributorProgramPage({
                   defaultName=""
                   defaultSubject="CardForge Contributor program request"
                 />
-              </>
+              </div>
             ) : null}
           </div>
 

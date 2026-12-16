@@ -52,7 +52,7 @@ describe('CardForge Owner plugin', () => {
       };
       expect(packagedManifest).toMatchObject({
         name: 'cardforge-owner',
-        version: '0.8.2',
+        version: '0.8.3',
         mcpServers: './.mcp.json',
         interface: {
           displayName: 'CardForge Owner',

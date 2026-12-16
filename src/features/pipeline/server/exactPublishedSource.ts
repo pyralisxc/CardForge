@@ -29,7 +29,7 @@ export async function readExactPublishedSource(access: AccountToolAccess, target
     const s = submission.data; const r = registry.data; const l = lineage.data;
     if (!s || !l) throw new PipelineRegistryCommandError('Exact Pipeline revision was not found.', 404);
     const current = r?.contributor_submission_id === s.id && r?.status === 'published';
-    const visible = current && getVisibleRegistryAccessTiers(access.entitlement.accessMode).includes(r?.access_tier);
+    const visible = current && getVisibleRegistryAccessTiers(access.entitlement.libraryAccess).includes(r?.access_tier);
     if (!access.isOwner && s.contributor_id !== access.user.id && !visible) {
       throw new PipelineRegistryCommandError('This exact Pipeline revision is not accessible to this account.', 403);
     }

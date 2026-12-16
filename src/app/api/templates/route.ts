@@ -27,7 +27,7 @@ import {
 export async function GET() {
   try {
     const entitlement = await getCurrentCardforgeEntitlement();
-    return createNoStoreJsonResponse((await getCachedCardForgeCatalog(entitlement.accessMode)).templates);
+    return createNoStoreJsonResponse((await getCachedCardForgeCatalog(entitlement.libraryAccess)).templates);
   } catch (error) {
     console.error('Failed to load template library:', error);
     return createApiErrorResponse(

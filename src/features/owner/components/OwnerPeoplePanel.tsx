@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, ChevronLeft, ChevronRight, Save, Search, ShieldOff, Trash2, UserRoundCog, Users } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import { formatPlanLabel, PLAN_LABELS } from '@/domain/entitlements';
 import { useToast } from '@/components/ui/use-toast';
 import type {
   OwnerPeoplePage,
@@ -15,7 +16,9 @@ import { formatOwnerDateTime, OwnerMetricTile } from './OwnerPanelPrimitives';
 type PeopleFilter = 'all' | 'contributors' | 'active' | 'needs_attention';
 
 type PersonDraft = {
-  commercialPlan: OwnerPerson['commercialPlan'] | '';
+  commercialPlan: OwnerPerson['ownerGrantPlan'];
+  /** YYYY-MM-DD, or '' for a grant with no end date. */
+  grantEndsAt: string;
   contributorAuthority: boolean;
   owner: boolean;
   accountNote: string;
@@ -52,7 +55,8 @@ const CORE_GRANTS = [
 const inputClassName = 'min-h-11 w-full border border-[var(--cf-border)] bg-[var(--cf-canvas)] px-3 text-[var(--cf-accent-text)] outline-none focus:border-[var(--cf-accent)]';
 
 const createDraft = (person: OwnerPerson): PersonDraft => ({
-  commercialPlan: person.ownerCommercialPlan ?? '',
+  commercialPlan: person.ownerGrantPlan,
+  grantEndsAt: person.ownerGrantEndsAt?.slice(0, 10) ?? '',
   contributorAuthority: person.contributorAuthority,
   owner: person.isOwner,
   accountNote: person.accountNote,
@@ -66,6 +70,22 @@ const createDraft = (person: OwnerPerson): PersonDraft => ({
   monthlyPublishedRequirementOverride: person.monthlyPublishedRequirementOverride === null ? '' : String(person.monthlyPublishedRequirementOverride),
   contributorNote: person.contributorNote,
 });
+
+const PLAN_SOURCE_LABELS: Record<OwnerPerson['planSource'], string> = {
+  stripe: 'Stripe',
+  grant: 'Owner grant',
+  role: 'Role',
+  none: 'No paid source',
+};
+
+const planLabel = (person: OwnerPerson) => formatPlanLabel(person.plan, person.planEndsAt);
+
+/** True when the saved role will include Designer Pass and did not before. */
+const roleWillIncludeDesigner = (person: OwnerPerson, draft: PersonDraft) => {
+  const before = person.isOwner || (person.contributorAuthority && person.profileStatus === 'active');
+  const after = draft.owner || (draft.contributorAuthority && draft.profileStatus === 'active');
+  return after && !before;
+};
 
 const identityLabel = (person: OwnerPerson) => {
   if (person.identityState === 'history_only') return 'History only';
@@ -168,10 +188,18 @@ export function OwnerPeoplePanel({ currentOwnerId }: { currentOwnerId: string | 
 
   const save = () => {
     if (!selected || !draft) return;
+    if (roleWillIncludeDesigner(selected, draft) && selected.stripePlan !== 'free' && !selected.stripeEndsAtPeriodEnd
+      && !window.confirm(`This role includes Designer Pass. Their paid ${PLAN_LABELS[selected.stripePlan]} will stop renewing at the end of the month they have paid for, with no refund. Save?`)) return;
     void mutate('PATCH', {
       action: 'update',
       userId: selected.id,
-      account: { commercialPlan: draft.commercialPlan, contributor: draft.contributorAuthority, owner: draft.owner, note: draft.accountNote },
+      account: {
+        commercialPlan: draft.commercialPlan,
+        grantEndsAt: draft.commercialPlan === 'free' ? null : draft.grantEndsAt || null,
+        contributor: draft.contributorAuthority,
+        owner: draft.owner,
+        note: draft.accountNote,
+      },
       contributor: {
         status: draft.profileStatus,
         canDraftCampaigns: draft.canDraftCampaigns,
@@ -210,9 +238,9 @@ export function OwnerPeoplePanel({ currentOwnerId }: { currentOwnerId: string | 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1.15fr)_minmax(22rem,0.85fr)]">
         <div className="space-y-2">
           {people?.items.map((person) => {
-            const attention = person.identityState === 'history_only' || (person.profileStatus === 'active' && !person.contributorAuthority && !person.isOwner) || (person.contributorAuthority && person.profileStatus === null);
+            const attention = person.roleBillingPending || person.identityState === 'history_only' || (person.profileStatus === 'active' && !person.contributorAuthority && !person.isOwner) || (person.contributorAuthority && person.profileStatus === null);
             return <button key={person.id} type="button" onClick={() => setSelected(person)} className={`w-full border p-4 text-left transition-colors ${selected?.id === person.id ? 'border-[var(--cf-accent)] bg-[var(--cf-surface-hover)]' : 'border-[var(--cf-border-subtle)] bg-[var(--cf-surface)] hover:border-[var(--cf-warning-border)]'}`}>
-              <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="font-semibold text-[var(--cf-accent-text)]">{person.name}</p><p className="mt-1 text-xs text-[var(--cf-text-subtle)]">{person.email ?? person.id}</p></div><div className="flex flex-wrap gap-2"><span className={`border px-2 py-1 text-[10px] uppercase tracking-[0.12em] ${attention ? 'border-[var(--cf-warning-border)] text-[var(--cf-warning)]' : 'border-[#497352] text-[#a8e7b8]'}`}>{identityLabel(person)}</span><span className="border border-[var(--cf-border)] px-2 py-1 text-[10px] uppercase tracking-[0.12em] text-[var(--cf-text-muted)]">{person.commercialPlan}</span>{person.contributorAuthority ? <span className="border border-[var(--cf-border)] px-2 py-1 text-[10px] uppercase tracking-[0.12em] text-[var(--cf-text-muted)]">Contributor</span> : null}{person.isOwner ? <span className="border border-[var(--cf-border)] px-2 py-1 text-[10px] uppercase tracking-[0.12em] text-[var(--cf-text-muted)]">Owner</span> : null}{person.profileStatus ? <span className="border border-[var(--cf-border)] px-2 py-1 text-[10px] uppercase tracking-[0.12em] text-[var(--cf-text-muted)]">{person.profileStatus}</span> : null}</div></div>
+              <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="font-semibold text-[var(--cf-accent-text)]">{person.name}</p><p className="mt-1 text-xs text-[var(--cf-text-subtle)]">{person.email ?? person.id}</p></div><div className="flex flex-wrap gap-2"><span className={`border px-2 py-1 text-[10px] uppercase tracking-[0.12em] ${attention ? 'border-[var(--cf-warning-border)] text-[var(--cf-warning)]' : 'border-[#497352] text-[#a8e7b8]'}`}>{identityLabel(person)}</span><span className="border border-[var(--cf-border)] px-2 py-1 text-[10px] uppercase tracking-[0.12em] text-[var(--cf-text-muted)]" title={`Plan from ${PLAN_SOURCE_LABELS[person.planSource]}`}>{planLabel(person)}{person.planSource !== 'none' ? ` · ${PLAN_SOURCE_LABELS[person.planSource]}` : ''}</span>{person.roleBillingPending ? <span className="border border-[var(--cf-warning-border)] px-2 py-1 text-[10px] uppercase tracking-[0.12em] text-[var(--cf-warning)]">Cancel pending</span> : null}{person.contributorAuthority ? <span className="border border-[var(--cf-border)] px-2 py-1 text-[10px] uppercase tracking-[0.12em] text-[var(--cf-text-muted)]">Contributor</span> : null}{person.isOwner ? <span className="border border-[var(--cf-border)] px-2 py-1 text-[10px] uppercase tracking-[0.12em] text-[var(--cf-text-muted)]">Owner</span> : null}{person.profileStatus ? <span className="border border-[var(--cf-border)] px-2 py-1 text-[10px] uppercase tracking-[0.12em] text-[var(--cf-text-muted)]">{person.profileStatus}</span> : null}</div></div>
               <p className="mt-3 text-xs text-[var(--cf-text-muted)]">{person.submissions.total} submissions · {person.submissions.published} published · {person.submissions.inReview} in review · Last sign-in {formatOwnerDateTime(person.lastSignInAt)}</p>
             </button>;
           })}
@@ -227,7 +255,18 @@ export function OwnerPeoplePanel({ currentOwnerId }: { currentOwnerId: string | 
             {selected.identityState === 'history_only' ? <div className="mt-4 border border-[var(--cf-warning-border)] bg-[var(--cf-warning-surface)] p-3 text-sm leading-6 text-[var(--cf-warning)]"><AlertTriangle className="mr-2 inline h-4 w-4" />This Clerk account no longer exists. Contribution history remains intentionally attributed to this profile.</div> : null}
 
             {selected.identityState !== 'history_only' ? <div className="mt-4 grid gap-3">
-              <label className="grid gap-1 text-xs text-[var(--cf-text-muted)]">Extra access grant<select className={inputClassName} value={draft.commercialPlan} onChange={(event) => setDraft((current) => current ? { ...current, commercialPlan: event.target.value as PersonDraft['commercialPlan'] } : current)}><option value="" disabled>Confirm the previous grant</option><option value="free">No extra access</option><option value="creator">Creator Pass</option><option value="designer">Designer Pass</option></select><span>Paid subscriptions remain active. Removing this grant does not cancel Stripe billing.</span>{selected.ownerCommercialPlan === null ? <span role="status">This older record combined a manual plan with Stripe billing. Confirm the intended extra grant before saving; billing repair will preserve it until confirmed.</span> : null}</label>
+              <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 border border-[var(--cf-border-subtle)] bg-[var(--cf-surface-inset)] p-3 text-xs text-[var(--cf-text-muted)]">
+                <dt>Plan</dt><dd className="text-[var(--cf-accent-text)]">{planLabel(selected)}{selected.planSource !== 'none' ? ` (from ${PLAN_SOURCE_LABELS[selected.planSource]})` : ''}</dd>
+                <dt>Stripe</dt><dd>{selected.stripePlan === 'free' ? 'No paid plan' : `${PLAN_LABELS[selected.stripePlan]}${selected.stripeEndsAtPeriodEnd ? ', ends after the paid month' : ', renews'}`}</dd>
+                <dt>Role</dt><dd>{selected.isOwner ? 'Owner' : selected.contributorAuthority ? `Contributor (${selected.profileStatus ?? 'no profile'})` : 'None'}</dd>
+                <dt>Owner grant</dt><dd>{selected.ownerGrantPlan === 'free' ? 'None' : formatPlanLabel(selected.ownerGrantPlan, selected.ownerGrantEndsAt)}</dd>
+              </dl>
+              {selected.roleBillingPending ? <div className="border border-[var(--cf-warning-border)] bg-[var(--cf-warning-surface)] p-3 text-sm leading-6 text-[var(--cf-warning)]"><AlertTriangle className="mr-2 inline h-4 w-4" />Cancel pending. Their role includes Designer Pass, but their paid {PLAN_LABELS[selected.stripePlan]} still renews. Ending it stops renewal after the month they have paid for, with no refund.<Button type="button" size="sm" variant="outline" className="mt-2 block" disabled={busy} onClick={() => void mutate('PATCH', { action: 'end_role_billing', userId: selected.id }, 'Paid plan set to end')}>End paid plan</Button></div> : null}
+              <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+                <label className="grid gap-1 text-xs text-[var(--cf-text-muted)]">Owner grant<select className={inputClassName} value={draft.commercialPlan} onChange={(event) => setDraft((current) => current ? { ...current, commercialPlan: event.target.value as PersonDraft['commercialPlan'] } : current)}><option value="free">No grant</option><option value="creator">Creator Pass</option><option value="designer">Designer Pass</option></select></label>
+                <label className="grid gap-1 text-xs text-[var(--cf-text-muted)]">Grant ends<input type="date" className={inputClassName} disabled={draft.commercialPlan === 'free'} value={draft.commercialPlan === 'free' ? '' : draft.grantEndsAt} onChange={(event) => setDraft((current) => current ? { ...current, grantEndsAt: event.target.value } : current)} /></label>
+              </div>
+              <p className="text-xs text-[var(--cf-text-muted)]">Leave the end date blank for a grant with no end. A grant never charges or cancels Stripe billing; the account gets whichever plan is best.</p>
               <label className="flex min-h-11 items-center justify-between gap-3 border border-[var(--cf-border-subtle)] bg-[var(--cf-surface-inset)] p-3 text-sm text-[var(--cf-accent-text)]"><span>Owner authority<span className="mt-1 block text-[11px] text-[var(--cf-text-subtle)]">{selected.ownerSource === 'environment' ? 'Owned by the Vercel owner-email allowlist.' : 'Owned by Clerk private metadata.'}</span></span><input type="checkbox" checked={draft.owner} disabled={selected.id === currentOwnerId || selected.ownerSource === 'environment'} onChange={(event) => setDraft((current) => current ? { ...current, owner: event.target.checked } : current)} /></label>
               {selected.isOwner ? <p className="text-xs text-[var(--cf-text-muted)]">Owner authority independently includes Contributor capabilities, even if the Contributor grant or profile is inactive.</p> : null}
               <label className="grid gap-1 text-xs text-[var(--cf-text-muted)]">Account note<textarea className="min-h-20 border border-[var(--cf-border)] bg-[var(--cf-canvas)] p-3 text-[var(--cf-accent-text)]" value={draft.accountNote} onChange={(event) => setDraft((current) => current ? { ...current, accountNote: event.target.value } : current)} /></label>

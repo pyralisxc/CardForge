@@ -30,7 +30,7 @@ describe('CardForge Owner MCP access', () => {
     vi.mocked(auth).mockResolvedValue({ userId: 'clerk-owner' } as never);
     vi.mocked(getAccountToolAccessForUserId).mockResolvedValue({
       user,
-      entitlement: { accessMode: 'owner' },
+      entitlement: { plan: 'designer', role: 'owner' },
       isOwner: true,
       email: user.email,
       displayName: 'Owner Operator',
@@ -48,7 +48,7 @@ describe('CardForge Owner MCP access', () => {
   it('rejects a normal CardForge account even though Studio MCP remains available', async () => {
     vi.mocked(getAccountToolAccessForUserId).mockResolvedValue({
       user,
-      entitlement: { accessMode: 'free' },
+      entitlement: { plan: 'free', role: null },
       isOwner: false,
       email: user.email,
       displayName: 'Owner Operator',

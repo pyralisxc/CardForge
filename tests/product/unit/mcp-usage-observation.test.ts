@@ -12,11 +12,10 @@ import {
 
 describe('MCP usage observation', () => {
   it('maps account access to usage tiers without changing sign-in entitlement', () => {
-    expect(resolveMcpUsagePlanKey({ accessMode: 'free', isOwner: false })).toBe('free');
-    expect(resolveMcpUsagePlanKey({ accessMode: 'paid', isOwner: false })).toBe('creator');
-    expect(resolveMcpUsagePlanKey({ accessMode: 'paid', paidPlan: 'designer', isOwner: false })).toBe('designer');
-    expect(resolveMcpUsagePlanKey({ accessMode: 'contributor', isOwner: false })).toBe('designer');
-    expect(resolveMcpUsagePlanKey({ accessMode: 'free', isOwner: true })).toBe('designer');
+    // The usage tier is the account's one plan; a role's Designer is already in that plan.
+    expect(resolveMcpUsagePlanKey({ plan: 'free' })).toBe('free');
+    expect(resolveMcpUsagePlanKey({ plan: 'creator' })).toBe('creator');
+    expect(resolveMcpUsagePlanKey({ plan: 'designer' })).toBe('designer');
     expect(isMcpAvailableForAccount({ isSignedIn: true })).toBe(true);
     expect(isMcpAvailableForAccount({ isSignedIn: false })).toBe(false);
     expect(DEFAULT_MCP_ALLOWANCES.map(({ monthlyActionLimit }) => monthlyActionLimit)).toEqual([30, 300, 1_000, 10_000]);

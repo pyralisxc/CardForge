@@ -27,8 +27,7 @@ jobs:
     env:
       CARDFORGE_E2E_SERVER: production
       CARDFORGE_E2E_BROWSER: 'true'
-      CARDFORGE_ACCESS_MODE: contributor
-      NEXT_PUBLIC_CARDFORGE_ACCESS_MODE: contributor
+      NEXT_PUBLIC_CARDFORGE_LOCAL_CLEAN_EXPORTS: 'true'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

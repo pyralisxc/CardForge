@@ -32,7 +32,7 @@ const id = '10000000-0000-4000-8000-000000000001';
 const metadata = { name: 'Saved Template', description: 'Creates editable cards', sourceNotes: 'Original source and rights observed', specialtyTags: ['games'], useCaseTags: ['tcg'], semanticRole: 'template-front', visualFamily: 'Test family', variantKind: 'base', compatibilityTags: [], requestedStudioDestination: 'template.front' };
 beforeEach(() => {
   vi.resetAllMocks(); f.writes = []; f.zero = false; f.writeError = false; f.reviewBeforeWrite = false; f.readErrorAfterWrite = false;
-  f.account.mockResolvedValue({ user: { id: 'author' }, isOwner: false, entitlement: { accessMode: 'contributor' } });
+  f.account.mockResolvedValue({ user: { id: 'author' }, isOwner: false, entitlement: { libraryAccess:'contributor' } });
   f.contribution.mockResolvedValue({ active: true, scopes: ['assets.submit', 'library.submit'] }); f.cache.mockReturnValue(true);
   f.row = { id, contributor_id: 'author', lineage_id: null, revision_number: 1, asset_type: 'templates', status: 'draft', name: 'Existing Template', description: '', source_notes: 'Private authored note', source_payload: { secret: 'Private document' }, specialty_tags: ['games'], use_case_tags: ['tcg'], semantic_role: 'template-front', variant_kind: 'base', media_presentation: null, editorial_review_status: 'pending', editorial_reviewed_at: null };
   f.rpc.mockImplementation(async () => { f.row.status = 'submitted'; f.row.name = metadata.name; return { data: id, error: null }; });
@@ -113,7 +113,7 @@ it('denies another Contributor private draft read', async () => {
   f.row.contributor_id = 'other'; await expect(getContributorPipelineDraft('author', { submissionId: id })).rejects.toMatchObject({ status: 404 });
 });
 it('preserves Owner metadata policy but never lets Owner finalize another author draft', async () => {
-  f.account.mockResolvedValue({ user: { id: 'owner' }, isOwner: true, entitlement: { accessMode: 'paid' } });
+  f.account.mockResolvedValue({ user: { id: 'owner' }, isOwner: true, entitlement: { libraryAccess:'paid' } });
   expect((await saveContributorPipelineMetadata('owner', { submissionId: id, metadata })).receipt.outcome).toBe('committed');
   f.writes = [];
   await expect(finalizeContributorTemplateSubmission('owner', { submissionId: id, metadata })).rejects.toMatchObject({ status: 403 });

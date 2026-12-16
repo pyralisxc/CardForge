@@ -1,7 +1,6 @@
 import type Stripe from 'stripe';
 
 import type { PaidPlan } from '@/domain/entitlements';
-import { readOwnerCommercialPlan, strongestCommercialPlan } from '@/domain/entitlements/commercialPlan';
 import { getSafeLocalReturnPath } from '@/infrastructure/auth/clerk';
 import { getConfiguredPublicAppUrl } from '@/infrastructure/http/publicUrl';
 
@@ -93,12 +92,10 @@ export interface BuildStripePaidAccessMetadataInput {
   stripeCheckoutSessionId?: string | null;
   /** Set while the subscription is past_due: paid access ends at this instant unless payment recovers. */
   stripeGraceEndsAt?: string | null;
-}
-
-export class BillingGrantConfirmationRequiredError extends Error {
-  constructor() {
-    super('Confirm this account\'s extra access grant in Owner People before reconciling billing. Its older owner and Stripe plan records have ambiguous provenance.');
-  }
+  /** True when Stripe will not renew the subscription after its paid period. */
+  stripeEndsAtPeriodEnd?: boolean;
+  /** The last paid instant of a subscription that will not renew. */
+  stripePaidThroughAt?: string | null;
 }
 
 export const readBillingEnvironment = (env?: BillingEnvironment): BillingEnvironment => env ?? {
@@ -428,6 +425,11 @@ export const shouldRevokeStripePaidAccessForSubscription = (
   return storedSubscriptionId === subscriptionId;
 };
 
+/**
+ * The Stripe sync writes only Stripe's own fields. The account's plan is read
+ * from these together with the Owner grant and the role; it is never stored.
+ * The retired copies of the plan are cleared on every write.
+ */
 export const buildStripePaidAccessMetadata = ({
   existingMetadata = {},
   paidPlan,
@@ -435,55 +437,34 @@ export const buildStripePaidAccessMetadata = ({
   stripeSubscriptionId,
   stripeCheckoutSessionId,
   stripeGraceEndsAt,
-}: BuildStripePaidAccessMetadataInput): Record<string, unknown> => {
-  const legacyContributor = existingMetadata.cardforgeAccess === 'contributor';
-  const roles = new Set(Array.isArray(existingMetadata.cardforgeAuthorityRoles)
-    ? existingMetadata.cardforgeAuthorityRoles.filter((role): role is string => typeof role === 'string')
-    : []);
-  if (legacyContributor) roles.add('contributor');
-  const stripePlan = paidPlan
-    ?? (existingMetadata.cardforgeCommercialPlan === 'designer' || existingMetadata.cardforgePaidPlan === 'designer' ? 'designer' : 'creator');
-  const ownerPlan = readOwnerCommercialPlan(existingMetadata);
-  if (ownerPlan === null) throw new BillingGrantConfirmationRequiredError();
-  const commercialPlan = strongestCommercialPlan(ownerPlan, stripePlan);
-  return {
-    ...existingMetadata,
-    // Keep the legacy projection readable while no longer allowing a Stripe
-    // event to erase Contributor authority.
-    cardforgeAccess: legacyContributor ? 'contributor' : 'paid',
-    cardforgeAuthorityRoles: [...roles],
-    cardforgeCommercialPlan: commercialPlan,
-    cardforgeOwnerCommercialPlan: ownerPlan,
-    cardforgePaidPlan: stripePlan,
-    cardforgeAccessExpiresAt: null,
-    cardforgeStripeCustomerId: stripeCustomerId ?? existingMetadata.cardforgeStripeCustomerId ?? null,
-    cardforgeStripeSubscriptionId: stripeSubscriptionId ?? existingMetadata.cardforgeStripeSubscriptionId ?? null,
-    cardforgeStripeCheckoutSessionId: stripeCheckoutSessionId ?? existingMetadata.cardforgeStripeCheckoutSessionId ?? null,
-    cardforgeStripeGraceEndsAt: stripeGraceEndsAt ?? null,
-    cardforgeStripeAccessUpdatedAt: new Date().toISOString(),
-  };
-};
+  stripeEndsAtPeriodEnd = false,
+  stripePaidThroughAt = null,
+}: BuildStripePaidAccessMetadataInput): Record<string, unknown> => ({
+  cardforgeAccess: null,
+  cardforgeCommercialPlan: null,
+  cardforgeAccessExpiresAt: null,
+  cardforgePaidPlan: paidPlan ?? (existingMetadata.cardforgePaidPlan === 'designer' ? 'designer' : 'creator'),
+  cardforgeStripeCustomerId: stripeCustomerId ?? existingMetadata.cardforgeStripeCustomerId ?? null,
+  cardforgeStripeSubscriptionId: stripeSubscriptionId ?? existingMetadata.cardforgeStripeSubscriptionId ?? null,
+  cardforgeStripeCheckoutSessionId: stripeCheckoutSessionId ?? existingMetadata.cardforgeStripeCheckoutSessionId ?? null,
+  cardforgeStripeGraceEndsAt: stripeGraceEndsAt ?? null,
+  cardforgeStripeEndsAtPeriodEnd: stripeEndsAtPeriodEnd,
+  cardforgeStripePaidThroughAt: stripeEndsAtPeriodEnd ? stripePaidThroughAt : null,
+  cardforgeStripeAccessUpdatedAt: new Date().toISOString(),
+});
 
 export const buildStripeRevokedAccessMetadata = (
-  existingMetadata: Record<string, unknown> = {}
-): Record<string, unknown> => {
-  const ownerPlan = readOwnerCommercialPlan(existingMetadata);
-  if (ownerPlan === null) throw new BillingGrantConfirmationRequiredError();
-  const nextMetadata = {
-    ...existingMetadata,
-    cardforgeAccess: existingMetadata.cardforgeAccess === 'paid'
-      ? (Array.isArray(existingMetadata.cardforgeAuthorityRoles) && existingMetadata.cardforgeAuthorityRoles.includes('contributor') ? 'contributor' : ownerPlan === 'free' ? 'free' : 'paid')
-      : existingMetadata.cardforgeAccess,
-    cardforgeAccessExpiresAt: null,
-    cardforgeCommercialPlan: ownerPlan,
-    cardforgeOwnerCommercialPlan: ownerPlan,
-    cardforgePaidPlan: null,
-    cardforgeStripeGraceEndsAt: null,
-    cardforgeStripeAccessUpdatedAt: new Date().toISOString(),
-  };
-
-  return nextMetadata;
-};
+  _existingMetadata: Record<string, unknown> = {},
+): Record<string, unknown> => ({
+  cardforgeAccess: null,
+  cardforgeCommercialPlan: null,
+  cardforgeAccessExpiresAt: null,
+  cardforgePaidPlan: null,
+  cardforgeStripeGraceEndsAt: null,
+  cardforgeStripeEndsAtPeriodEnd: null,
+  cardforgeStripePaidThroughAt: null,
+  cardforgeStripeAccessUpdatedAt: new Date().toISOString(),
+});
 
 export const shouldGrantAccessForStripeSubscriptionStatus = (status: string | null | undefined): boolean =>
   status === 'active' || status === 'trialing';

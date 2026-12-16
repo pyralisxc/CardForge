@@ -1,13 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+// Owner > People is the one place that writes an Owner grant or a role. These
+// contracts guard billing harm: a payer who gets a role that includes Designer
+// stops renewing at the end of the paid month, never twice, and a Stripe
+// failure never takes the role back.
+
 const state = vi.hoisted(() => ({
   locked: false,
   failWrite: false,
   updates: vi.fn(),
   updateProfile: vi.fn(),
+  upsertProfile: vi.fn(),
   profile: null as Record<string, unknown> | null,
-  emails: [] as Array<{ emailAddress: string; verification?: { status: string } }>,
   metadata: {} as Record<string, unknown>,
+  billing: { state: 'clear', blocking: [], endingSubscriptions: [], openSubscriptions: [] } as Record<string, unknown>,
+  stripeUpdate: vi.fn(),
 }));
 
 vi.mock('@clerk/nextjs/server', () => ({
@@ -17,14 +24,19 @@ vi.mock('@clerk/nextjs/server', () => ({
         id,
         firstName: 'Fixture',
         lastName: null,
-        emailAddresses: state.emails,
+        emailAddresses: [],
         privateMetadata: state.metadata,
         publicMetadata: {},
       }),
       updateUserMetadata: async (_id: string, patch: { privateMetadata: Record<string, unknown> }) => {
         if (state.failWrite) throw new Error('Clerk unavailable');
         state.updates(patch);
-        state.metadata = { ...state.metadata, ...patch.privateMetadata };
+        // Clerk merges a patch, and a null value removes the key.
+        const merged: Record<string, unknown> = { ...state.metadata };
+        for (const [key, value] of Object.entries(patch.privateMetadata)) {
+          if (value === null) delete merged[key]; else merged[key] = value;
+        }
+        state.metadata = merged;
       },
     },
   }),
@@ -39,6 +51,11 @@ vi.mock('@/features/billing/server', () => ({
   releaseBillingEntitlementLock: async () => {
     state.locked = false;
   },
+  discoverAccountBilling: async () => state.billing,
+}));
+
+vi.mock('@/features/billing/server/stripeClient', () => ({
+  createStripeClient: () => ({ subscriptions: { update: state.stripeUpdate } }),
 }));
 
 vi.mock('@/features/account/server', async () => ({
@@ -51,33 +68,27 @@ vi.mock('@/features/contributor-access/server', async () => ({
   CONTRIBUTOR_PROFILE_STATUSES: ['active', 'inactive', 'suspended', 'invited'],
   fetchContributorProfileRows: async () => state.profile ? [state.profile] : [],
   updateContributorProfileControl: state.updateProfile,
-  upsertContributorProfile: vi.fn(),
+  upsertContributorProfile: state.upsertProfile,
 }));
 
 vi.mock('@/features/owner/lib/serverOwnerAccess', () => ({
-  getCurrentOwnerAccess: async () => ({
-    isOwner: true,
-    userId: 'owner_one',
-    email: 'owner@example.test',
-  }),
+  getCurrentOwnerAccess: async () => ({ isOwner: true, userId: 'owner_one', email: 'owner@example.test' }),
 }));
 
 vi.mock('@/features/owner/server/ownerActivityStore', () => ({
   recordOwnerActivity: async () => true,
 }));
 
-import {
-  updateOwnerPerson,
-} from '@/features/owner/server/ownerPeopleOperations';
-import { resolveAccountEntitlement } from '@/features/account/lib/accountEntitlement';
+import { updateOwnerPerson } from '@/features/owner/server/ownerPeopleOperations';
 
-const input = () => ({
+const paidPlan = (id: string, status = 'active', purpose = 'product_access') => ({
+  id, customerId: 'cus_one', status, endsAtPeriodEnd: false, livemode: false, purpose, offering: purpose === 'product_access' ? 'creator_pass' : 'support_monthly',
+});
+
+const makeContributor = () => updateOwnerPerson({
   userId: 'user_one',
-  account: {
-    commercialPlan: 'free',
-    contributor: false,
-    owner: false,
-  },
+  account: { commercialPlan: 'free', contributor: true, owner: false, note: '' },
+  contributor: { status: 'active' },
 });
 
 beforeEach(() => {
@@ -85,112 +96,129 @@ beforeEach(() => {
   state.locked = false;
   state.failWrite = false;
   state.profile = null;
-  state.emails = [];
-  delete process.env.CARDFORGE_CONTRIBUTOR_ACCOUNT_EMAILS;
+  state.billing = { state: 'clear', blocking: [], endingSubscriptions: [], openSubscriptions: [] };
+  state.stripeUpdate.mockResolvedValue({});
   state.metadata = {
+    cardforgeStripeCustomerId: 'cus_one',
     cardforgeStripeSubscriptionId: 'sub_creator',
     cardforgePaidPlan: 'creator',
-    cardforgeOwnerCommercialPlan: 'designer',
-    cardforgeCommercialPlan: 'designer',
-    cardforgeAccess: 'paid',
   };
 });
 
-describe('owner grants share the Stripe projection lock', () => {
-  it('refuses to claim revocation of an environment grant with no profile to deactivate', async () => {
-    state.emails = [{ emailAddress: 'person@example.test', verification: { status: 'verified' } }];
-    process.env.CARDFORGE_CONTRIBUTOR_ACCOUNT_EMAILS = 'person@example.test';
-    await expect(updateOwnerPerson({ userId: 'user_one', action: 'revoke' })).rejects.toMatchObject({ status: 409 });
-    expect(state.updates).not.toHaveBeenCalled();
+describe('Owner People writes grants and roles', () => {
+  it('saves an Owner grant with its end date and never touches the Stripe plan', async () => {
+    await updateOwnerPerson({ userId: 'user_one', account: { commercialPlan: 'designer', grantEndsAt: '2027-03-03', contributor: false, owner: false, note: '' } });
+    expect(state.metadata).toMatchObject({
+      cardforgeOwnerCommercialPlan: 'designer',
+      cardforgeStripeSubscriptionId: 'sub_creator',
+      cardforgePaidPlan: 'creator',
+    });
+    expect(String(state.metadata.cardforgeOwnerGrantEndsAt)).toMatch(/^2027-03-03/);
+    expect(state.stripeUpdate).not.toHaveBeenCalled();
+    expect(state.locked).toBe(false);
   });
 
-  it('reports a retained environment grant when disabling its existing profile', async () => {
-    state.emails = [{ emailAddress: 'person@example.test', verification: { status: 'verified' } }];
-    process.env.CARDFORGE_CONTRIBUTOR_ACCOUNT_EMAILS = 'person@example.test';
+  it('removes a grant without cancelling the paid plan', async () => {
+    state.metadata = { ...state.metadata, cardforgeOwnerCommercialPlan: 'designer' };
+    await updateOwnerPerson({ userId: 'user_one', account: { commercialPlan: 'free', contributor: false, owner: false, note: '' } });
+    expect(state.metadata).toMatchObject({ cardforgeOwnerCommercialPlan: 'free', cardforgePaidPlan: 'creator' });
+    expect(state.stripeUpdate).not.toHaveBeenCalled();
+  });
+
+  it('revokes only the Contributor role and keeps the grant, Stripe fields, Owner flag and note', async () => {
+    state.metadata = { ...state.metadata, cardforgeRole: 'owner', cardforgeOwnerCommercialPlan: 'designer',
+      cardforgeAuthorityRoles: ['contributor', 'other'], cardforgeOwnerNote: 'keep', cardforgeAccess: 'contributor' };
     state.profile = { clerk_user_id: 'user_one', status: 'active' };
-    const result = await updateOwnerPerson({ userId: 'user_one', action: 'revoke' });
+    await updateOwnerPerson({ userId: 'user_one', action: 'revoke' });
     expect(state.updateProfile).toHaveBeenCalledWith(expect.objectContaining({ status: 'inactive' }));
-    expect(result.warnings.join(' ')).toContain('deployment-managed Contributor grant remains');
+    expect(state.metadata).toMatchObject({ cardforgeRole: 'owner', cardforgeAuthorityRoles: ['other'],
+      cardforgeOwnerCommercialPlan: 'designer', cardforgeStripeSubscriptionId: 'sub_creator', cardforgeOwnerNote: 'keep' });
+    expect(state.metadata).not.toHaveProperty('cardforgeAccess');
+    expect(state.stripeUpdate).not.toHaveBeenCalled();
   });
 
-  it('uses effective deployment authority when saving an unchanged account and profile', async () => {
-    state.metadata.cardforgeAccess = 'free';
-    state.emails = [{ emailAddress: 'person@example.test', verification: { status: 'verified' } }];
-    process.env.CARDFORGE_CONTRIBUTOR_ACCOUNT_EMAILS = 'person@example.test';
-    state.profile = { clerk_user_id: 'user_one', status: 'suspended' };
-    await updateOwnerPerson({ userId: 'user_one', account: { commercialPlan: 'designer', contributor: true, owner: false, note: '' },
-      contributor: { status: 'active' } });
-    expect(state.updates).not.toHaveBeenCalled();
-    expect(state.updateProfile).toHaveBeenCalledWith(expect.objectContaining({ status: 'active' }));
-  });
-
-  it('pauses a profile without rewriting an ambiguous legacy account grant', async () => {
-    state.metadata = { cardforgeAccess: 'contributor', cardforgeCommercialPlan: 'designer',
-      cardforgeAuthorityRoles: ['contributor'], cardforgeAccessExpiresAt: '2030-01-01' };
+  it('pauses a profile without rewriting an unchanged account', async () => {
+    state.metadata = { cardforgeAuthorityRoles: ['contributor'], cardforgeOwnerCommercialPlan: 'free', cardforgeOwnerNote: '' };
     state.profile = { clerk_user_id: 'user_one', status: 'active' };
-    await updateOwnerPerson({ userId: 'user_one', account: { commercialPlan: '', contributor: true, owner: false, note: '' },
+    await updateOwnerPerson({ userId: 'user_one', account: { commercialPlan: 'free', contributor: true, owner: false, note: '' },
       contributor: { status: 'suspended' } });
     expect(state.updates).not.toHaveBeenCalled();
-    expect(state.metadata.cardforgeAccessExpiresAt).toBe('2030-01-01');
     expect(state.updateProfile).toHaveBeenCalledWith(expect.objectContaining({ status: 'suspended' }));
   });
 
-  it('revokes only Contributor authority and preserves independent grants and Owner access', async () => {
-    state.metadata = { ...state.metadata, cardforgeAccess: 'contributor', cardforgeRole: 'owner',
-      cardforgeAuthorityRoles: ['contributor', 'other'], cardforgeAccessExpiresAt: '2030-01-01',
-      cardforgeOwnerNote: 'keep', cardforgeFounderBetaClaimedAt: '2026-01-01' };
-    state.profile = { clerk_user_id: 'user_one', status: 'active' };
-    await updateOwnerPerson({ userId: 'user_one', action: 'revoke' });
-    expect(state.updateProfile).toHaveBeenCalledWith(expect.objectContaining({ status: 'inactive' }));
-    expect(state.metadata).toMatchObject({ cardforgeAccess: 'paid', cardforgeRole: 'owner',
-      cardforgeAuthorityRoles: ['other'], cardforgeOwnerCommercialPlan: 'designer',
-      cardforgeCommercialPlan: 'designer', cardforgeStripeSubscriptionId: 'sub_creator',
-      cardforgeAccessExpiresAt: '2030-01-01', cardforgeOwnerNote: 'keep',
-      cardforgeFounderBetaClaimedAt: '2026-01-01' });
+  it('sets a payer\'s plan to end at the end of the paid month when they become an active Contributor', async () => {
+    state.billing = { state: 'live', blocking: [paidPlan('sub_creator'), paidPlan('sub_support', 'active', 'creator_support')],
+      endingSubscriptions: [], openSubscriptions: [] };
+    const result = await makeContributor();
+    expect(state.metadata).toMatchObject({ cardforgeAuthorityRoles: ['contributor'] });
+    // Only the plan subscription stops renewing; a support subscription is theirs.
+    expect(state.stripeUpdate).toHaveBeenCalledExactlyOnceWith(
+      'sub_creator',
+      { cancel_at_period_end: true },
+      { idempotencyKey: expect.stringMatching(/^cardforge-role-designer-end:sub_creator:/) },
+    );
+    expect(result.roleBilling).toEqual({ outcome: 'scheduled', subscriptionIds: ['sub_creator'] });
+    expect(result.warnings).toEqual([]);
   });
 
-  it('preserves a separate legacy paid grant and its clean-export entitlement when revoking Contributor', async () => {
-    state.metadata = { cardforgeAccess: 'paid', cardforgeAccessExpiresAt: '2030-01-01T00:00:00.000Z',
-      cardforgeAuthorityRoles: ['contributor'] };
-    state.profile = { clerk_user_id: 'user_one', status: 'active' };
-    await updateOwnerPerson({ userId: 'user_one', action: 'revoke' });
-    const entitlement = resolveAccountEntitlement({ authConfigured: true, isSignedIn: true,
-      privateMetadata: state.metadata, now: '2026-11-26T00:00:00.000Z' });
-    expect(state.metadata).toMatchObject({ cardforgeAccess: 'paid', cardforgeAuthorityRoles: [],
-      cardforgeAccessExpiresAt: '2030-01-01T00:00:00.000Z' });
-    expect(entitlement).toMatchObject({ accessMode: 'paid', authorities: { contributor: false },
-      commercialPlan: 'free', canExportClean: true, capabilities: { canExportClean: true } });
-    expect(resolveAccountEntitlement({ authConfigured: true, isSignedIn: true,
-      privateMetadata: state.metadata, now: '2031-01-01T00:00:00.000Z' }).capabilities.canExportClean).toBe(false);
-  });
-
-  it('removes an extra grant without canceling paid access', async () => {
-    await updateOwnerPerson(input());
-
-    expect(state.metadata).toMatchObject({
-      cardforgeOwnerCommercialPlan: 'free',
-      cardforgeCommercialPlan: 'creator',
-      cardforgeAccess: 'paid',
-    });
+  it('keeps the role and reports a pending cancel when Stripe fails', async () => {
+    state.billing = { state: 'live', blocking: [paidPlan('sub_creator')], endingSubscriptions: [], openSubscriptions: [] };
+    state.stripeUpdate.mockRejectedValue(new Error('Stripe unavailable'));
+    const result = await makeContributor();
+    expect(state.metadata).toMatchObject({ cardforgeAuthorityRoles: ['contributor'] });
+    expect(result.roleBilling).toMatchObject({ outcome: 'pending' });
+    expect(result.warnings.join(' ')).toContain('Retry the cancel from People');
     expect(state.locked).toBe(false);
   });
 
-  it('refuses an owner write during webhook projection', async () => {
-    state.locked = true;
+  it('keeps the role and reports a pending cancel when Stripe cannot be read', async () => {
+    state.billing = { state: 'unknown', blocking: [], endingSubscriptions: [], openSubscriptions: [] };
+    const result = await makeContributor();
+    expect(state.metadata).toMatchObject({ cardforgeAuthorityRoles: ['contributor'] });
+    expect(result.roleBilling).toMatchObject({ outcome: 'pending' });
+    expect(state.stripeUpdate).not.toHaveBeenCalled();
+  });
 
-    await expect(updateOwnerPerson(input())).rejects.toMatchObject({
-      status: 409,
-      code: 'owner_operations_conflict',
-    });
+  it('cancels only on the change into the role, never on a later save of an existing Contributor', async () => {
+    state.metadata = { ...state.metadata, cardforgeAuthorityRoles: ['contributor'], cardforgeOwnerCommercialPlan: 'free', cardforgeOwnerNote: '' };
+    state.profile = { clerk_user_id: 'user_one', status: 'active' };
+    state.billing = { state: 'live', blocking: [paidPlan('sub_creator')], endingSubscriptions: [], openSubscriptions: [] };
+    const result = await makeContributor();
+    expect(state.stripeUpdate).not.toHaveBeenCalled();
+    expect(result.roleBilling).toBeNull();
+  });
+
+  it('does not cancel for an Invited Contributor, who gets no Designer yet', async () => {
+    state.billing = { state: 'live', blocking: [paidPlan('sub_creator')], endingSubscriptions: [], openSubscriptions: [] };
+    await updateOwnerPerson({ userId: 'user_one', account: { commercialPlan: 'free', contributor: true, owner: false, note: '' },
+      contributor: { status: 'invited' } });
+    expect(state.stripeUpdate).not.toHaveBeenCalled();
+  });
+
+  it('retries a pending cancel from People only while the role gives Designer', async () => {
+    state.billing = { state: 'live', blocking: [paidPlan('sub_creator')], endingSubscriptions: [], openSubscriptions: [] };
+    await expect(updateOwnerPerson({ userId: 'user_one', action: 'end_role_billing' })).rejects.toMatchObject({ status: 400 });
+    expect(state.stripeUpdate).not.toHaveBeenCalled();
+
+    state.metadata = { ...state.metadata, cardforgeAuthorityRoles: ['contributor'] };
+    state.profile = { clerk_user_id: 'user_one', status: 'active' };
+    const result = await updateOwnerPerson({ userId: 'user_one', action: 'end_role_billing' });
+    expect(result.roleBilling).toEqual({ outcome: 'scheduled', subscriptionIds: ['sub_creator'] });
     expect(state.updates).not.toHaveBeenCalled();
-    expect(state.locked).toBe(true);
   });
 
-  it('releases its lock without reporting success after a Clerk failure', async () => {
-    state.failWrite = true;
+  it('refuses an Owner write while a Stripe sync holds the account', async () => {
+    state.locked = true;
+    await expect(makeContributor()).rejects.toMatchObject({ status: 409, code: 'owner_operations_conflict' });
+    expect(state.updates).not.toHaveBeenCalled();
+    expect(state.stripeUpdate).not.toHaveBeenCalled();
+  });
 
-    await expect(updateOwnerPerson(input())).rejects.toThrow('Clerk unavailable');
+  it('releases its lock without reporting success, and cancels nothing, after a Clerk failure', async () => {
+    state.failWrite = true;
+    state.billing = { state: 'live', blocking: [paidPlan('sub_creator')], endingSubscriptions: [], openSubscriptions: [] };
+    await expect(makeContributor()).rejects.toThrow('Clerk unavailable');
     expect(state.locked).toBe(false);
-    expect(state.metadata.cardforgeOwnerCommercialPlan).toBe('designer');
+    expect(state.stripeUpdate).not.toHaveBeenCalled();
   });
 });

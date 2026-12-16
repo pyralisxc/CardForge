@@ -163,7 +163,6 @@ describe('billing', () => {
       paidPlan: 'designer',
       stripeSubscriptionId: 'sub_designer',
     })).toMatchObject({
-      cardforgeAccess: 'paid',
       cardforgePaidPlan: 'designer',
       cardforgeStripeSubscriptionId: 'sub_designer',
     });
@@ -326,42 +325,47 @@ describe('billing', () => {
     })).toBeNull();
   });
 
-  it('builds trusted Clerk metadata for Stripe-paid Creator Pass access', () => {
-    expect(buildStripePaidAccessMetadata({
-      existingMetadata: { cardforgeRole: 'owner', cardforgeAccessExpiresAt: '2026-08-01T00:00:00.000Z' },
+  it('writes only the Stripe plan fields and clears the retired access fields', () => {
+    const patch = buildStripePaidAccessMetadata({
+      existingMetadata: { cardforgeOwnerCommercialPlan: 'designer', cardforgeAccessExpiresAt: '2026-08-01T00:00:00.000Z' },
       stripeCustomerId: 'cus_123',
       stripeSubscriptionId: 'sub_123',
       stripeCheckoutSessionId: 'cs_123',
-    })).toMatchObject({
-      cardforgeRole: 'owner',
-      cardforgeAccess: 'paid',
+    });
+    // A deep-merge patch: an Owner grant or a role is never part of it, so Stripe cannot change them.
+    expect(patch).not.toHaveProperty('cardforgeOwnerCommercialPlan');
+    expect(patch).not.toHaveProperty('cardforgeAuthorityRoles');
+    expect(patch).toMatchObject({
+      cardforgePaidPlan: 'creator',
+      cardforgeAccess: null,
+      cardforgeCommercialPlan: null,
       cardforgeAccessExpiresAt: null,
+      cardforgeStripeEndsAtPeriodEnd: false,
       cardforgeStripeCustomerId: 'cus_123',
       cardforgeStripeSubscriptionId: 'sub_123',
       cardforgeStripeCheckoutSessionId: 'cs_123',
     });
   });
 
-  it('revokes only Stripe-paid access while preserving unrelated private metadata', () => {
-    expect(buildStripeRevokedAccessMetadata({
-      cardforgeAccess: 'paid',
-      cardforgeRole: 'owner',
-      cardforgeStripeSubscriptionId: 'sub_123',
-    })).toMatchObject({
-      cardforgeAccess: 'free',
-      cardforgeRole: 'owner',
-      cardforgeAccessExpiresAt: null,
+  it('ends only the Stripe plan and never touches an Owner grant or a role', () => {
+    const patch = buildStripeRevokedAccessMetadata({
+      cardforgePaidPlan: 'creator',
+      cardforgeOwnerCommercialPlan: 'creator',
+      cardforgeAuthorityRoles: ['contributor'],
       cardforgeStripeSubscriptionId: 'sub_123',
     });
+    expect(patch).toMatchObject({ cardforgePaidPlan: null, cardforgeStripeGraceEndsAt: null, cardforgeStripeEndsAtPeriodEnd: null, cardforgeStripePaidThroughAt: null });
+    expect(patch).not.toHaveProperty('cardforgeOwnerCommercialPlan');
+    expect(patch).not.toHaveProperty('cardforgeAuthorityRoles');
+    expect(patch).not.toHaveProperty('cardforgeStripeSubscriptionId');
+  });
 
-    expect(buildStripeRevokedAccessMetadata({
-      cardforgeAccess: 'contributor',
-      cardforgeRole: 'owner',
-    })).toMatchObject({
-      cardforgeAccess: 'contributor',
-      cardforgeRole: 'owner',
-      cardforgeAccessExpiresAt: null,
-    });
+  it('records a scheduled cancel so People can see a plan that will not renew', () => {
+    expect(buildStripePaidAccessMetadata({ paidPlan: 'creator', stripeSubscriptionId: 'sub_1', stripeEndsAtPeriodEnd: true, stripePaidThroughAt: '2027-01-15T00:00:00.000Z' }))
+      .toMatchObject({ cardforgeStripeEndsAtPeriodEnd: true, cardforgeStripePaidThroughAt: '2027-01-15T00:00:00.000Z' });
+    // A plan that renews again has no end date.
+    expect(buildStripePaidAccessMetadata({ paidPlan: 'creator', stripeSubscriptionId: 'sub_1', stripeEndsAtPeriodEnd: false, stripePaidThroughAt: '2027-01-15T00:00:00.000Z' }))
+      .toMatchObject({ cardforgeStripeEndsAtPeriodEnd: false, cardforgeStripePaidThroughAt: null });
   });
 
   it('does not let an older subscription revoke a newer stored Creator Pass', () => {

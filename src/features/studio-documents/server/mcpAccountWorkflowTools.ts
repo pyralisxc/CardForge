@@ -106,7 +106,7 @@ export const registerAccountWorkflowTools = ({
               ? 'This linked CardForge account is an owner account. Customer Studio tools and all granted owner/Contributor contribution scopes may be used.'
               : access.isContributor
                 ? 'This linked CardForge account is a Contributor account. Customer Studio tools plus its granted contribution scopes may be used.'
-                : `This linked CardForge account is a normal ${access.entitlement.accessMode} customer account. Use customer Studio, card, project, and temporary working-document tools; do not imply owner or Contributor powers.`,
+                : `This linked CardForge account is a customer account on ${access.entitlement.copy.planLabel}. Use customer Studio, card, project, and temporary working-document tools; do not imply owner or Contributor powers.`,
           }, {
             type: 'text',
             text: `Server: ${serverIdentity.environment}; database: ${serverIdentity.databaseHost ?? 'unknown'}; authenticated account: ${access.user.id}. Verify this identity before using private documents or privileged tools.`,
@@ -114,12 +114,13 @@ export const registerAccountWorkflowTools = ({
           structuredContent: {
             account: {
               userId: access.user.id,
-              accessMode: access.entitlement.accessMode,
-              paidPlan: access.entitlement.paidPlan,
+              plan: access.entitlement.plan,
+              planLabel: access.entitlement.copy.planLabel,
+              planSource: access.entitlement.planSource,
+              planEndsAt: access.entitlement.planEndsAt,
               isOwner: access.isOwner,
               isContributor: access.isContributor,
               isSignedIn: access.entitlement.isSignedIn,
-              accessExpiresAt: access.entitlement.accessExpiresAt,
             },
             studio: {
               canUseAgentStudio: access.capabilities.includes('studio.ai.create'),

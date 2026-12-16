@@ -29,6 +29,7 @@ export type ApiErrorCode =
   | 'account_tool_not_permitted'
   | 'analytics_unavailable'
   | 'billing_checkout_failed'
+  | 'billing_plan_included_by_role'
   | 'billing_plan_change_failed'
   | 'billing_not_configured'
   | 'billing_portal_failed'

@@ -4,107 +4,43 @@ import {
   getExportEntitlementCopy,
   getExportGateMessage,
   getProjectCapabilities,
-  resolveAccessMode,
+  readLocalCleanExports,
 } from '@/domain/entitlements';
 
+// What a plan allows on finished files. Portable project files stay free on
+// every plan; only Free carries the watermark.
 describe('projectAccess', () => {
-  it('maps free access to watermarked output while retaining portable creator work', () => {
-    expect(getProjectCapabilities('free')).toEqual({
-      canPreview: true,
-      canGenerate: true,
-      canExportClean: false,
-      canUseProjectFiles: true,
-    });
+  it('keeps portable work on Free and removes the watermark on every paid plan', () => {
+    expect(getProjectCapabilities('free')).toEqual({ canPreview: true, canGenerate: true, canExportClean: false, canUseProjectFiles: true });
+    for (const plan of ['creator', 'designer'] as const) {
+      expect(getProjectCapabilities(plan)).toEqual({ canPreview: true, canGenerate: true, canExportClean: true, canUseProjectFiles: true });
+    }
   });
 
-  it('maps paid access to clean export and portable project files', () => {
-    expect(getProjectCapabilities('paid')).toEqual({
-      canPreview: true,
-      canGenerate: true,
-      canExportClean: true,
-      canUseProjectFiles: true,
-    });
-  });
-
-  it('maps Contributor access to project and export capabilities without owning contributor permissions', () => {
-    expect(getProjectCapabilities('contributor')).toEqual({
-      canPreview: true,
-      canGenerate: true,
-      canExportClean: true,
-      canUseProjectFiles: true,
-    });
-  });
-
-  it('resolves explicit public access mode overrides', () => {
-    expect(resolveAccessMode({
-      NODE_ENV: 'production',
-      NEXT_PUBLIC_CARDFORGE_ACCESS_MODE: 'paid',
-    })).toBe('paid');
-  });
-
-  it('resolves explicit server access mode overrides', () => {
-    expect(resolveAccessMode({
-      NODE_ENV: 'production',
-      CARDFORGE_ACCESS_MODE: 'contributor',
-    })).toBe('contributor');
-  });
-
-  it('prefers server access mode when both explicit overrides are present', () => {
-    expect(resolveAccessMode({
-      NODE_ENV: 'production',
-      NEXT_PUBLIC_CARDFORGE_ACCESS_MODE: 'free',
-      CARDFORGE_ACCESS_MODE: 'contributor',
-    })).toBe('contributor');
-  });
-
-  it('defaults local development to Contributor and production to Free', () => {
-    expect(resolveAccessMode({ NODE_ENV: 'development' })).toBe('contributor');
-    expect(resolveAccessMode({ NODE_ENV: 'production' })).toBe('free');
-  });
-
-  it('ignores unsupported explicit modes and falls back to environment defaults', () => {
-    expect(resolveAccessMode({
-      NODE_ENV: 'production',
-      NEXT_PUBLIC_CARDFORGE_ACCESS_MODE: 'enterprise',
-    })).toBe('free');
+  it('turns on local clean exports only for an explicit true', () => {
+    expect(readLocalCleanExports({ NEXT_PUBLIC_CARDFORGE_LOCAL_CLEAN_EXPORTS: 'true' })).toBe(true);
+    expect(readLocalCleanExports({ NEXT_PUBLIC_CARDFORGE_LOCAL_CLEAN_EXPORTS: '1' })).toBe(true);
+    expect(readLocalCleanExports({ NEXT_PUBLIC_CARDFORGE_LOCAL_CLEAN_EXPORTS: 'contributor' })).toBe(false);
+    expect(readLocalCleanExports({})).toBe(false);
   });
 
   it('returns export gate copy only when clean export is unavailable', () => {
     expect(getExportGateMessage('free')).toBe('Free PDF, PNG and JPEG exports, including Tabletop Simulator sheets, include the CardForge watermark. Creator Pass removes it from finished files.');
-    expect(getExportGateMessage('paid')).toBeNull();
-    expect(getExportGateMessage('contributor')).toBeNull();
+    expect(getExportGateMessage('creator')).toBeNull();
+    expect(getExportGateMessage('designer')).toBeNull();
   });
 
-  it('describes free access without internal entitlement terminology', () => {
-    const copy = getExportEntitlementCopy('free');
-    expect(copy).toMatchObject({
-      modeLabel: 'Free plan',
-      canExportClean: false,
-      projectFileGateMessage: null,
-    });
-    expect(copy.panelMessage).toContain('unlimited local Templates and card sets');
-    expect(copy.panelMessage).toContain('download watermarked finished files');
-    expect(copy.panelMessage).not.toContain('cloud set');
-  });
+  it('names the plan in the export panel, with the role as a tag', () => {
+    const free = getExportEntitlementCopy('free');
+    expect(free).toMatchObject({ canExportClean: false, projectFileGateMessage: null, roleTag: null });
+    expect(free.modeLabel).toBe(free.planLabel);
+    expect(free.panelMessage).toContain('unlimited local Templates and card sets');
+    expect(free.panelMessage).toContain('download watermarked finished files');
+    expect(free.panelMessage).not.toContain('cloud set');
 
-  it('describes paid access with portable files while keeping local projects unlimited', () => {
-    expect(getExportEntitlementCopy('paid', 'creator')).toEqual({
-      modeLabel: 'Creator Pass active',
-      canExportClean: true,
-      gateMessage: null,
-      projectFileGateMessage: null,
-      panelMessage: 'Watermark-free PNG, PDF, and ZIP downloads and portable project files are available. Local projects remain unlimited on this device.',
-    });
-    expect(getExportEntitlementCopy('paid', 'designer').modeLabel).toBe('Designer Pass active');
-  });
-
-  it('describes Contributor access with portable files while keeping local projects unlimited', () => {
-    expect(getExportEntitlementCopy('contributor')).toEqual({
-      modeLabel: 'Contributor access',
-      canExportClean: true,
-      gateMessage: null,
-      projectFileGateMessage: null,
-      panelMessage: 'Watermark-free downloads and portable project files are available. Local projects remain unlimited on this device.',
-    });
+    expect(getExportEntitlementCopy('creator')).toMatchObject({ modeLabel: 'Creator Pass', canExportClean: true, gateMessage: null });
+    expect(getExportEntitlementCopy('designer', 'contributor').modeLabel).toBe('Designer Pass · Contributor');
+    expect(getExportEntitlementCopy('designer', 'owner').modeLabel).toBe('Designer Pass · Owner');
+    expect(getExportEntitlementCopy('creator', null, '2027-03-03T12:00:00.000Z').modeLabel).toBe('Creator Pass, through March 3, 2027');
   });
 });

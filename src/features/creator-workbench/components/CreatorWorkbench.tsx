@@ -3,7 +3,6 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
-import { formatAccessExpiration } from '@/features/creator-workbench/lib/studioPresentation';
 import { useToast } from '@/components/ui/use-toast';
 
 import { isExportEntitlementUnresolved, useAccountEntitlement } from '@/features/account/client/entitlement';
@@ -71,7 +70,7 @@ export function CreatorWorkbench({
   const checkoutReturnTo = useSafeCurrentReturnPath('/account?section=profile&utility=billing');
   const accountEntitlement = useAccountEntitlement();
   const contributorAccess = useContributorAccess({
-    eligible: accountEntitlement.accessMode === 'contributor' || accountEntitlement.ownerAccess.isOwner,
+    eligible: accountEntitlement.authorities.contributor || accountEntitlement.ownerAccess.isOwner,
     initialState: initialContributorAccess,
     isOwner: accountEntitlement.ownerAccess.isOwner,
     sessionKey: accountEntitlement.isSignedIn ? accountEntitlement.accountUserId : null,
@@ -91,13 +90,12 @@ export function CreatorWorkbench({
     : accountEntitlement.entitlementStatus === 'loading' && accountEntitlement.authConfigured
       ? 'Checking account access…'
       : accountEntitlement.authConfigured ? exportEntitlementCopy.modeLabel : 'Local setup mode';
-  const accessExpiresOn = formatAccessExpiration(accountEntitlement.accessExpiresAt);
   const exportEntitlementMessage = accountEntitlement.entitlementStatus === 'unavailable'
     ? 'CardForge could not verify your download access. Refresh account access before downloading; no provisional watermark choice was used.'
     : accountEntitlement.entitlementStatus === 'loading' && accountEntitlement.authConfigured
       ? 'CardForge is confirming your download access before choosing watermark rules.'
       : accountEntitlement.authConfigured
-        ? accessExpiresOn ? `${exportEntitlementCopy.panelMessage} Your access is active through ${accessExpiresOn}.` : exportEntitlementCopy.panelMessage
+        ? exportEntitlementCopy.panelMessage
         : 'Clerk sign-in is not fully configured. Local development can still validate export behavior, but real free, paid, and Contributor account testing starts after adding CLERK_SECRET_KEY.';
   const canUploadCustomAssets = canUploadCustomLocalAssets({ authConfigured: accountEntitlement.authConfigured, isSignedIn: accountEntitlement.isSignedIn });
 

@@ -4,7 +4,6 @@ import Stripe from 'stripe';
 import { syncSubscriptionAccess } from './syncSubscriptionAccess';
 
 import {
-  BillingGrantConfirmationRequiredError,
   shouldGrantAccessForStripeSubscriptionStatus,
   classifySubscriptionBillingPurpose,
 } from '@/features/billing/server';
@@ -193,9 +192,6 @@ export async function reconcileBillingState() {
       hasMore: false,
     });
   } catch (error) {
-    if (error instanceof BillingGrantConfirmationRequiredError) {
-      return createApiErrorResponse(409, 'owner_operations_conflict', error.message);
-    }
     console.error('Failed to reconcile billing state:', error);
     return createApiErrorResponse(500, 'owner_billing_unavailable', 'Unable to reconcile Stripe and account entitlements.');
   }

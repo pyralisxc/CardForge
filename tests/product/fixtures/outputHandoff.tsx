@@ -10,7 +10,7 @@ import { createProjectPersistenceScope, setProjectPersistenceScope } from '@/fea
 import { Toaster } from '@/components/ui/toaster';
 import { createProjectScaleFixture } from '../../fixtures/projectScale';
 
-(window as unknown as { outputEntitlement: unknown }).outputEntitlement = resolveAccountEntitlement({ authConfigured: true, isSignedIn: true, accountUserId: 'synthetic', privateMetadata: { cardforgeAccess: 'paid' } });
+(window as unknown as { outputEntitlement: unknown }).outputEntitlement = resolveAccountEntitlement({ authConfigured: true, isSignedIn: true, accountUserId: 'synthetic', privateMetadata: { cardforgePaidPlan: 'creator', cardforgeStripeSubscriptionId: 'sub_synthetic' } });
 setProjectPersistenceScope(createProjectPersistenceScope({ authConfigured: true, accountUserId: 'synthetic' }));
 const doc = createProjectScaleFixture(100);
 doc.storedCards = doc.storedCards.slice(0, 2);

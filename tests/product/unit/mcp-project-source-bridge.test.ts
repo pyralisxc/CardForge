@@ -59,7 +59,7 @@ const document: ProjectDocumentV1 = {
 };
 const access = {
   user: { id: 'user-source' },
-  entitlement: { isSignedIn: true, accountUserId: 'account-source', accessMode: 'creator' },
+  entitlement: { isSignedIn: true, accountUserId: 'account-source', plan: 'creator' },
   isOwner: false,
   isContributor: false,
   scopes: [],

@@ -38,11 +38,11 @@ const fakeServer = () => {
 
 describe('agent limits by plan', () => {
   it('resolves the limit tier from the server-side entitlement', () => {
-    expect(resolveAgentRateTier({ accessMode: 'free' })).toBe('free');
-    expect(resolveAgentRateTier({ accessMode: 'paid', paidPlan: 'creator' })).toBe('creator');
-    expect(resolveAgentRateTier({ accessMode: 'paid', paidPlan: 'designer' })).toBe('designer');
-    expect(resolveAgentRateTier({ accessMode: 'contributor' })).toBe('designer');
-    expect(resolveAgentRateTier({ accessMode: 'free', isOwner: true })).toBe('owner');
+    expect(resolveAgentRateTier({ plan: 'free' })).toBe('free');
+    expect(resolveAgentRateTier({ plan: 'creator' })).toBe('creator');
+    expect(resolveAgentRateTier({ plan: 'designer' })).toBe('designer');
+    // The Owner keeps its own budget tier, apart from its Designer plan.
+    expect(resolveAgentRateTier({ plan: 'designer', isOwner: true })).toBe('owner');
     expect(resolveAgentRateTier({})).toBe('free');
   });
 
@@ -122,7 +122,7 @@ describe('every Studio MCP tool passes the per-plan limiter', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    f.access.mockResolvedValue({ user: { id: 'free-user' }, isOwner: false, entitlement: { accessMode: 'free', paidPlan: null } });
+    f.access.mockResolvedValue({ user: { id: 'free-user' }, isOwner: false, entitlement: { plan: 'free' } });
   });
 
   it('refuses a Free account over its hourly budget with a plain message', async () => {
@@ -140,7 +140,7 @@ describe('every Studio MCP tool passes the per-plan limiter', () => {
   });
 
   it('charges a render tool its heavier weight against a Designer budget', async () => {
-    f.access.mockResolvedValue({ user: { id: 'designer-user' }, isOwner: false, entitlement: { accessMode: 'paid', paidPlan: 'designer' } });
+    f.access.mockResolvedValue({ user: { id: 'designer-user' }, isOwner: false, entitlement: { plan: 'designer' } });
     f.budget.mockResolvedValue({ allowed: false, retryAfterSeconds: 3600 });
     await call('preview_template_draft', { documentId: '11111111-1111-4111-8111-111111111111' });
     expect(f.budget).toHaveBeenCalledWith(expect.objectContaining({

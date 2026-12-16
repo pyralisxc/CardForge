@@ -36,11 +36,7 @@ export const projectAccountExperience = ({
   contribution?: AccountContributionExperience;
 }): AccountExperienceProjection => ({
   signedIn: entitlement.isSignedIn,
-  plan: entitlement.commercialPlan === 'designer'
-    ? 'designer'
-    : entitlement.commercialPlan === 'creator'
-      ? 'creator'
-      : 'free',
+  plan: entitlement.plan,
   capabilities: entitlement.capabilities,
   contributor: contribution.active ? { ...contribution } : { ...EMPTY_CONTRIBUTION },
   owner: entitlement.isSignedIn && entitlement.ownerAccess.isOwner,
