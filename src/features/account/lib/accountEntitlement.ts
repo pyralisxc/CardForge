@@ -4,6 +4,7 @@ import {
   readLocalCleanExports,
   readOwnerGrant,
   readRolePlan,
+  readStripePaidThrough,
   readStripePlan,
   resolvePlan,
   type ExportEntitlementCopy,
@@ -49,8 +50,10 @@ export interface AccountEntitlement {
   plan: Plan;
   /** Where that plan comes from. 'none' on Free; 'local' only without sign-in. */
   planSource: PlanSource;
-  /** End date of an Owner grant that names one, when the grant is the plan. */
+  /** When the plan ends: a grant's end date, or the paid-through date of a Stripe plan that will not renew. */
   planEndsAt: string | null;
+  /** Paid-through date of a Stripe plan that will not renew, whatever plan wins. Null while it renews. */
+  stripePaidThrough: string | null;
   /** Each source on its own, for People and the plan pages. */
   planSources: { stripe: Plan; grant: Plan; role: Plan };
   /** Owner, active Contributor, or null. Shown as a tag beside the plan. */
@@ -159,6 +162,7 @@ export const resolveAccountEntitlement = ({
       plan,
       planSource: plan === 'free' ? 'none' : 'local',
       planEndsAt: null,
+      stripePaidThrough: null,
       planSources: { stripe: 'free', grant: 'free', role: 'free' },
       role: null,
       authorities: { contributor: false, owner: false },
@@ -173,8 +177,11 @@ export const resolveAccountEntitlement = ({
   const status: ContributorRoleStatus = contributorRole ? contributorStatus : null;
   const isOwner = isSignedIn && ownerAccess.isOwner;
   const role = readRoleTag({ isOwner, contributorRole, contributorStatus: status });
+  const stripePlan = readStripePlan(signedInMetadata, now);
+  const stripePaidThrough = stripePlan === 'free' ? null : readStripePaidThrough(signedInMetadata);
   const resolved = resolvePlan({
-    stripePlan: readStripePlan(signedInMetadata, now),
+    stripePlan,
+    stripeEndsAt: stripePaidThrough,
     grant: readOwnerGrant(signedInMetadata, now),
     rolePlan: readRolePlan(role),
   });
@@ -184,6 +191,7 @@ export const resolveAccountEntitlement = ({
     plan: resolved.plan,
     planSource: resolved.source,
     planEndsAt: resolved.endsAt,
+    stripePaidThrough,
     planSources: { stripe: resolved.stripePlan, grant: resolved.grantPlan, role: resolved.rolePlan },
     role,
     authorities: { contributor: contributorRole, owner: isOwner },

@@ -354,15 +354,18 @@ describe('billing', () => {
       cardforgeAuthorityRoles: ['contributor'],
       cardforgeStripeSubscriptionId: 'sub_123',
     });
-    expect(patch).toMatchObject({ cardforgePaidPlan: null, cardforgeStripeGraceEndsAt: null, cardforgeStripeEndsAtPeriodEnd: null });
+    expect(patch).toMatchObject({ cardforgePaidPlan: null, cardforgeStripeGraceEndsAt: null, cardforgeStripeEndsAtPeriodEnd: null, cardforgeStripePaidThroughAt: null });
     expect(patch).not.toHaveProperty('cardforgeOwnerCommercialPlan');
     expect(patch).not.toHaveProperty('cardforgeAuthorityRoles');
     expect(patch).not.toHaveProperty('cardforgeStripeSubscriptionId');
   });
 
   it('records a scheduled cancel so People can see a plan that will not renew', () => {
-    expect(buildStripePaidAccessMetadata({ paidPlan: 'creator', stripeSubscriptionId: 'sub_1', stripeEndsAtPeriodEnd: true }))
-      .toMatchObject({ cardforgeStripeEndsAtPeriodEnd: true });
+    expect(buildStripePaidAccessMetadata({ paidPlan: 'creator', stripeSubscriptionId: 'sub_1', stripeEndsAtPeriodEnd: true, stripePaidThroughAt: '2027-01-15T00:00:00.000Z' }))
+      .toMatchObject({ cardforgeStripeEndsAtPeriodEnd: true, cardforgeStripePaidThroughAt: '2027-01-15T00:00:00.000Z' });
+    // A plan that renews again has no end date.
+    expect(buildStripePaidAccessMetadata({ paidPlan: 'creator', stripeSubscriptionId: 'sub_1', stripeEndsAtPeriodEnd: false, stripePaidThroughAt: '2027-01-15T00:00:00.000Z' }))
+      .toMatchObject({ cardforgeStripeEndsAtPeriodEnd: false, cardforgeStripePaidThroughAt: null });
   });
 
   it('does not let an older subscription revoke a newer stored Creator Pass', () => {

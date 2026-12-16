@@ -133,10 +133,12 @@ describe('one current Stripe entitlement projection', () => {
     for (const retired of ['cardforgeAccess', 'cardforgeCommercialPlan', 'cardforgeAccessExpiresAt']) expect(state.metadata).not.toHaveProperty(retired);
     expect(state.locked).toBe(false);
   });
-  it('records a cancel scheduled in Stripe so People can flag a role that should not also be paid', async () => {
-    state.subscriptions = [{ ...subscription('sub_ending', 'active'), cancel_at_period_end: true } as never];
+  it('records a cancel scheduled in Stripe with its paid-through date, so the account keeps the plan until then and can see when it ends', async () => {
+    const periodEnd = Date.UTC(2027, 0, 15) / 1000;
+    const ending = subscription('sub_ending', 'active');
+    state.subscriptions = [{ ...ending, cancel_at_period_end: true, items: { data: [{ ...ending.items.data[0], current_period_end: periodEnd }] } } as never];
     await syncSubscriptionAccess('sub_ending', stripe);
-    expect(state.metadata).toMatchObject({ cardforgePaidPlan: 'creator', cardforgeStripeEndsAtPeriodEnd: true });
+    expect(state.metadata).toMatchObject({ cardforgePaidPlan: 'creator', cardforgeStripeEndsAtPeriodEnd: true, cardforgeStripePaidThroughAt: '2027-01-15T00:00:00.000Z' });
   });
   it('waits briefly for a busy account lock instead of failing at once', async () => {
     state.subscriptions = [subscription('sub_active', 'active')]; state.locked = true;

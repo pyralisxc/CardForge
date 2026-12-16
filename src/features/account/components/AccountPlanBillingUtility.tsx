@@ -51,6 +51,7 @@ type BillingEntitlement = Pick<AccountEntitlement,
   | 'canExportClean'
   | 'capabilities'
   | 'hasStripeCustomer'
+  | 'stripePaidThrough'
   | 'isSignedIn'
   | 'plan'
   | 'planSource'
@@ -149,7 +150,8 @@ export function AccountPlanBillingUtility({
     hasStripeCustomer: entitlement.hasStripeCustomer,
     isSignedIn: signedIn,
     plan: entitlement.plan,
-    planSource: entitlement.planSource,
+    stripePlan: entitlement.planSources.stripe,
+    stripePaidThrough: entitlement.stripePaidThrough,
     rolePlan: entitlement.planSources.role,
     role: entitlement.role,
     productAccessConfigured: Boolean(platformStatus?.billing.productAccessConfigured),
@@ -207,6 +209,8 @@ export function AccountPlanBillingUtility({
         canExportClean={entitlement.canExportClean}
         canManageBilling={projection.canManageBilling}
         canSwitchPlan={projection.canSwitchPlan}
+        canKeepPlan={projection.canKeepPlan}
+        stripePaidThrough={entitlement.stripePaidThrough}
         planNote={projection.planNote}
         checkoutStatus={checkoutStatus}
         confirmingPlan={waitingForPlan}

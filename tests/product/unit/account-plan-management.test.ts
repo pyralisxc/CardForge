@@ -9,7 +9,8 @@ const readyFreeInput = {
   hasStripeCustomer: false,
   isSignedIn: true,
   plan: 'free' as const,
-  planSource: 'none' as const,
+  stripePlan: 'free' as const,
+  stripePaidThrough: null,
   rolePlan: 'free' as const,
   role: null,
   productAccessConfigured: true,
@@ -19,6 +20,7 @@ const readyFreeInput = {
 describe('account plan and billing utility', () => {
   it('offers only server-configured Stripe checkout choices to a verified Free account', () => {
     expect(buildAccountPlanManagementProjection(readyFreeInput)).toEqual({
+      canKeepPlan: false,
       canManageBilling: false,
       canSwitchPlan: false,
       currentPlanKey: 'free',
@@ -48,7 +50,7 @@ describe('account plan and billing utility', () => {
       billingPlatformState: 'unavailable',
       hasStripeCustomer: true,
       plan: 'designer',
-      planSource: 'stripe',
+      stripePlan: 'designer',
     })).toMatchObject({
       canManageBilling: true,
       canSwitchPlan: true,
@@ -59,18 +61,20 @@ describe('account plan and billing utility', () => {
     });
   });
 
-  it('never offers checkout or a plan switch while a role already gives Designer, so nobody pays twice', () => {
+  it('never offers checkout, a plan switch or Stripe\'s renew while a role already gives Designer, so nobody pays twice', () => {
     for (const role of ['owner', 'contributor'] as const) {
       const projection = buildAccountPlanManagementProjection({
         ...readyFreeInput,
         hasStripeCustomer: true,
         plan: 'designer',
-        planSource: 'role',
+        stripePlan: 'creator',
+        stripePaidThrough: '2027-01-15T00:00:00.000Z',
         rolePlan: 'designer',
         role,
       });
       expect(projection).toMatchObject({
-        canManageBilling: true,
+        canKeepPlan: false,
+        canManageBilling: false,
         canSwitchPlan: false,
         currentPlanKey: 'designer',
         showCheckout: false,
@@ -80,5 +84,21 @@ describe('account plan and billing utility', () => {
         ? 'Your Owner role includes Designer Pass.'
         : 'Your contributor role includes Designer Pass.');
     }
+  });
+
+  it('offers Keep my plan instead of a plan switch once a Stripe plan is set to end, and keeps switching for a payer who also holds a grant', () => {
+    expect(buildAccountPlanManagementProjection({
+      ...readyFreeInput,
+      hasStripeCustomer: true,
+      plan: 'creator',
+      stripePlan: 'creator',
+      stripePaidThrough: '2027-01-15T00:00:00.000Z',
+    })).toMatchObject({ canKeepPlan: true, canManageBilling: true, canSwitchPlan: false });
+    expect(buildAccountPlanManagementProjection({
+      ...readyFreeInput,
+      hasStripeCustomer: true,
+      plan: 'designer',
+      stripePlan: 'creator',
+    })).toMatchObject({ canKeepPlan: false, canManageBilling: true, canSwitchPlan: true });
   });
 });

@@ -250,7 +250,6 @@ export async function PATCH(request: Request) {
     const body = await request.json() as {
       contributorId?: unknown;
       profile?: {
-        status?: unknown;
         monthlySubmissionLimitOverride?: unknown;
         monthlyPublishedRequirementOverride?: unknown;
         ownerNote?: unknown;

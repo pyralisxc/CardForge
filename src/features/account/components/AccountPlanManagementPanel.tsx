@@ -43,9 +43,18 @@ export function AccountCheckoutStatusNotice({
   );
 }
 
+const formatPaidThrough = (value: string | null): string | null => {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? null
+    : date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+};
+
 export function AccountPlanManagementPanel({
   authConfigured,
   canExportClean,
+  canKeepPlan = false,
   canManageBilling,
   canSwitchPlan = false,
   checkoutStatus,
@@ -60,9 +69,12 @@ export function AccountPlanManagementPanel({
   plans,
   showCheckout,
   showDesignerCheckout,
+  stripePaidThrough = null,
 }: {
   authConfigured: boolean;
   canExportClean: boolean;
+  /** The Stripe plan will not renew; Stripe's own page can resume it. */
+  canKeepPlan?: boolean;
   canManageBilling: boolean;
   canSwitchPlan?: boolean;
   checkoutStatus: 'cancelled' | 'success' | null;
@@ -78,7 +90,9 @@ export function AccountPlanManagementPanel({
   plans: McpAllowance[];
   showCheckout: boolean;
   showDesignerCheckout: boolean;
+  stripePaidThrough?: string | null;
 }) {
+  const paidThroughLabel = formatPaidThrough(stripePaidThrough);
   const intendedPlanLabel = initialPlanIntent === 'designer'
     ? plans.find((plan) => plan.planKey === 'designer')?.displayName ?? 'Designer Pass'
     : initialPlanIntent === 'creator'
@@ -109,6 +123,8 @@ export function AccountPlanManagementPanel({
             <p className="mt-2 max-w-3xl text-sm leading-6 text-[var(--cf-text-muted)]">
               {confirmingPlan
                 ? 'Stripe has your payment. CardForge is adding your plan to this account and this page updates by itself. You will not be charged again.'
+                : canKeepPlan
+                ? `Your plan is set to end${paidThroughLabel ? ` on ${paidThroughLabel}` : ''} and you keep it until then. Choose Keep my plan to renew it on a secure Stripe page, where you can also update your card and see invoices.`
                 : canManageBilling
                 ? 'Your plan renews monthly. Change plan, update your card, see invoices, or cancel from here. You will go to a secure Stripe page and come straight back to CardForge.'
                 : canExportClean
@@ -132,6 +148,7 @@ export function AccountPlanManagementPanel({
                 canManageBilling={canManageBilling}
                 effectiveSignedIn={effectiveSignedIn}
                 checkoutLabel="Choose Creator"
+                portalLabel={canKeepPlan ? 'Keep my plan' : undefined}
                 showDesignerCheckout={showDesignerCheckout}
                 showCheckout={showCheckout}
               />

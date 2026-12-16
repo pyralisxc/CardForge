@@ -65,6 +65,16 @@ export const readStripePlan = (metadata: Metadata, now?: Date | string): Plan =>
   return plan;
 };
 
+/**
+ * The last paid day of a Stripe subscription that will not renew, or null while
+ * it renews. Only the Stripe sync writes it.
+ */
+export const readStripePaidThrough = (metadata: Metadata): string | null => {
+  if (metadata?.cardforgeStripeEndsAtPeriodEnd !== true) return null;
+  const paidThrough = toDate(metadata?.cardforgeStripePaidThroughAt);
+  return paidThrough ? paidThrough.toISOString() : null;
+};
+
 export interface OwnerGrant {
   plan: Plan;
   /** The grant's own end date, or null for a grant without one. */
@@ -83,7 +93,7 @@ export const readOwnerGrant = (metadata: Metadata, now?: Date | string): OwnerGr
 export interface ResolvedPlan {
   plan: Plan;
   source: PlanSource;
-  /** Set only when the plan comes from an Owner grant that has an end date. */
+  /** The plan's own end: a grant's end date, or the paid-through date of a Stripe plan that will not renew. */
   endsAt: string | null;
   stripePlan: Plan;
   grantPlan: Plan;
@@ -94,13 +104,15 @@ export interface ResolvedPlan {
  * Strongest of the three sources. On a tie Stripe names the source, then the
  * grant, then the role, so a payer always sees their subscription.
  */
-export const resolvePlan = ({ stripePlan, grant, rolePlan }: {
+export const resolvePlan = ({ stripePlan, stripeEndsAt = null, grant, rolePlan }: {
   stripePlan: Plan;
+  /** Paid-through date of a Stripe plan that will not renew. */
+  stripeEndsAt?: string | null;
   grant: OwnerGrant;
   rolePlan: Plan;
 }): ResolvedPlan => {
   const candidates: { plan: Plan; source: PlanSource; endsAt: string | null }[] = [
-    { plan: stripePlan, source: 'stripe', endsAt: null },
+    { plan: stripePlan, source: 'stripe', endsAt: stripePlan === 'free' ? null : stripeEndsAt },
     { plan: grant.plan, source: 'grant', endsAt: grant.endsAt },
     { plan: rolePlan, source: 'role', endsAt: null },
   ];
@@ -120,7 +132,7 @@ export const resolvePlan = ({ stripePlan, grant, rolePlan }: {
 /** The Owner and an active Contributor hold Designer through their role. */
 export const readRolePlan = (role: RoleTag): Plan => (role ? 'designer' : 'free');
 
-/** "Creator Pass, through March 3" for a grant with an end date, else the plan name. */
+/** "Creator Pass, through March 3" for a plan with an end date, else the plan name. */
 export const formatPlanLabel = (plan: Plan, endsAt: string | null = null): string => {
   if (plan === 'free' || !endsAt) return PLAN_LABELS[plan];
   const date = new Date(endsAt);

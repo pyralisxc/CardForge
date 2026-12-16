@@ -114,6 +114,7 @@ export const syncSubscriptionAccessDetailed = async (
         stripeCheckoutSessionId: checkoutSessionId,
         stripeGraceEndsAt: resolution.graceEndsAt,
         stripeEndsAtPeriodEnd: subscription.cancel_at_period_end === true || subscription.cancel_at != null,
+        stripePaidThroughAt: readSubscriptionPaidThrough(subscription),
       });
     } else if (resolution.action === 'free' && shouldRevokeStripePaidAccessForSubscription(existingMetadata, resolution.subscription.id)) {
       next = buildStripeRevokedAccessMetadata(existingMetadata);
@@ -139,3 +140,16 @@ export const syncSubscriptionAccess = async (
 ): Promise<SubscriptionAccessOutcome> => (
   (await syncSubscriptionAccessDetailed(subscriptionId, stripe, checkoutSessionId, options)).outcome
 );
+
+/**
+ * When a subscription will not renew, the instant its paid time ends: Stripe's
+ * own cancel time, or the end of the current period (read from the items in
+ * current API versions).
+ */
+const readSubscriptionPaidThrough = (subscription: Stripe.Subscription): string | null => {
+  const seconds = subscription.cancel_at
+    ?? (subscription as { current_period_end?: number | null }).current_period_end
+    ?? subscription.items?.data?.[0]?.current_period_end
+    ?? null;
+  return typeof seconds === 'number' && Number.isFinite(seconds) ? new Date(seconds * 1000).toISOString() : null;
+};

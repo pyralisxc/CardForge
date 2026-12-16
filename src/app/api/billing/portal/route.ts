@@ -1,6 +1,6 @@
 import { auth, currentUser } from '@clerk/nextjs/server';
 
-import { isClerkAuthConfigured } from '@/features/account/server';
+import { getCardforgeEntitlementForUserId, isClerkAuthConfigured } from '@/features/account/server';
 import { createApiErrorResponse, createNoStoreJsonResponse } from '@/infrastructure/http/apiResponses';
 import {
   buildBillingPortalSessionParams,
@@ -32,6 +32,16 @@ export async function POST(request: Request) {
     const user = await currentUser();
     if (!user) {
       return createApiErrorResponse(401, 'sign_in_required', 'Sign in before managing billing.');
+    }
+
+    // Stripe's page offers Renew on a plan set to end. While a role already
+    // gives Designer, renewing would charge for what the account has, so the
+    // page stays closed until that paid plan has run out.
+    const roleEntitlement = await getCardforgeEntitlementForUserId(user.id);
+    if (roleEntitlement.planSources.role === 'designer' && roleEntitlement.planSources.stripe !== 'free') {
+      return createApiErrorResponse(409, 'billing_plan_included_by_role',
+        roleEntitlement.role === 'owner' ? 'Your Owner role includes Designer Pass.' : 'Your contributor role includes Designer Pass.',
+        { nextAction: 'No paid plan is needed while you hold this role. Contact CardForge support for an invoice or a card change.' });
     }
 
     if (!process.env.STRIPE_SECRET_KEY) {

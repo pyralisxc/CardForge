@@ -112,11 +112,20 @@ const readContributorStatus = async (access: CardforgeServerUserAccess): Promise
   // which itself depends on account. No row, or an unknown value, is inactive.
   const supabase = getSupabaseServerClient();
   if (!supabase) throw new AccountIdentityUnavailableError('Contributor access is temporarily unavailable.');
-  const { data, error } = await supabase
-    .from('cardforge_contributor_profiles')
-    .select('status')
-    .eq('clerk_user_id', user.id)
-    .limit(1);
+  let data: unknown[] | null = null;
+  let error: unknown = null;
+  try {
+    ({ data, error } = await resolveWithTimeoutOrThrow(
+      Promise.resolve(supabase
+        .from('cardforge_contributor_profiles')
+        .select('status')
+        .eq('clerk_user_id', user.id)
+        .limit(1)),
+      CLERK_USER_READ_TIMEOUT_MS,
+    ));
+  } catch (caught) {
+    error = caught;
+  }
   if (error) {
     console.error('Unable to read Contributor status for account entitlement:', error);
     throw new AccountIdentityUnavailableError('Contributor access is temporarily unavailable.');

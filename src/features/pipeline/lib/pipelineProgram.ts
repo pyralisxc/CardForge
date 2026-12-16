@@ -299,7 +299,6 @@ export interface PipelineProfile {
 }
 
 export interface ContributorProfileOverrideInput {
-  status?: unknown;
   monthlySubmissionLimitOverride?: unknown;
   monthlyPublishedRequirementOverride?: unknown;
   ownerNote?: unknown;
@@ -325,21 +324,18 @@ const normalizeOptionalInteger = (value: unknown, min: number, max: number): num
   return rounded >= min && rounded <= max ? rounded : null;
 };
 
+/**
+ * Pipeline limits and the Owner note only. Contributor status is changed in
+ * Owner > People alone, where a status that gives Designer also ends a paid
+ * plan the role now covers.
+ */
 export const normalizeContributorProfileOverrideInput = (
   input: ContributorProfileOverrideInput,
 ): {
-  status?: 'invited' | 'active' | 'inactive' | 'suspended';
   monthly_submission_limit_override: number | null;
   monthly_published_requirement_override: number | null;
   owner_note: string;
 } => ({
-  status:
-    input.status === 'invited'
-    || input.status === 'active'
-    || input.status === 'inactive'
-    || input.status === 'suspended'
-      ? input.status
-      : undefined,
   monthly_submission_limit_override: normalizeOptionalInteger(input.monthlySubmissionLimitOverride, 1, 250),
   monthly_published_requirement_override: normalizeOptionalInteger(input.monthlyPublishedRequirementOverride, 0, 100),
   owner_note: normalizePipelineLongText(input.ownerNote, 280),

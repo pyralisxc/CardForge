@@ -94,6 +94,8 @@ export interface BuildStripePaidAccessMetadataInput {
   stripeGraceEndsAt?: string | null;
   /** True when Stripe will not renew the subscription after its paid period. */
   stripeEndsAtPeriodEnd?: boolean;
+  /** The last paid instant of a subscription that will not renew. */
+  stripePaidThroughAt?: string | null;
 }
 
 export const readBillingEnvironment = (env?: BillingEnvironment): BillingEnvironment => env ?? {
@@ -436,6 +438,7 @@ export const buildStripePaidAccessMetadata = ({
   stripeCheckoutSessionId,
   stripeGraceEndsAt,
   stripeEndsAtPeriodEnd = false,
+  stripePaidThroughAt = null,
 }: BuildStripePaidAccessMetadataInput): Record<string, unknown> => ({
   cardforgeAccess: null,
   cardforgeCommercialPlan: null,
@@ -446,6 +449,7 @@ export const buildStripePaidAccessMetadata = ({
   cardforgeStripeCheckoutSessionId: stripeCheckoutSessionId ?? existingMetadata.cardforgeStripeCheckoutSessionId ?? null,
   cardforgeStripeGraceEndsAt: stripeGraceEndsAt ?? null,
   cardforgeStripeEndsAtPeriodEnd: stripeEndsAtPeriodEnd,
+  cardforgeStripePaidThroughAt: stripeEndsAtPeriodEnd ? stripePaidThroughAt : null,
   cardforgeStripeAccessUpdatedAt: new Date().toISOString(),
 });
 
@@ -458,6 +462,7 @@ export const buildStripeRevokedAccessMetadata = (
   cardforgePaidPlan: null,
   cardforgeStripeGraceEndsAt: null,
   cardforgeStripeEndsAtPeriodEnd: null,
+  cardforgeStripePaidThroughAt: null,
   cardforgeStripeAccessUpdatedAt: new Date().toISOString(),
 });
 

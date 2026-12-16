@@ -228,6 +228,9 @@ export const updateOwnerPerson = async (
         account = currentAccount;
         roleBilling = await endPaidPlanForRole({ clerkUserId: userId, privateMetadata: user.privateMetadata });
         if (roleBilling.outcome === 'pending') warnings.push(roleBilling.message);
+        if (roleBilling.outcome === 'nothing_to_end') {
+          warnings.push('Stripe already shows no paid plan that renews, so nothing was changed. People updates once Stripe\'s change reaches CardForge.');
+        }
       } else {
         if (userId === owner.userId && input.account?.owner !== true) {
           throw new OwnerPeopleOperationError(

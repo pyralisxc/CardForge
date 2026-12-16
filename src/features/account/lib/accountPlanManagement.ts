@@ -1,11 +1,14 @@
-import type { Plan, PlanSource, RoleTag } from '@/domain/entitlements';
+import type { Plan, RoleTag } from '@/domain/entitlements';
 import type { McpUsagePlanKey } from '@/features/mcp-usage/client/plans';
 
 export type AccountEntitlementState = 'loading' | 'ready' | 'unavailable';
 export type BillingPlatformState = 'loading' | 'ready' | 'unavailable';
 
 export interface AccountPlanManagementProjection {
+  /** Opening Stripe's billing page. Never while a role gives Designer: its renew would charge again. */
   canManageBilling: boolean;
+  /** A Stripe plan that will not renew and that the account can still keep through Stripe's own resume. */
+  canKeepPlan: boolean;
   /** Switching between paid plans in Stripe. Never while the role already gives Designer. */
   canSwitchPlan: boolean;
   /** Every signed-in account sees its plan marked, the Owner and Contributors too. */
@@ -29,7 +32,8 @@ export function buildAccountPlanManagementProjection({
   hasStripeCustomer,
   isSignedIn,
   plan,
-  planSource,
+  stripePlan,
+  stripePaidThrough,
   rolePlan,
   role,
   productAccessConfigured,
@@ -41,7 +45,9 @@ export function buildAccountPlanManagementProjection({
   hasStripeCustomer: boolean;
   isSignedIn: boolean;
   plan: Plan;
-  planSource: PlanSource;
+  /** The Stripe plan on its own, whatever plan wins. */
+  stripePlan: Plan;
+  stripePaidThrough: string | null;
   rolePlan: Plan;
   role: RoleTag;
   productAccessConfigured: boolean;
@@ -53,11 +59,14 @@ export function buildAccountPlanManagementProjection({
   // changes would charge for what the account already has.
   const roleGivesDesigner = rolePlan === 'designer';
   const canStartCheckout = entitlementReady && isSignedIn && plan === 'free' && !roleGivesDesigner;
-  const canManageBilling = entitlementReady && isSignedIn && hasStripeCustomer;
+  const hasStripePlan = stripePlan !== 'free';
+  // Stripe's page could renew a paid plan the role already covers.
+  const canManageBilling = entitlementReady && isSignedIn && hasStripeCustomer && !(roleGivesDesigner && hasStripePlan);
 
   return {
     canManageBilling,
-    canSwitchPlan: canManageBilling && planSource === 'stripe' && !roleGivesDesigner,
+    canKeepPlan: canManageBilling && !roleGivesDesigner && hasStripePlan && stripePaidThrough !== null,
+    canSwitchPlan: canManageBilling && !roleGivesDesigner && hasStripePlan && stripePaidThrough === null,
     currentPlanKey: entitlementReady && isSignedIn ? plan : undefined,
     planNote: entitlementReady && role && roleGivesDesigner ? ROLE_PLAN_NOTES[role] : null,
     showCheckout: canStartCheckout
