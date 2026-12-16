@@ -1,6 +1,6 @@
 export {
   isClerkAuthConfigured,
-  hasEnvironmentContributorGrant,
+  hasContributorRole,
   resolveAccountEntitlement,
   type AccountEntitlement,
 } from './lib/accountEntitlement';

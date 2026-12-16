@@ -118,6 +118,11 @@ export function PlanChoiceGrid({
               ) : (
                 <Link href={href} prefetch={false} className={`inline-flex min-h-11 w-full items-center justify-center border px-4 text-center font-bold transition-colors ${isFeatured ? 'border-[var(--cf-accent-strong)] bg-[var(--cf-accent-strong)] text-[var(--cf-accent-contrast)] hover:brightness-110' : 'border-[var(--cf-accent)] text-[var(--cf-accent-text)] hover:bg-[var(--cf-surface-hover)]'}`}>{plan.ctaLabel}</Link>
               )}
+              {plan.planKey === 'designer' ? (
+                <p className="mt-3 text-center text-xs leading-5 text-[var(--cf-text-muted)]">
+                  Want to contribute? <Link href="/contributors#contributor-request" prefetch={false} className="font-semibold text-[var(--cf-accent-text)] underline underline-offset-2">Request access</Link>
+                </p>
+              ) : null}
             </div>
           </article>
         );

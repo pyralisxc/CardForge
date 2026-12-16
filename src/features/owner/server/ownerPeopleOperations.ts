@@ -4,9 +4,10 @@ import { resolveOwnerAccessForClerkUser, verifiedEmailAddresses } from '@/domain
 import {
   buildOwnerAccountMetadataPatch,
   mapOwnerAccountSummary,
-  hasEnvironmentContributorGrant,
   normalizeOwnerAccountRoleInput,
   resolveAccountEntitlement,
+  retiredPlanMetadataPatch,
+  type NormalizedOwnerAccountRole,
   type OwnerAccountSummary,
 } from '@/features/account/server';
 import {
@@ -29,6 +30,7 @@ import { getCurrentOwnerAccess } from '../lib/serverOwnerAccess';
 import { recordOwnerActivity } from './ownerActivityStore';
 import { deactivateRetainedProfile } from './deletedAccountCleanup';
 import { getOwnerPeople } from './ownerPeopleStore';
+import { endPaidPlanForRole, type RoleBillingEndResult } from './roleBillingEnd';
 
 export type OwnerPeopleErrorCode =
   | 'owner_access_required'
@@ -57,7 +59,7 @@ type OwnerActor = {
   email: string | null;
 };
 
-type OwnerPersonAction = 'update' | 'revoke' | 'deactivate_history';
+type OwnerPersonAction = 'update' | 'revoke' | 'deactivate_history' | 'end_role_billing';
 
 export interface UpdateOwnerPersonInput {
   action?: unknown;
@@ -105,7 +107,7 @@ const findProfile = async (contributorId: string): Promise<ContributorProfileRow
 );
 
 const normalizeAction = (value: unknown): OwnerPersonAction => (
-  value === 'revoke' || value === 'deactivate_history' ? value : 'update'
+  value === 'revoke' || value === 'deactivate_history' || value === 'end_role_billing' ? value : 'update'
 );
 
 const requireUserId = (value: unknown): string => {
@@ -125,13 +127,34 @@ export const getOwnerPeopleForCurrentOwner = async (options: Parameters<typeof g
   return getOwnerPeople(options);
 };
 
+const normalizeProfileStatusValue = (value: unknown): ContributorProfileStatus | null => (
+  typeof value === 'string' && CONTRIBUTOR_PROFILE_STATUSES.includes(value as ContributorProfileStatus)
+    ? value as ContributorProfileStatus
+    : null
+);
+
+const sameAccountRole = (a: NormalizedOwnerAccountRole, b: NormalizedOwnerAccountRole): boolean => (
+  a.commercialPlan === b.commercialPlan
+  && a.grantEndsAt === b.grantEndsAt
+  && a.contributor === b.contributor
+  && a.owner === b.owner
+  && a.note === b.note
+);
+
+export interface UpdateOwnerPersonResult {
+  account: OwnerAccountSummary | null;
+  warnings: string[];
+  /** What happened to a paid plan when the role came to include Designer Pass. */
+  roleBilling: RoleBillingEndResult | null;
+}
+
 export const updateOwnerPerson = async (
   input: UpdateOwnerPersonInput,
-): Promise<{ account: OwnerAccountSummary | null; warnings: string[] }> => {
+): Promise<UpdateOwnerPersonResult> => {
   const owner = await requireOwnerActor();
   const action = normalizeAction(input.action);
   const userId = requireUserId(input.userId);
-  if (userId === owner.userId && action !== 'update') {
+  if (userId === owner.userId && (action === 'revoke' || action === 'deactivate_history')) {
     throw new OwnerPeopleOperationError(
       'The signed-in owner cannot revoke their own access.',
       400,
@@ -156,6 +179,7 @@ export const updateOwnerPerson = async (
     const profile = await findProfile(userId);
     const warnings: string[] = [];
     let account: OwnerAccountSummary | null = null;
+    let roleBilling: RoleBillingEndResult | null = null;
 
     if (action === 'deactivate_history') {
       if (!profile) {
@@ -180,121 +204,140 @@ export const updateOwnerPerson = async (
       const currentAccount = mapOwnerAccountSummary(user);
       const targetOwnerAccess = resolveOwnerAccessForClerkUser(user);
       const emailAddresses = verifiedEmailAddresses(user.emailAddresses);
-      const environmentContributor = hasEnvironmentContributorGrant(emailAddresses);
-      const effectiveContributor = resolveAccountEntitlement({ authConfigured: true, isSignedIn: true,
-        emailAddresses, privateMetadata: user.privateMetadata, ownerAccess: targetOwnerAccess }).authorities.contributor;
-      if (action === 'revoke' && !profile && environmentContributor) {
-        throw new OwnerPeopleOperationError('This account has an environment-managed Contributor grant but no profile to deactivate. Reconcile that grant before revoking access.', 409, 'owner_operations_conflict');
-      }
-      if (userId === owner.userId && input.account?.owner !== true) {
-        throw new OwnerPeopleOperationError(
-          'Keep owner access enabled for the signed-in owner.',
-          400,
-          'owner_person_protected',
-        );
-      }
+      const before = resolveAccountEntitlement({ accountUserId: userId, authConfigured: true, isSignedIn: true,
+        emailAddresses, privateMetadata: user.privateMetadata, ownerAccess: targetOwnerAccess,
+        contributorStatus: profile ? normalizeProfileStatusValue(profile.status) ?? 'inactive' : null });
+      const roleGaveDesigner = before.planSources.role === 'designer';
+      const currentRole: NormalizedOwnerAccountRole = {
+        commercialPlan: currentAccount.ownerCommercialPlan,
+        grantEndsAt: currentAccount.ownerCommercialPlan === 'free' ? null : currentAccount.ownerGrantEndsAt,
+        contributor: before.authorities.contributor,
+        owner: targetOwnerAccess.isOwner,
+        note: currentAccount.note,
+      };
 
-      const accountUnchanged = action === 'update'
-        && input.account?.commercialPlan === (currentAccount.ownerCommercialPlan ?? '')
-        && input.account?.contributor === effectiveContributor
-        && input.account?.owner === targetOwnerAccess.isOwner
-        && input.account?.note === currentAccount.note;
-      const normalizedAccount = action === 'revoke'
-        ? { ok: true as const, value: { commercialPlan: currentAccount.commercialPlan, contributor: false, owner: targetOwnerAccess.isOwner, note: currentAccount.note } }
-        : accountUnchanged
-          ? { ok: true as const, value: { commercialPlan: currentAccount.commercialPlan, contributor: effectiveContributor, owner: targetOwnerAccess.isOwner, note: currentAccount.note } }
-        : normalizeOwnerAccountRoleInput(input.account ?? {});
-      if (!normalizedAccount.ok) {
-        throw new OwnerPeopleOperationError(
-          normalizedAccount.message,
-          400,
-          'owner_person_invalid',
-        );
-      }
-      const accountValue = normalizedAccount.value;
-      if (targetOwnerAccess.source === 'environment' && !accountValue.owner) {
-        throw new OwnerPeopleOperationError(
-          'This owner is controlled by the Vercel owner-email allowlist. Change that provider setting before removing owner authority.',
-          400,
-          'owner_person_protected',
-        );
-      }
-
-      const privateMetadata = action === 'revoke' ? {
-        // Revoke only the Contributor representations. Preserve legacy/ambiguous
-        // commercial grants, billing projection, Owner authority and expiry verbatim.
-        cardforgeAuthorityRoles: Array.isArray(user.privateMetadata?.cardforgeAuthorityRoles)
-          ? user.privateMetadata.cardforgeAuthorityRoles.filter((role: unknown) => role !== 'contributor') : [],
-        ...(user.privateMetadata?.cardforgeAccess === 'contributor'
-          ? { cardforgeAccess: currentAccount.commercialPlan === 'free' ? 'free' : 'paid' }
-          : {}),
-      } : buildOwnerAccountMetadataPatch({
-        existingMetadata: user.privateMetadata ?? {},
-        input: accountValue,
-      });
-      if (!entitlementLock || Date.now() - entitlementLock.acquiredAt >= 30_000) {
-        throw new OwnerPeopleOperationError(
-          'Account verification took too long. Retry with current state.',
-          503,
-          'owner_people_unavailable',
-        );
-      }
-      if (!accountUnchanged) {
-        await client.users.updateUserMetadata(userId, { privateMetadata });
-        account = mapOwnerAccountSummary(await client.users.getUser(userId));
-      } else {
-        account = currentAccount;
-      }
-
-      if (profile || (action !== 'revoke' && (accountValue.contributor || accountValue.owner))) {
-        const requestedStatus = input.contributor?.status;
-        const status: ContributorProfileStatus = action === 'revoke' || (!accountValue.contributor && !accountValue.owner)
-          ? 'inactive'
-          : typeof requestedStatus === 'string' && CONTRIBUTOR_PROFILE_STATUSES.includes(requestedStatus as ContributorProfileStatus)
-            ? requestedStatus as ContributorProfileStatus
-            : profile?.status ?? 'active';
-        try {
-          if (!profile) {
-            await upsertContributorProfile({
-              contributorId: userId,
-              email: account.email,
-              firstName: user.firstName,
-              lastName: user.lastName,
-            });
-          }
-          await updateContributorProfileControl({
-            contributorId: userId,
-            status,
-            canDraftCampaigns: action !== 'revoke' && input.contributor?.canDraftCampaigns === true,
-            canEditRoadmap: action === 'revoke' ? false : typeof input.contributor?.canEditRoadmap === 'boolean' ? input.contributor.canEditRoadmap : undefined,
-            coreGrants: action === 'revoke' ? undefined : {
-              canSubmitAssets: typeof input.contributor?.canSubmitAssets === 'boolean' ? input.contributor.canSubmitAssets : undefined,
-              canReviewAssets: typeof input.contributor?.canReviewAssets === 'boolean' ? input.contributor.canReviewAssets : undefined,
-              canSubmitLibrary: typeof input.contributor?.canSubmitLibrary === 'boolean' ? input.contributor.canSubmitLibrary : undefined,
-            },
-            expectedCanEditRoadmap: typeof input.contributor?.expectedCanEditRoadmap === 'boolean' ? input.contributor.expectedCanEditRoadmap : undefined,
-            expectedProfileStatus: typeof input.contributor?.expectedProfileStatus === 'string' && CONTRIBUTOR_PROFILE_STATUSES.includes(input.contributor.expectedProfileStatus as ContributorProfileStatus) ? input.contributor.expectedProfileStatus as ContributorProfileStatus : undefined,
-            monthlySubmissionLimitOverride: normalizeNullableOverride(
-              input.contributor?.monthlySubmissionLimitOverride ?? profile?.monthly_submission_limit_override,
-              1,
-              250,
-            ),
-            monthlyPublishedRequirementOverride: normalizeNullableOverride(
-              input.contributor?.monthlyPublishedRequirementOverride ?? profile?.monthly_published_requirement_override,
-              0,
-              100,
-            ),
-            ownerNote: typeof input.contributor?.ownerNote === 'string'
-              ? input.contributor.ownerNote
-              : profile?.owner_note ?? '',
-          });
-        } catch (error) {
-          warnings.push('Account changes may have committed, but the retained contributor profile did not update. Reload this person before reconciling.');
-          console.error('Owner people update partially completed:', error);
+      if (action === 'end_role_billing') {
+        // Retry of a pending cancel. Nothing about the role changes here.
+        if (!roleGaveDesigner) {
+          throw new OwnerPeopleOperationError(
+            'This account\'s role does not include Designer Pass, so its paid plan is theirs to keep or cancel.',
+            400,
+            'owner_person_invalid',
+          );
         }
-      }
-      if (action === 'revoke' && environmentContributor) {
-        warnings.push('The deployment-managed Contributor grant remains. Check the profile status before relying on disabled access; remove the grant at its provider owner if it should no longer exist.');
+        account = currentAccount;
+        roleBilling = await endPaidPlanForRole({ clerkUserId: userId, privateMetadata: user.privateMetadata });
+        if (roleBilling.outcome === 'pending') warnings.push(roleBilling.message);
+      } else {
+        if (userId === owner.userId && input.account?.owner !== true) {
+          throw new OwnerPeopleOperationError(
+            'Keep owner access enabled for the signed-in owner.',
+            400,
+            'owner_person_protected',
+          );
+        }
+
+        let accountValue: NormalizedOwnerAccountRole;
+        if (action === 'revoke') {
+          accountValue = { ...currentRole, contributor: false };
+        } else {
+          const normalized = normalizeOwnerAccountRoleInput(input.account ?? {});
+          if (!normalized.ok) {
+            throw new OwnerPeopleOperationError(normalized.message, 400, 'owner_person_invalid');
+          }
+          accountValue = normalized.value;
+        }
+        const accountUnchanged = action === 'update' && sameAccountRole(accountValue, currentRole);
+        if (targetOwnerAccess.source === 'environment' && !accountValue.owner) {
+          throw new OwnerPeopleOperationError(
+            'This owner is controlled by the Vercel owner-email allowlist. Change that provider setting before removing owner authority.',
+            400,
+            'owner_person_protected',
+          );
+        }
+
+        const privateMetadata = action === 'revoke' ? {
+          // Revoke only the Contributor role. The grant, Stripe fields and
+          // Owner authority stay; the retired plan copies are cleared.
+          ...retiredPlanMetadataPatch(),
+          cardforgeAuthorityRoles: Array.isArray(user.privateMetadata?.cardforgeAuthorityRoles)
+            ? user.privateMetadata.cardforgeAuthorityRoles.filter((role: unknown) => role !== 'contributor') : [],
+        } : buildOwnerAccountMetadataPatch({
+          existingMetadata: user.privateMetadata ?? {},
+          input: accountValue,
+        });
+        if (!entitlementLock || Date.now() - entitlementLock.acquiredAt >= 30_000) {
+          throw new OwnerPeopleOperationError(
+            'Account verification took too long. Retry with current state.',
+            503,
+            'owner_people_unavailable',
+          );
+        }
+        if (!accountUnchanged) {
+          await client.users.updateUserMetadata(userId, { privateMetadata });
+          account = mapOwnerAccountSummary(await client.users.getUser(userId));
+        } else {
+          account = currentAccount;
+        }
+
+        let nextStatus: ContributorProfileStatus | null = profile ? normalizeProfileStatusValue(profile.status) : null;
+        let profileSaved = true;
+        if (profile || (action !== 'revoke' && (accountValue.contributor || accountValue.owner))) {
+          const status: ContributorProfileStatus = action === 'revoke' || (!accountValue.contributor && !accountValue.owner)
+            ? 'inactive'
+            : normalizeProfileStatusValue(input.contributor?.status) ?? nextStatus ?? 'active';
+          try {
+            if (!profile) {
+              await upsertContributorProfile({
+                contributorId: userId,
+                email: account.email,
+                firstName: user.firstName,
+                lastName: user.lastName,
+              });
+            }
+            await updateContributorProfileControl({
+              contributorId: userId,
+              status,
+              canDraftCampaigns: action !== 'revoke' && input.contributor?.canDraftCampaigns === true,
+              canEditRoadmap: action === 'revoke' ? false : typeof input.contributor?.canEditRoadmap === 'boolean' ? input.contributor.canEditRoadmap : undefined,
+              coreGrants: action === 'revoke' ? undefined : {
+                canSubmitAssets: typeof input.contributor?.canSubmitAssets === 'boolean' ? input.contributor.canSubmitAssets : undefined,
+                canReviewAssets: typeof input.contributor?.canReviewAssets === 'boolean' ? input.contributor.canReviewAssets : undefined,
+                canSubmitLibrary: typeof input.contributor?.canSubmitLibrary === 'boolean' ? input.contributor.canSubmitLibrary : undefined,
+              },
+              expectedCanEditRoadmap: typeof input.contributor?.expectedCanEditRoadmap === 'boolean' ? input.contributor.expectedCanEditRoadmap : undefined,
+              expectedProfileStatus: normalizeProfileStatusValue(input.contributor?.expectedProfileStatus) ?? undefined,
+              monthlySubmissionLimitOverride: normalizeNullableOverride(
+                input.contributor?.monthlySubmissionLimitOverride ?? profile?.monthly_submission_limit_override,
+                1,
+                250,
+              ),
+              monthlyPublishedRequirementOverride: normalizeNullableOverride(
+                input.contributor?.monthlyPublishedRequirementOverride ?? profile?.monthly_published_requirement_override,
+                0,
+                100,
+              ),
+              ownerNote: typeof input.contributor?.ownerNote === 'string'
+                ? input.contributor.ownerNote
+                : profile?.owner_note ?? '',
+            });
+            nextStatus = status;
+          } catch (error) {
+            profileSaved = false;
+            warnings.push('Account changes may have committed, but the retained contributor profile did not update. Reload this person before reconciling.');
+            console.error('Owner people update partially completed:', error);
+          }
+        }
+
+        // A role that now includes Designer Pass ends any paid plan at the end
+        // of its paid month. Only on the change into that role: existing
+        // paying contributors are ended from People's retry, on the Owner's word.
+        const roleGivesDesigner = accountValue.owner || (accountValue.contributor && nextStatus === 'active');
+        const mayHavePaidPlan = account.stripePlan !== 'free' || Boolean(account.stripeCustomerId);
+        if (action === 'update' && profileSaved && roleGivesDesigner && !roleGaveDesigner && mayHavePaidPlan) {
+          roleBilling = await endPaidPlanForRole({ clerkUserId: userId, privateMetadata: user.privateMetadata });
+          if (roleBilling.outcome === 'pending') warnings.push(roleBilling.message);
+        }
       }
     }
 
@@ -305,15 +348,20 @@ export const updateOwnerPerson = async (
       targetType: 'person',
       targetId: userId,
       summary: action === 'revoke'
-        ? 'Disabled Contributor access while preserving other account access and contribution history.'
+        ? 'Removed the Contributor role while keeping the grant, billing and contribution history.'
         : action === 'deactivate_history'
           ? 'Deactivated a contributor profile whose Clerk account is no longer present.'
-          : 'Updated account entitlement and contributor controls.',
+          : action === 'end_role_billing'
+            ? 'Set a paid plan to end because the account\'s role includes Designer Pass.'
+            : 'Updated plan grant, role and contributor controls.',
       outcome: warnings.length ? 'partial' : 'succeeded',
-      metadata: { warnings },
+      metadata: {
+        warnings,
+        ...(roleBilling?.outcome === 'scheduled' ? { stripeSubscriptionsSetToEnd: roleBilling.subscriptionIds } : {}),
+      },
     });
     if (!activityRecorded) warnings.push('The change completed, but owner history could not record it.');
-    return { account, warnings };
+    return { account, warnings, roleBilling };
   } finally {
     if (entitlementLock) {
       await releaseBillingEntitlementLock({

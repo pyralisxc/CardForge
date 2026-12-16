@@ -12,7 +12,7 @@ const doc = createProjectScaleFixture(100); doc.storedCards = doc.storedCards.sl
 doc.userTemplates[0].freeformCanvas!.elements = [{ id: 'label', name: 'Label', type: 'text', x: 20, y: 30, width: 500, height: 80, zIndex: 1, content: 'Synthetic {{cardName}}', fontSizePx: 30, textColor: '#000000' }];
 const back = { ...doc.userTemplates[0], id: 'synthetic-back', templateUsage: 'back-preset' as const, name: 'Back' }; doc.userTemplates.push(back); doc.storedCards[1].backingTemplateId = back.id; doc.storedCards[1].backingData = {};
 (window as unknown as { outputDocument: unknown }).outputDocument = doc;
-(window as unknown as { outputEntitlement: unknown }).outputEntitlement = resolveAccountEntitlement({ authConfigured: true, isSignedIn: true, accountUserId: 'synthetic', privateMetadata: { cardforgeAccess: 'paid' } });
+(window as unknown as { outputEntitlement: unknown }).outputEntitlement = resolveAccountEntitlement({ authConfigured: true, isSignedIn: true, accountUserId: 'synthetic', privateMetadata: { cardforgePaidPlan: 'creator', cardforgeStripeSubscriptionId: 'sub_synthetic' } });
 setProjectPersistenceScope(createProjectPersistenceScope({ authConfigured: true, accountUserId: 'synthetic' }));
 function App() {
  const [params, setParams] = useState(() => new URLSearchParams(location.search));

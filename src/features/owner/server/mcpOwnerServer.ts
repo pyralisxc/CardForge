@@ -17,7 +17,7 @@ import { getMcpOwnerAccess } from './mcpOwnerAccess';
 import { registerOwnerReadTools } from './mcpOwnerTools';
 import { createOwnerMcpToolError } from './mcpOwnerToolError';
 
-export const CARDFORGE_OWNER_MCP_CONTRACT_VERSION = '1.19.0';
+export const CARDFORGE_OWNER_MCP_CONTRACT_VERSION = '1.20.0';
 
 const ownerMcpHandler = createMcpHandler(
   (server) => {

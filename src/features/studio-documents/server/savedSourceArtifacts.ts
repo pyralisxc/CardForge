@@ -12,7 +12,7 @@ import { StudioDocumentStoreError } from './StudioDocumentStoreError';
 export async function renderSavedSource({ actorUserId, request, publicOrigin }: { actorUserId: string; request: SourceRenderRequest; publicOrigin: string }) {
   const input = sourceRenderRequestSchema.parse(request);
   const access = await getAccountToolAccessForUserId(actorUserId);
-  const agent = { ...access, isContributor: access.entitlement.accessMode === 'contributor', scopes: [] };
+  const agent = { ...access, isContributor: access.entitlement.libraryAccess === 'contributor', scopes: [] };
   if (input.operation === 'clean-export' && !access.entitlement.capabilities.canExportClean) throw new AccountToolAccessError('Current entitlement does not permit clean export. Request an ordinary watermarked export.', 403);
   const snapshot = await readSavedSourcePreview(agent, input.source);
   if (snapshot.sourceVersion !== input.sourceVersion) throw new StudioDocumentStoreError('Exact source changed. Inspect it again before preview or export.', 409);
@@ -26,7 +26,7 @@ export async function renderSavedSource({ actorUserId, request, publicOrigin }: 
   }));
   const cached = await Promise.all(descriptors.map(descriptor => readRenderArtifact({ ownerUserId: actorUserId, descriptor })));
   if (cached.some(a => !a)) {
-    const limits = getAgentRateLimits(currentAgentRateTier() ?? resolveAgentRateTier({ accessMode: access.entitlement.accessMode, isOwner: access.isOwner, paidPlan: access.entitlement.paidPlan }));
+    const limits = getAgentRateLimits(currentAgentRateTier() ?? resolveAgentRateTier({ plan: access.entitlement.plan, isOwner: access.isOwner }));
     const budget = await consumeRateLimit({ action: 'studio-ai-render', identity: actorUserId, limit: limits.uncachedRendersPerHour, windowSeconds: 3600 });
     if (!budget.allowed) throw new StudioDocumentStoreError('Uncached render budget reached. Reuse the current exact artifact or try later.', 429);
     const token = createSavedSourcePreviewToken({ ownerUserId: actorUserId, request: { ...input, operation: branded ? 'preview' : 'clean-export' } });
@@ -34,7 +34,7 @@ export async function renderSavedSource({ actorUserId, request, publicOrigin }: 
     // Recheck source and current entitlement after rendering, before delivery/cache publication.
     const latest = await getAccountToolAccessForUserId(actorUserId);
     if (!branded && !latest.entitlement.capabilities.canExportClean) throw new AccountToolAccessError('Clean export entitlement changed. Request a watermarked export.', 403);
-    const after = await readSavedSourcePreview({ ...latest, isContributor: latest.entitlement.accessMode === 'contributor', scopes: [] }, input.source);
+    const after = await readSavedSourcePreview({ ...latest, isContributor: latest.entitlement.libraryAccess === 'contributor', scopes: [] }, input.source);
     if (after.sourceVersion !== input.sourceVersion) throw new StudioDocumentStoreError('Source changed while rendering; no artifact was delivered.', 409);
     for (const [i, descriptor] of descriptors.entries()) {
       const image = images.find(image => image.subjectId === descriptor.subjectId);
@@ -44,7 +44,7 @@ export async function renderSavedSource({ actorUserId, request, publicOrigin }: 
   }
   const deliveryAccess = await getAccountToolAccessForUserId(actorUserId);
   if (!branded && !deliveryAccess.entitlement.capabilities.canExportClean) throw new AccountToolAccessError('Clean export entitlement changed. Request a watermarked export.', 403);
-  const deliverySource = await readSavedSourcePreview({ ...deliveryAccess, isContributor: deliveryAccess.entitlement.accessMode === 'contributor', scopes: [] }, input.source);
+  const deliverySource = await readSavedSourcePreview({ ...deliveryAccess, isContributor: deliveryAccess.entitlement.libraryAccess === 'contributor', scopes: [] }, input.source);
   if (deliverySource.sourceVersion !== input.sourceVersion) throw new StudioDocumentStoreError('Source changed before delivery.', 409);
   return { snapshot, branded, artifacts: cached.filter((a): a is NonNullable<typeof a> => !!a), openInCardForgeUrl: `${publicOrigin}/saved-source-preview?request=${encodeURIComponent(JSON.stringify({ ...input, operation: 'preview' }))}` };
 }

@@ -1,4 +1,4 @@
-import type { AccessMode, PaidPlan } from '@/domain/entitlements';
+import type { Plan } from '@/domain/entitlements';
 
 export const MCP_USAGE_PLAN_KEYS = ['free', 'creator', 'designer', 'enterprise'] as const;
 export type McpUsagePlanKey = typeof MCP_USAGE_PLAN_KEYS[number];
@@ -39,10 +39,10 @@ export interface McpAccountUsageSummary {
 
 export interface McpUsageAccessContext {
   accountUserId: string | null;
-  accessMode: AccessMode;
+  /** The account's one plan; the usage allowance follows it. */
+  plan: Plan;
   isOwner: boolean;
   isSignedIn: boolean;
-  paidPlan: PaidPlan | null;
 }
 
 export interface McpOwnerUsageSummary {
@@ -71,7 +71,7 @@ const mebibytes = (value: number) => value * 1024 * 1024;
 export const DEFAULT_MCP_ALLOWANCES: McpAllowance[] = [
   { planKey: 'free', displayName: 'Free', priceLabel: '$0', priceNote: 'No card required', description: 'The full studio for free: keep your Sets on this device, in a folder on your computer, or in your own Google Drive.', featureSummary: 'The full Desk and design tools\nKeep Sets on this device, in a folder or in your Google Drive', ctaLabel: 'Start creating', isVisible: true, monthlyActionLimit: 30, dailySafetyLimit: 5, onlineStorageLimitBytes: mebibytes(250), draftRetentionHours: 12 },
   { planKey: 'creator', displayName: 'Creator Pass', priceLabel: '$8.99', priceNote: 'per month', description: 'For regular creators who want watermark-free exports and more room to work from ChatGPT or Claude.', featureSummary: 'Everything in Free\nWatermark-free exports', ctaLabel: 'Choose Creator', isVisible: true, monthlyActionLimit: 300, dailySafetyLimit: 50, onlineStorageLimitBytes: gibibytes(2), draftRetentionHours: 24 },
-  { planKey: 'designer', displayName: 'Designer Pass', priceLabel: '$19.99', priceNote: 'per month', description: 'For high-volume creators and approved contributors who want the most room to work from ChatGPT or Claude.', featureSummary: 'Everything in Creator\nContributor tools when approved', ctaLabel: 'Choose Designer', isVisible: true, monthlyActionLimit: 1_000, dailySafetyLimit: 150, onlineStorageLimitBytes: gibibytes(10), draftRetentionHours: 48 },
+  { planKey: 'designer', displayName: 'Designer Pass', priceLabel: '$19.99', priceNote: 'per month', description: 'For high-volume creators who want the most room to work from ChatGPT or Claude.', featureSummary: 'Everything in Creator', ctaLabel: 'Choose Designer', isVisible: true, monthlyActionLimit: 1_000, dailySafetyLimit: 150, onlineStorageLimitBytes: gibibytes(10), draftRetentionHours: 48 },
   { planKey: 'enterprise', displayName: 'Business Solutions', priceLabel: 'Custom', priceNote: 'Built around your team', description: 'For teams that need a CardForge workflow, integrations, capacity and support set up around them.', featureSummary: 'Capacity set up for your team\nTeam workflow consultation\nIntegration planning\nDirect business support', ctaLabel: 'Talk with CardForge', isVisible: true, monthlyActionLimit: 10_000, dailySafetyLimit: 1_000, onlineStorageLimitBytes: gibibytes(100), draftRetentionHours: 168 },
 ];
 
@@ -113,19 +113,8 @@ export const isMcpUsagePlanKey = (value: unknown): value is McpUsagePlanKey => (
   typeof value === 'string' && (MCP_USAGE_PLAN_KEYS as readonly string[]).includes(value)
 );
 
-export const resolveMcpUsagePlanKey = ({
-  accessMode,
-  isOwner,
-  paidPlan,
-}: {
-  accessMode: AccessMode;
-  isOwner: boolean;
-  paidPlan?: PaidPlan | null;
-}): McpUsagePlanKey => {
-  if (isOwner || accessMode === 'contributor') return 'designer';
-  if (accessMode === 'paid' && paidPlan === 'designer') return 'designer';
-  return accessMode === 'paid' ? 'creator' : 'free';
-};
+/** The usage allowance is the account's plan. The Owner's plan is Designer through the role. */
+export const resolveMcpUsagePlanKey = ({ plan }: { plan: Plan }): McpUsagePlanKey => plan;
 
 export const getDefaultMcpAllowance = (planKey: McpUsagePlanKey): McpAllowance => (
   DEFAULT_MCP_ALLOWANCES.find((allowance) => allowance.planKey === planKey)
@@ -193,16 +182,14 @@ export const agentToolWeight = (toolName: string): number => (
 );
 
 export const resolveAgentRateTier = ({
-  accessMode,
+  plan,
   isOwner,
-  paidPlan,
 }: {
-  accessMode?: AccessMode | null;
+  plan?: Plan | null;
   isOwner?: boolean | null;
-  paidPlan?: PaidPlan | null;
 }): AgentRateTier => {
   if (isOwner === true) return 'owner';
-  return resolveMcpUsagePlanKey({ accessMode: accessMode ?? 'free', isOwner: false, paidPlan: paidPlan ?? null });
+  return resolveMcpUsagePlanKey({ plan: plan ?? 'free' });
 };
 
 export const getAgentRateLimits = (tier: AgentRateTier): AgentRateLimits => AGENT_RATE_LIMITS[tier] ?? AGENT_RATE_LIMITS.free;

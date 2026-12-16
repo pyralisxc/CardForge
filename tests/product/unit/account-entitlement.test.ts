@@ -3,331 +3,149 @@ import { describe, expect, it } from 'vitest';
 import {
   isClerkAuthConfigured,
   isExportEntitlementUnresolved,
-  resolveAccountAccessMode,
   resolveAccountEntitlement,
 } from '@/features/account/lib/accountEntitlement';
 
+// One plan per account: the strongest of the Stripe plan, an Owner grant, and
+// the plan a role gives. These contracts guard what an account can export and
+// whether anyone is asked to pay for a plan they already hold.
+
+const NOW = '2027-01-10T00:00:00.000Z';
+
+const signedIn = (privateMetadata: Record<string, unknown>, extra: Record<string, unknown> = {}) => resolveAccountEntitlement({
+  accountUserId: 'user_1',
+  authConfigured: true,
+  isSignedIn: true,
+  emailAddresses: ['maker@example.com'],
+  privateMetadata,
+  now: NOW,
+  env: {},
+  ...extra,
+});
+
+const stripe = (plan: 'creator' | 'designer', extra: Record<string, unknown> = {}) => ({
+  cardforgePaidPlan: plan,
+  cardforgeStripeSubscriptionId: 'sub_1',
+  cardforgeStripeCustomerId: 'cus_1',
+  ...extra,
+});
+
 describe('accountEntitlement', () => {
   it('blocks export admission until account entitlement is authoritative, even before sign-in hydrates', () => {
-    // The initial account state may say signed out/Free while a signed-in
-    // Contributor entitlement is still being fetched; it is not export proof.
     expect(isExportEntitlementUnresolved({ authConfigured: true, entitlementStatus: 'loading' })).toBe(true);
     expect(isExportEntitlementUnresolved({ authConfigured: true, entitlementStatus: 'unavailable' })).toBe(true);
     expect(isExportEntitlementUnresolved({ authConfigured: true, entitlementStatus: 'ready' })).toBe(false);
-    // Preserve the explicit local-development behavior without Clerk.
     expect(isExportEntitlementUnresolved({ authConfigured: false, entitlementStatus: 'loading' })).toBe(false);
   });
 
   it('detects Clerk only when both public and secret keys are configured', () => {
-    expect(isClerkAuthConfigured({
-      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: 'pk_test_123',
-      CLERK_SECRET_KEY: 'sk_test_123',
-    })).toBe(true);
-
-    expect(isClerkAuthConfigured({
-      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: 'pk_test_123',
-    })).toBe(false);
+    expect(isClerkAuthConfigured({ NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: 'pk_test_123', CLERK_SECRET_KEY: 'sk_test_123' })).toBe(true);
+    expect(isClerkAuthConfigured({ NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: 'pk_test_123' })).toBe(false);
   });
 
-  it('falls back to environment access mode when real auth is not configured', () => {
+  it('gives local development clean exports only through its one setting, and never when sign-in is configured', () => {
+    expect(resolveAccountEntitlement({ authConfigured: false, env: {} })).toMatchObject({
+      plan: 'free', planSource: 'none', role: null, canExportClean: false, source: 'local',
+    });
     expect(resolveAccountEntitlement({
       authConfigured: false,
-      isSignedIn: false,
-      env: {
-        NODE_ENV: 'development',
-      },
-    })).toMatchObject({
-      accessMode: 'contributor',
-      authConfigured: false,
-      isSignedIn: false,
-      ownerAccess: { isOwner: false, source: 'none' },
-      source: 'environment',
+      env: { NEXT_PUBLIC_CARDFORGE_LOCAL_CLEAN_EXPORTS: 'true' },
+    })).toMatchObject({ plan: 'designer', planSource: 'local', role: null, canExportClean: true, source: 'local' });
+
+    expect(signedIn({}, { env: { NEXT_PUBLIC_CARDFORGE_LOCAL_CLEAN_EXPORTS: 'true' } })).toMatchObject({
+      plan: 'free', canExportClean: false, source: 'clerk',
     });
   });
 
-  it('keeps signed-out Clerk visitors in free preview mode', () => {
-    expect(resolveAccountAccessMode({
-      authConfigured: true,
-      isSignedIn: false,
-      emailAddresses: [],
-      publicMetadata: {},
-      privateMetadata: {},
-      env: {
-        NODE_ENV: 'development',
-      },
-    })).toBe('free');
-  });
-
-  it('maps trusted Clerk private metadata to paid and Contributor export entitlements', () => {
-    expect(resolveAccountAccessMode({
-      authConfigured: true,
-      isSignedIn: true,
-      emailAddresses: ['maker@example.com'],
-      publicMetadata: {},
-      privateMetadata: { cardforgeAccess: 'paid' },
-      env: {},
-    })).toBe('paid');
-
-    expect(resolveAccountAccessMode({
-      authConfigured: true,
-      isSignedIn: true,
-      emailAddresses: ['contributor@example.com'],
-      publicMetadata: {},
-      privateMetadata: { cardforgeAccess: 'contributor' },
-      env: {},
-    })).toBe('contributor');
-  });
-
-  it('distinguishes Designer Pass from Creator Pass without granting contributor access', () => {
+  it('keeps signed-out visitors on Free whatever the metadata says', () => {
     expect(resolveAccountEntitlement({
       authConfigured: true,
-      isSignedIn: true,
-      emailAddresses: ['designer@example.com'],
-      privateMetadata: {
-        cardforgeAccess: 'paid',
-        cardforgePaidPlan: 'designer',
-        cardforgeStripeCustomerId: 'cus_designer',
-      },
+      isSignedIn: false,
+      privateMetadata: stripe('designer'),
+      ownerAccess: { isOwner: true, source: 'clerk_private_metadata' },
       env: {},
-    })).toMatchObject({
-      accessMode: 'paid',
-      paidPlan: 'designer',
-      commercialPlan: 'designer',
-      authorities: { contributor: false, owner: false },
-      canExportClean: true,
-      copy: { modeLabel: 'Designer Pass active' },
-    });
+    })).toMatchObject({ plan: 'free', role: null, canExportClean: false });
   });
 
-  it('keeps a past_due Stripe plan only until its payment grace ends, then shows Free', () => {
-    const privateMetadata = {
-      cardforgeAccess: 'paid',
+  it('reads the Stripe plan only while a subscription is bound', () => {
+    expect(signedIn(stripe('creator'))).toMatchObject({ plan: 'creator', planSource: 'stripe', canExportClean: true, hasStripeCustomer: true });
+    expect(signedIn(stripe('designer'))).toMatchObject({ plan: 'designer', planSource: 'stripe' });
+    expect(signedIn({ cardforgePaidPlan: 'designer' })).toMatchObject({ plan: 'free', canExportClean: false });
+  });
+
+  it('ignores the retired access fields so nothing old can grant a plan', () => {
+    expect(signedIn({
+      cardforgeAccess: 'contributor',
       cardforgeCommercialPlan: 'designer',
-      cardforgeOwnerCommercialPlan: 'free',
-      cardforgePaidPlan: 'designer',
-      cardforgeStripeCustomerId: 'cus_due',
-      cardforgeStripeSubscriptionId: 'sub_due',
-      cardforgeStripeGraceEndsAt: '2026-12-15T00:00:00.000Z',
+      cardforgeAccessExpiresAt: '2099-01-01T00:00:00.000Z',
+    })).toMatchObject({ plan: 'free', role: null, canExportClean: false, authorities: { contributor: false, owner: false } });
+  });
+
+  it('does not trust public metadata for a plan or a role', () => {
+    const input = {
+      authConfigured: true,
+      isSignedIn: true,
+      privateMetadata: {},
+      publicMetadata: { ...stripe('designer'), cardforgeAuthorityRoles: ['contributor'] },
+      contributorStatus: 'active' as const,
+      env: {},
     };
-    const read = (now: string) => resolveAccountEntitlement({
-      authConfigured: true, isSignedIn: true, emailAddresses: ['due@example.com'], privateMetadata, env: {}, now,
+    expect(resolveAccountEntitlement(input)).toMatchObject({ plan: 'free', role: null });
+  });
+
+  it('keeps a past_due Stripe plan only until its payment grace ends', () => {
+    expect(signedIn(stripe('creator', { cardforgeStripeGraceEndsAt: '2027-01-12T00:00:00.000Z' }))).toMatchObject({ plan: 'creator' });
+    expect(signedIn(stripe('creator', { cardforgeStripeGraceEndsAt: '2027-01-09T00:00:00.000Z' }))).toMatchObject({ plan: 'free' });
+  });
+
+  it('reads an Owner grant until its end date and names that date', () => {
+    const grant = signedIn({ cardforgeOwnerCommercialPlan: 'creator', cardforgeOwnerGrantEndsAt: '2027-03-03T12:00:00.000Z' });
+    expect(grant).toMatchObject({ plan: 'creator', planSource: 'grant', planEndsAt: '2027-03-03T12:00:00.000Z' });
+    expect(grant.copy.planLabel).toBe('Creator Pass, through March 3, 2027');
+
+    expect(signedIn({ cardforgeOwnerCommercialPlan: 'creator', cardforgeOwnerGrantEndsAt: '2027-01-01T00:00:00.000Z' }))
+      .toMatchObject({ plan: 'free', planEndsAt: null });
+    expect(signedIn({ cardforgeOwnerCommercialPlan: 'designer' })).toMatchObject({ plan: 'designer', planSource: 'grant', planEndsAt: null });
+  });
+
+  it('takes the strongest of Stripe, grant and role, so a grant survives a lapsed payment', () => {
+    expect(signedIn({
+      ...stripe('creator', { cardforgeStripeGraceEndsAt: '2027-01-01T00:00:00.000Z' }),
+      cardforgeOwnerCommercialPlan: 'creator',
+    })).toMatchObject({ plan: 'creator', planSource: 'grant' });
+
+    expect(signedIn({ ...stripe('creator'), cardforgeOwnerCommercialPlan: 'designer' }))
+      .toMatchObject({ plan: 'designer', planSource: 'grant', planSources: { stripe: 'creator', grant: 'designer', role: 'free' } });
+  });
+
+  it('gives Designer and the Contributor tag only to an active Contributor', () => {
+    const roles = { cardforgeAuthorityRoles: ['contributor'] };
+    expect(signedIn(roles, { contributorStatus: 'active' })).toMatchObject({
+      plan: 'designer', planSource: 'role', role: 'contributor', libraryAccess: 'contributor', canExportClean: true,
     });
-    expect(read('2026-12-14T23:59:59.000Z')).toMatchObject({ accessMode: 'paid', commercialPlan: 'designer', canExportClean: true });
-    expect(read('2026-12-15T00:00:00.000Z')).toMatchObject({ accessMode: 'free', commercialPlan: 'free', paidPlan: null, canExportClean: false });
+    for (const status of ['invited', 'inactive', 'suspended'] as const) {
+      expect(signedIn(roles, { contributorStatus: status })).toMatchObject({
+        plan: 'free', role: null, libraryAccess: 'free', canExportClean: false, authorities: { contributor: true },
+      });
+    }
+    // A Suspended Contributor keeps a plan they pay for, but not the role's tools or Designer.
+    expect(signedIn({ ...roles, ...stripe('creator') }, { contributorStatus: 'suspended' }))
+      .toMatchObject({ plan: 'creator', planSource: 'stripe', role: null, libraryAccess: 'paid' });
   });
 
-  it('keeps an owner grant when the Stripe grace ends', () => {
-    expect(resolveAccountEntitlement({
-      authConfigured: true, isSignedIn: true, emailAddresses: ['due@example.com'], env: {}, now: '2026-12-20T00:00:00.000Z',
-      privateMetadata: {
-        cardforgeAccess: 'paid', cardforgeCommercialPlan: 'designer', cardforgeOwnerCommercialPlan: 'creator',
-        cardforgePaidPlan: 'designer', cardforgeStripeGraceEndsAt: '2026-12-15T00:00:00.000Z',
-      },
-    })).toMatchObject({ accessMode: 'paid', commercialPlan: 'creator' });
+  it('shows the Owner as Designer Pass with an Owner tag', () => {
+    const owner = signedIn({}, { ownerAccess: { isOwner: true, source: 'clerk_private_metadata' } });
+    expect(owner).toMatchObject({ plan: 'designer', planSource: 'role', role: 'owner', authorities: { owner: true }, canExportClean: true });
+    expect(owner.copy.modeLabel).toBe('Designer Pass · Owner');
   });
 
-  it('keeps beta paid metadata active until the private metadata expiration date', () => {
-    expect(resolveAccountAccessMode({
-      authConfigured: true,
-      isSignedIn: true,
-      emailAddresses: ['beta@example.com'],
-      publicMetadata: {},
-      privateMetadata: {
-        cardforgeAccess: 'paid',
-        cardforgeAccessExpiresAt: '2026-08-22T00:00:00.000Z',
-      },
-      env: {},
-      now: '2026-05-22T00:00:00.000Z',
-    })).toBe('paid');
-
-    expect(resolveAccountEntitlement({
-      authConfigured: true,
-      isSignedIn: true,
-      emailAddresses: ['beta@example.com'],
-      publicMetadata: {},
-      privateMetadata: {
-        cardforgeAccess: 'paid',
-        cardforgeAccessExpiresAt: '2026-08-22T00:00:00.000Z',
-      },
-      env: {},
-      now: '2026-05-22T00:00:00.000Z',
-    })).toMatchObject({
-      accessMode: 'paid',
-      accessExpiresAt: '2026-08-22T00:00:00.000Z',
-      canExportClean: true,
-    });
-  });
-
-  it('expires beta paid metadata after the private metadata expiration date', () => {
-    expect(resolveAccountAccessMode({
-      authConfigured: true,
-      isSignedIn: true,
-      emailAddresses: ['beta@example.com'],
-      publicMetadata: {},
-      privateMetadata: {
-        cardforgeAccess: 'paid',
-        cardforgeAccessExpiresAt: '2026-05-01T00:00:00.000Z',
-      },
-      env: {},
-      now: '2026-05-22T00:00:00.000Z',
-    })).toBe('free');
-  });
-
-  it('does not trust public Clerk metadata for paid or Contributor entitlement', () => {
-    expect(resolveAccountAccessMode({
-      authConfigured: true,
-      isSignedIn: true,
-      emailAddresses: ['maker@example.com'],
-      publicMetadata: { cardforgeAccess: 'paid' },
-      privateMetadata: {},
-      env: {},
-    })).toBe('free');
-
-    expect(resolveAccountAccessMode({
-      authConfigured: true,
-      isSignedIn: true,
-      emailAddresses: ['contributor@example.com'],
-      publicMetadata: { cardforgeAccess: 'contributor' },
-      privateMetadata: {},
-      env: {},
-    })).toBe('free');
-  });
-
-  it('maps server email allowlists to paid and Contributor export entitlements', () => {
-    expect(resolveAccountAccessMode({
-      authConfigured: true,
-      isSignedIn: true,
-      emailAddresses: ['maker@example.com'],
-      publicMetadata: {},
-      privateMetadata: {},
-      env: {
-        CARDFORGE_PAID_ACCOUNT_EMAILS: 'maker@example.com, other@example.com',
-      },
-    })).toBe('paid');
-
-    expect(resolveAccountAccessMode({
-      authConfigured: true,
-      isSignedIn: true,
-      emailAddresses: ['contributor@example.com'],
-      publicMetadata: {},
-      privateMetadata: {},
-      env: {
-        CARDFORGE_CONTRIBUTOR_ACCOUNT_EMAILS: 'contributor@example.com',
-        CARDFORGE_PAID_ACCOUNT_EMAILS: 'contributor@example.com',
-      },
-    })).toBe('contributor');
-
-  });
-
-  it('returns full entitlement copy and capabilities for a paid account', () => {
-    const entitlement = resolveAccountEntitlement({
-      accountUserId: 'user_123',
-      authConfigured: true,
-      isSignedIn: true,
-      emailAddresses: ['maker@example.com'],
-      publicMetadata: {},
-      privateMetadata: {
-        cardforgeAccess: 'paid',
-        cardforgeStripeCustomerId: 'cus_123',
-      },
-      env: {},
-    });
-
-    expect(entitlement).toMatchObject({
-      accessMode: 'paid',
-      accountEmail: 'maker@example.com',
-      accountUserId: 'user_123',
-      authConfigured: true,
-      canExportClean: true,
-      hasStripeCustomer: true,
-      isSignedIn: true,
-      source: 'clerk',
-    });
-    expect(entitlement.capabilities.canExportClean).toBe(true);
-    expect(entitlement.capabilities.canUseProjectFiles).toBe(true);
-    expect(entitlement.copy.panelMessage).toContain('portable project files');
-    expect(entitlement.copy.panelMessage).not.toContain('cloud set');
-  });
-
-  it('does not advertise retired durable CardForge cloud storage', () => {
-    const entitlement = resolveAccountEntitlement({
-      accountUserId: 'user_free',
-      authConfigured: true,
-      isSignedIn: true,
-      emailAddresses: ['free@example.com'],
-      privateMetadata: {},
-      env: {},
-    });
-
-    expect(entitlement.accessMode).toBe('free');
-    expect(entitlement.capabilities.canUseProjectFiles).toBe(true);
-    expect(entitlement.copy.projectFileGateMessage).toBeNull();
-    expect(entitlement.capabilities).not.toHaveProperty('cloudSetLimit');
-    expect(entitlement.copy.panelMessage).not.toContain('cloud');
-  });
-
-  it('keeps portable project access free without changing finished export access', () => {
-    const entitlement = resolveAccountEntitlement({
-      authConfigured: true,
-      isSignedIn: false,
-      env: {},
-    });
-
-    expect(entitlement.accessMode).toBe('free');
+  it('keeps portable project files free and does not advertise retired cloud storage', () => {
+    const entitlement = signedIn({});
+    expect(entitlement.plan).toBe('free');
     expect(entitlement.capabilities.canUseProjectFiles).toBe(true);
     expect(entitlement.capabilities.canExportClean).toBe(false);
     expect(entitlement.copy.projectFileGateMessage).toBeNull();
-  });
-
-  it('separates billing-customer presence from plan and authority', () => {
-    expect(resolveAccountEntitlement({
-      authConfigured: true,
-      isSignedIn: true,
-      emailAddresses: ['founder@example.com'],
-      privateMetadata: { cardforgeAccess: 'paid' },
-      env: {},
-    })).toMatchObject({
-      hasStripeCustomer: false,
-      commercialPlan: 'free',
-      authorities: { contributor: false, owner: false },
-      grants: [{ kind: 'creator-capabilities', source: 'temporary' }],
-    });
-
-    expect(resolveAccountEntitlement({
-      authConfigured: true,
-      isSignedIn: true,
-      emailAddresses: ['contributor@example.com'],
-      privateMetadata: {
-        cardforgeAccess: 'contributor',
-        cardforgeStripeCustomerId: 'cus_123',
-      },
-      env: {},
-    })).toMatchObject({ hasStripeCustomer: true, commercialPlan: 'free', authorities: { contributor: true } });
-  });
-
-  it('elevates trusted owner access to contributor-grade export and tool capabilities', () => {
-    const entitlement = resolveAccountEntitlement({
-      authConfigured: true,
-      isSignedIn: true,
-      emailAddresses: ['owner@example.com'],
-      privateMetadata: {},
-      ownerAccess: {
-        isOwner: true,
-        source: 'clerk_private_metadata',
-      },
-      env: {},
-    });
-
-    expect(entitlement).toMatchObject({
-      accessMode: 'contributor',
-      commercialPlan: 'free',
-      authorities: { contributor: true, owner: true },
-      canExportClean: true,
-      ownerAccess: {
-        isOwner: true,
-        source: 'clerk_private_metadata',
-      },
-    });
-    expect(entitlement.capabilities.canUseProjectFiles).toBe(true);
+    expect(entitlement.capabilities).not.toHaveProperty('cloudSetLimit');
+    expect(entitlement.copy.panelMessage).not.toContain('cloud');
   });
 });

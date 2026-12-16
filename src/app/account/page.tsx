@@ -144,7 +144,7 @@ export default async function AccountPage({
   });
   const accountContent = createSiteContentMap(accountContentBlocks);
   const isOwner = entitlement.isSignedIn && entitlement.ownerAccess.isOwner;
-  const hasContributorEntitlement = entitlement.isSignedIn && entitlement.accessMode === 'contributor';
+  const hasContributorEntitlement = entitlement.isSignedIn && entitlement.authorities.contributor;
   const contributorAccess = hasContributorEntitlement || isOwner
     ? await getCurrentContributorAccessSessionState().catch((error) => {
         console.error('Unable to verify contributor access during page render:', error);
@@ -162,13 +162,10 @@ export default async function AccountPage({
       canDraftCampaigns: hasContributionScope(contributionScopes, 'campaigns.draft'),
     },
   });
-  const isContributor = experience.contributor.active;
   const accessLabel = getAccountAccessLabel({
-    isOwner,
-    isContributor,
-    accessExpiresAt: entitlement.accessExpiresAt,
-    paidPlan: entitlement.paidPlan,
-    canExportClean: entitlement.canExportClean,
+    plan: entitlement.plan,
+    planEndsAt: entitlement.planEndsAt,
+    role: entitlement.role,
   });
   const deskAccessStatus = {
     label: 'Access',

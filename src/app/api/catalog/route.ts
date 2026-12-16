@@ -5,7 +5,7 @@ import { createApiErrorResponse, createNoStoreJsonResponse } from '@/infrastruct
 export async function GET() {
   try {
     const entitlement = await getCurrentCardforgeEntitlement();
-    return createNoStoreJsonResponse(await getCachedCardForgeCatalog(entitlement.accessMode));
+    return createNoStoreJsonResponse(await getCachedCardForgeCatalog(entitlement.libraryAccess));
   } catch (error) {
     console.error('Failed to load CardForge catalog:', error);
     return createApiErrorResponse(500, 'asset_library_unavailable', 'Unable to load the CardForge catalog.');

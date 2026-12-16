@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({
+  roleEntitlement: { planSources: { role: 'free' }, role: null } as { planSources: { role: string }; role: string | null },
   user: null as null | { id: string; privateMetadata: Record<string, unknown> },
   discover: vi.fn(),
   sync: vi.fn(),
@@ -11,7 +12,7 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock('@clerk/nextjs/server', () => ({ currentUser: async () => h.user }));
-vi.mock('@/features/account/server', () => ({ isClerkAuthConfigured: () => true }));
+vi.mock('@/features/account/server', () => ({ isClerkAuthConfigured: () => true, getCardforgeEntitlementForUserId: async () => h.roleEntitlement }));
 vi.mock('stripe', () => ({
   default: class {
     subscriptions = { retrieve: h.retrieve, update: h.update };
@@ -45,6 +46,7 @@ beforeEach(() => {
   process.env.STRIPE_DESIGNER_PASS_PRICE_ID = 'price_designer';
   process.env.NEXT_PUBLIC_APP_URL = 'https://cardforge.example';
   h.user = { id: 'user_1', privateMetadata: {} };
+  h.roleEntitlement = { planSources: { role: 'free' }, role: null };
   h.discover.mockResolvedValue(open([sub()]));
   h.retrieve.mockResolvedValue({ items: { data: [{ id: 'si_1', current_period_end: 1900000000 }] } });
   h.priceRetrieve.mockResolvedValue({ unit_amount: 1999 });
@@ -53,6 +55,14 @@ beforeEach(() => {
 });
 
 describe('in-app plan change', () => {
+  it('refuses a plan change while the contributor role includes Designer Pass, so nobody pays twice', async () => {
+    h.roleEntitlement = { planSources: { role: 'designer' }, role: 'contributor' };
+    const result = await call({ offering: 'designer_pass', confirm: true });
+    expect(result.status).toBe(409);
+    expect(JSON.stringify(result.body)).toContain('Your contributor role includes Designer Pass.');
+    expect(h.update).not.toHaveBeenCalled();
+  });
+
   it('previews an upgrade as an amount due today and the new renewal price', async () => {
     h.preview.mockImplementation(async (params: PreviewParams) => ({
       currency: 'usd',

@@ -24,7 +24,7 @@ The publishable archive is built from an explicit allowlist and contains only:
 
 `SUBMISSION.md` retains publisher submission instructions and policy context; `REVIEW_CASES.json` is the canonical structured source for the five positive/five negative human review cases. Both remain outside the runtime install archive. The builder embeds the official five-positive/three-negative initial MCP subset into both manifests. The Downloads page provides a separate human review packet for the current version. The package always targets the canonical production MCP endpoint at `https://cardforges.com/mcp`.
 
-The product test suite builds and extracts the real ZIP in a clean temporary directory to verify its allowlist, relative references, skill bytes, exact endpoint, listing assets, structured review case subset and deterministic checksum. Version 1.2.0 adds the `help-finish-cardforge-project` skill; 1.2.1 documents that Free-plan agent previews carry a server-applied watermark; the retained 1.0.3 release is never rewritten in place.
+The product test suite builds and extracts the real ZIP in a clean temporary directory to verify its allowlist, relative references, skill bytes, exact endpoint, listing assets, structured review case subset and deterministic checksum. Version 1.2.0 adds the `help-finish-cardforge-project` skill; 1.2.1 documents that Free-plan agent previews carry a server-applied watermark; 1.2.2 reports the account's one plan in `get_cardforge_capabilities`; the retained 1.0.3 release is never rewritten in place.
 
 ## Private Preview connection
 

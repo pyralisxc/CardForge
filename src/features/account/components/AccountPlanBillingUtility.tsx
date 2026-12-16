@@ -52,7 +52,10 @@ type BillingEntitlement = Pick<AccountEntitlement,
   | 'capabilities'
   | 'hasStripeCustomer'
   | 'isSignedIn'
-  | 'paidPlan'
+  | 'plan'
+  | 'planSource'
+  | 'planSources'
+  | 'role'
 >;
 
 export function AccountPlanBillingUtility({
@@ -61,8 +64,6 @@ export function AccountPlanBillingUtility({
   entitlement,
   entitlementState,
   initialPlanIntent = null,
-  isContributor,
-  isOwner,
   onRetryEntitlement,
   planLabel,
   plans,
@@ -72,8 +73,6 @@ export function AccountPlanBillingUtility({
   entitlement: BillingEntitlement;
   entitlementState: AccountEntitlementState;
   initialPlanIntent?: 'creator' | 'designer' | null;
-  isContributor: boolean;
-  isOwner: boolean;
   onRetryEntitlement?: () => void;
   planLabel: string;
   plans: McpAllowance[];
@@ -146,13 +145,13 @@ export function AccountPlanBillingUtility({
   const projection = buildAccountPlanManagementProjection({
     authConfigured: entitlement.authConfigured,
     billingPlatformState: platformState,
-    canExportClean: entitlement.canExportClean,
     entitlementState,
     hasStripeCustomer: entitlement.hasStripeCustomer,
-    isContributor,
-    isOwner,
     isSignedIn: signedIn,
-    paidPlan: entitlement.paidPlan,
+    plan: entitlement.plan,
+    planSource: entitlement.planSource,
+    rolePlan: entitlement.planSources.role,
+    role: entitlement.role,
     productAccessConfigured: Boolean(platformStatus?.billing.productAccessConfigured),
     designerPassConfigured: Boolean(platformStatus?.billing.designerPassConfigured),
   });
@@ -207,6 +206,8 @@ export function AccountPlanBillingUtility({
         authConfigured={entitlement.authConfigured}
         canExportClean={entitlement.canExportClean}
         canManageBilling={projection.canManageBilling}
+        canSwitchPlan={projection.canSwitchPlan}
+        planNote={projection.planNote}
         checkoutStatus={checkoutStatus}
         confirmingPlan={waitingForPlan}
         currentPlanKey={waitingForPlan ? undefined : projection.currentPlanKey}

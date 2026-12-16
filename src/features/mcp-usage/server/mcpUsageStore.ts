@@ -194,11 +194,7 @@ export const getMcpAllowances = async ({ allowFallback = true }: { allowFallback
 export const getAccountMcpUsageSummary = async (
   access: McpUsageAccessContext,
 ): Promise<McpAccountUsageSummary> => {
-  const planKey = resolveMcpUsagePlanKey({
-    accessMode: access.accessMode,
-    isOwner: access.isOwner,
-    paidPlan: access.paidPlan,
-  });
+  const planKey = resolveMcpUsagePlanKey({ plan: access.plan });
   const allowances = await getMcpAllowances();
   const allowance = allowances.find((candidate) => candidate.planKey === planKey) ?? getDefaultMcpAllowance(planKey);
   const fallback: McpAccountUsageSummary = {

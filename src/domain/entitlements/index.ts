@@ -1,5 +1,4 @@
-export type AccessMode = 'free' | 'paid' | 'contributor';
-export type PaidPlan = 'creator' | 'designer';
+import { PLAN_LABELS, formatPlanLabel, type Plan, type RoleTag } from './plan';
 
 export type ProjectCapabilities = {
   canPreview: boolean;
@@ -9,33 +8,22 @@ export type ProjectCapabilities = {
 };
 
 export type ExportEntitlementCopy = {
+  /** The plan name, with the role as a tag when the account has one. */
   modeLabel: string;
+  planLabel: string;
+  roleTag: string | null;
   canExportClean: boolean;
   gateMessage: string | null;
   projectFileGateMessage: string | null;
   panelMessage: string;
 };
 
-type AccessEnvironment = Partial<Record<
-  'NODE_ENV' | 'NEXT_PUBLIC_CARDFORGE_ACCESS_MODE' | 'CARDFORGE_ACCESS_MODE',
-  string
->>;
+type LocalEnvironment = Partial<Record<'NEXT_PUBLIC_CARDFORGE_LOCAL_CLEAN_EXPORTS', string>>;
 
-const ACCESS_MODES = new Set<AccessMode>(['free', 'paid', 'contributor']);
-
-const isAccessMode = (value: string | undefined): value is AccessMode =>
-  typeof value === 'string' && ACCESS_MODES.has(value as AccessMode);
-
-const readEnvironment = (env?: AccessEnvironment): AccessEnvironment => env ?? {
-  NODE_ENV: process.env.NODE_ENV,
-  NEXT_PUBLIC_CARDFORGE_ACCESS_MODE: process.env.NEXT_PUBLIC_CARDFORGE_ACCESS_MODE,
-  CARDFORGE_ACCESS_MODE: process.env.CARDFORGE_ACCESS_MODE,
-};
-
-export const getProjectCapabilities = (mode: AccessMode): ProjectCapabilities => ({
+export const getProjectCapabilities = (plan: Plan): ProjectCapabilities => ({
   canPreview: true,
   canGenerate: true,
-  canExportClean: mode !== 'free',
+  canExportClean: plan !== 'free',
   // A creator's portable work belongs to them. CardForge plans improve the
   // finished output and CardForge-operated services; they never hold project
   // packages, local folders, or the creator's connected provider hostage.
@@ -45,51 +33,50 @@ export const getProjectCapabilities = (mode: AccessMode): ProjectCapabilities =>
 export const isWatermarkRequired = (canExportClean: boolean): boolean =>
   !canExportClean;
 
-export const resolveAccessMode = (env?: AccessEnvironment): AccessMode => {
-  const source = readEnvironment(env);
-  const explicitMode = source.CARDFORGE_ACCESS_MODE ?? source.NEXT_PUBLIC_CARDFORGE_ACCESS_MODE;
-  if (isAccessMode(explicitMode)) return explicitMode;
-  return source.NODE_ENV === 'development' ? 'contributor' : 'free';
+/**
+ * Local development without sign-in has no account to read a plan from. One
+ * setting turns on clean exports there. It is read only when sign-in is not
+ * configured, so it can never change what a real account gets.
+ */
+export const readLocalCleanExports = (env?: LocalEnvironment): boolean => {
+  const value = (env ?? {
+    NEXT_PUBLIC_CARDFORGE_LOCAL_CLEAN_EXPORTS: process.env.NEXT_PUBLIC_CARDFORGE_LOCAL_CLEAN_EXPORTS,
+  }).NEXT_PUBLIC_CARDFORGE_LOCAL_CLEAN_EXPORTS;
+  return value === 'true' || value === '1';
 };
 
-export const getExportGateMessage = (mode: AccessMode): string | null =>
-  getProjectCapabilities(mode).canExportClean
-    ? null
-    : 'Free PDF, PNG and JPEG exports, including Tabletop Simulator sheets, include the CardForge watermark. Creator Pass removes it from finished files.';
+export const FREE_EXPORT_GATE_MESSAGE =
+  'Free PDF, PNG and JPEG exports, including Tabletop Simulator sheets, include the CardForge watermark. Creator Pass removes it from finished files.';
 
-export const getExportEntitlementCopy = (mode: AccessMode, paidPlan: PaidPlan | null = null): ExportEntitlementCopy => {
-  const gateMessage = getExportGateMessage(mode);
-  const projectFileGateMessage = null;
-  const canExportClean = getProjectCapabilities(mode).canExportClean;
+export const getExportGateMessage = (plan: Plan): string | null =>
+  getProjectCapabilities(plan).canExportClean ? null : FREE_EXPORT_GATE_MESSAGE;
 
-  if (mode === 'contributor') {
-    return {
-      modeLabel: 'Contributor access',
-      canExportClean,
-      gateMessage,
-      projectFileGateMessage,
-      panelMessage: 'Watermark-free downloads and portable project files are available. Local projects remain unlimited on this device.',
-    };
-  }
+const ROLE_TAG_LABELS: Record<Exclude<RoleTag, null>, string> = {
+  owner: 'Owner',
+  contributor: 'Contributor',
+};
 
-  if (mode === 'paid') {
-    return {
-      modeLabel: paidPlan === 'designer' ? 'Designer Pass active' : 'Creator Pass active',
-      canExportClean,
-      gateMessage,
-      projectFileGateMessage,
-      panelMessage: 'Watermark-free PNG, PDF, and ZIP downloads and portable project files are available. Local projects remain unlimited on this device.',
-    };
-  }
-
+export const getExportEntitlementCopy = (
+  plan: Plan,
+  role: RoleTag = null,
+  endsAt: string | null = null,
+): ExportEntitlementCopy => {
+  const canExportClean = getProjectCapabilities(plan).canExportClean;
+  const planLabel = formatPlanLabel(plan, endsAt);
+  const roleTag = role ? ROLE_TAG_LABELS[role] : null;
   return {
-    modeLabel: 'Free plan',
+    modeLabel: roleTag ? `${planLabel} · ${roleTag}` : planLabel,
+    planLabel,
+    roleTag,
     canExportClean,
-    gateMessage,
-    projectFileGateMessage,
-    panelMessage: 'Build unlimited local Templates and card sets, keep portable project files in your own locations, and download watermarked finished files. Creator Pass removes the watermark.',
+    gateMessage: getExportGateMessage(plan),
+    projectFileGateMessage: null,
+    panelMessage: canExportClean
+      ? 'Watermark-free PNG, PDF, and ZIP downloads and portable project files are available. Local projects remain unlimited on this device.'
+      : `Build unlimited local Templates and card sets, keep portable project files in your own locations, and download watermarked finished files. ${PLAN_LABELS.creator} removes the watermark.`,
   };
 };
 
+export * from './plan';
 export * from './ownerAccess';
 export * from './verifiedEmail';

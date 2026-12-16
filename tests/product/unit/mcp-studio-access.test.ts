@@ -52,7 +52,7 @@ describe('MCP Studio access', () => {
     vi.mocked(auth).mockResolvedValue({ userId: 'clerk_123' } as never);
     vi.mocked(getAccountToolAccessForUserId).mockResolvedValue({
       user,
-      entitlement: { accessMode: 'free' },
+      entitlement: { plan: 'free', role: null },
       isOwner: false,
     } as never);
     vi.mocked(getContributorCapabilities).mockResolvedValue({ active: false, scopes: [] });
@@ -90,7 +90,7 @@ describe('MCP Studio access', () => {
   it('projects owner contribution capabilities through the same contributor authority', async () => {
     vi.mocked(getAccountToolAccessForUserId).mockResolvedValue({
       user,
-      entitlement: { accessMode: 'owner' },
+      entitlement: { plan: 'designer', role: 'owner' },
       isOwner: true,
     } as never);
     vi.mocked(getContributorCapabilities).mockResolvedValue({ active: true, scopes: ['library.publish'] });
@@ -113,7 +113,7 @@ describe('MCP Studio access', () => {
     vi.stubEnv('VERCEL_GIT_COMMIT_SHA', 'a'.repeat(40));
     vi.mocked(getAccountToolAccessForUserId).mockResolvedValue({
       user,
-      entitlement: { accessMode: 'free', isSignedIn: true, canExportClean: false, capabilities: {} },
+      entitlement: { plan: 'free', planSource: 'none', planEndsAt: null, role: null, isSignedIn: true, canExportClean: false, capabilities: {}, copy: { planLabel: 'Free' } },
       capabilities: ['studio.ai.create'],
       isOwner: false,
     } as never);
@@ -127,7 +127,7 @@ describe('MCP Studio access', () => {
     const result = await handlers.get('get_cardforge_capabilities')!();
     expect(result).toMatchObject({
       structuredContent: {
-        account: { userId: user.id, isOwner: false, accessMode: 'free' },
+        account: { userId: user.id, isOwner: false, plan: 'free', planLabel: 'Free' },
         guidance: { serverIdentity: {
           environment: environment ?? 'unknown',
           publicOrigin: 'https://misleading-preview.example',

@@ -1,5 +1,4 @@
-import { getCurrentCardforgeUserAccess, resolveAccountEntitlement } from '@/features/account/server';
-import { getContributorProfileCapabilities } from '@/features/contributor-access/server';
+import { getCurrentCardforgeUserAccess, resolveCardforgeEntitlementForAccess } from '@/features/account/server';
 import { getPipelineHeartMetrics, getViewerVisiblePipelineLineageIds, isPipelineLineageId, parsePipelineLineageIds, PipelineHeartMutationError, setPipelineHeart } from '@/features/pipeline/server';
 import { createApiErrorResponse, createNoStoreJsonResponse, createRateLimitErrorResponse } from '@/infrastructure/http/apiResponses';
 import { consumeRateLimit, RateLimitUnavailableError } from '@/infrastructure/security/abuseProtection';
@@ -8,16 +7,8 @@ export const dynamic = 'force-dynamic';
 
 const getViewer = async () => {
   const access = await getCurrentCardforgeUserAccess();
-  const entitlement = resolveAccountEntitlement({
-    authConfigured: access.authConfigured,
-    isSignedIn: Boolean(access.user),
-    emailAddresses: access.user?.emailAddresses ?? [],
-    privateMetadata: access.user?.privateMetadata ?? {},
-    ownerAccess: access.ownerAccess,
-  });
-  const contributor = access.ownerAccess.isOwner || (access.user && entitlement.accessMode === 'contributor'
-    ? (await getContributorProfileCapabilities(access.user.id)).status === 'active'
-    : false);
+  const entitlement = await resolveCardforgeEntitlementForAccess(access);
+  const contributor = entitlement.role !== null;
   return { access, entitlement, contributor, owner: access.ownerAccess.isOwner };
 };
 
@@ -30,7 +21,7 @@ export async function GET(request: Request) {
     const viewer = await getViewer();
     const visibleLineageIds = await getViewerVisiblePipelineLineageIds({
       lineageIds: parsedLineageIds.lineageIds,
-      viewerAccess: viewer.entitlement.accessMode,
+      viewerAccess: viewer.entitlement.libraryAccess,
       contributor: viewer.contributor,
       viewerId: viewer.access.user?.id ?? null,
       owner: viewer.owner,
@@ -71,7 +62,7 @@ export async function POST(request: Request) {
       lineageId: body.lineageId,
       accountId: viewer.access.user.id,
       hearted: body.hearted,
-      viewerAccess: viewer.entitlement.accessMode,
+      viewerAccess: viewer.entitlement.libraryAccess,
       contributor: viewer.contributor,
       owner: viewer.owner,
     });

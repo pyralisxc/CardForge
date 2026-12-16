@@ -10,11 +10,11 @@ import { PlanChoiceGrid, type McpAllowance, type McpUsagePlanKey, type PlanLimit
 export function AccountAwarePlanGrid({ plans, limitsNote }: { plans: McpAllowance[]; limitsNote?: PlanLimitsNote }) {
   const account = useAccountEntitlement();
   const signedIn = account.isSignedIn && account.entitlementStatus === 'ready';
-  const special = account.authorities.owner || account.authorities.contributor;
-  const hasSubscription = signedIn && !special && account.hasStripeCustomer && account.paidPlan !== null;
-  const currentPlanKey: McpUsagePlanKey | undefined = !signedIn || special
-    ? undefined
-    : account.paidPlan === 'designer' ? 'designer' : account.canExportClean ? 'creator' : 'free';
+  // Plan changes go through Stripe only while the plan comes from Stripe and
+  // no role already gives Designer.
+  const hasSubscription = signedIn && account.hasStripeCustomer && account.planSource === 'stripe'
+    && account.planSources.role === 'free';
+  const currentPlanKey: McpUsagePlanKey | undefined = signedIn ? account.plan : undefined;
   return (
     <PlanChoiceGrid
       plans={plans}

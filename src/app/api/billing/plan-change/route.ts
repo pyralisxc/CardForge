@@ -9,7 +9,7 @@ import {
 } from '@/features/billing/server';
 import { getBillingConfigStatusWithCatalog, getProductAccessPriceId } from '@/features/billing/server/planCatalogServer';
 import { syncSubscriptionAccess } from '@/features/billing/server/syncSubscriptionAccess';
-import { isClerkAuthConfigured } from '@/features/account/server';
+import { getCardforgeEntitlementForUserId, isClerkAuthConfigured } from '@/features/account/server';
 import { createApiErrorResponse, createNoStoreJsonResponse } from '@/infrastructure/http/apiResponses';
 import { createStripeClient } from '@/features/billing/server/stripeClient';
 
@@ -34,6 +34,14 @@ export async function POST(request: Request) {
     }
     const user = await currentUser();
     if (!user) return createApiErrorResponse(401, 'sign_in_required', 'Sign in before changing your plan.');
+
+    // A role that includes Designer Pass makes a paid plan a double charge.
+    const roleEntitlement = await getCardforgeEntitlementForUserId(user.id);
+    if (roleEntitlement.planSources.role === 'designer') {
+      return createApiErrorResponse(409, 'billing_plan_included_by_role',
+        roleEntitlement.role === 'owner' ? 'Your Owner role includes Designer Pass.' : 'Your contributor role includes Designer Pass.',
+        { nextAction: 'No paid plan is needed while you hold this role.' });
+    }
 
     let body: { offering?: unknown; confirm?: unknown; prorationDate?: unknown };
     try {

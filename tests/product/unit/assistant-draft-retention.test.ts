@@ -6,8 +6,7 @@ import { normalizeSiteContentBlockInput } from '@/features/public-site/model/sit
 describe('assistant draft retention', () => {
   it('uses the approved plan windows and maps privileged accounts to Designer retention', () => {
     expect(DEFAULT_MCP_ALLOWANCES.slice(0, 3).map((plan) => plan.draftRetentionHours)).toEqual([12, 24, 48]);
-    expect(resolveMcpUsagePlanKey({ accessMode: 'free', isOwner: true })).toBe('designer');
-    expect(resolveMcpUsagePlanKey({ accessMode: 'contributor', isOwner: false })).toBe('designer');
+    expect(resolveMcpUsagePlanKey({ plan: 'designer' })).toBe('designer');
   });
 
   it('requires editable retention copy to preserve the dynamic plan token', () => {

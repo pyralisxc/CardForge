@@ -160,7 +160,7 @@ function AccountProfileContent({
   ));
   const entitlement = useAccountEntitlement({ initialAuthConfigured });
   const contributorAccess = useContributorAccess({
-    eligible: entitlement.accessMode === 'contributor' || entitlement.ownerAccess.isOwner,
+    eligible: entitlement.authorities.contributor || entitlement.ownerAccess.isOwner,
     initialState: initialContributorAccess,
     isOwner: entitlement.ownerAccess.isOwner,
     sessionKey: entitlement.isSignedIn ? entitlement.accountUserId : null,
@@ -184,11 +184,9 @@ function AccountProfileContent({
   const isContributor = experience.contributor.active;
   const entitlementUnavailable = Boolean(entitlement.entitlementError);
   const planLabel = getAccountAccessLabel({
-    isOwner,
-    isContributor,
-    accessExpiresAt: entitlement.accessExpiresAt,
-    paidPlan: entitlement.paidPlan,
-    canExportClean: entitlement.canExportClean,
+    plan: entitlement.plan,
+    planEndsAt: entitlement.planEndsAt,
+    role: entitlement.role,
   });
   const viewer: EnvironmentViewer = { signedIn: isSignedIn, contributor: isContributor, owner: isOwner };
   const snapshot = buildAccountProfileSnapshot({
@@ -430,8 +428,6 @@ function AccountProfileContent({
                     entitlement={entitlement}
                     entitlementState={entitlement.entitlementStatus}
                     initialPlanIntent={initialPlanIntent}
-                    isContributor={isContributor}
-                    isOwner={isOwner}
                     onRetryEntitlement={() => { void entitlement.refreshEntitlement({ force: true }); }}
                     planLabel={planLabel}
                     plans={plans}

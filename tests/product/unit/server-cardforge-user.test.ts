@@ -11,7 +11,13 @@ vi.mock('@clerk/nextjs/server', () => ({
   currentUser: clerk.currentUser,
 }));
 
+const profiles = vi.hoisted(() => ({ result: { data: [] as unknown[], error: null as unknown } }));
+vi.mock('@/infrastructure/database/supabaseServer', () => ({
+  getSupabaseServerClient: () => ({ from: () => ({ select: () => ({ eq: () => ({ limit: async () => profiles.result }) }) }) }),
+}));
+
 import {
+  getCardforgeEntitlementForUserId,
   getCardforgeUserAccessForUserId,
   getCurrentCardforgeUserAccess,
 } from '@/features/account/lib/serverCardforgeUser';
@@ -84,7 +90,7 @@ describe('server CardForge user resolution', () => {
       firstName: 'Dev',
       lastName: 'User',
       publicMetadata: {},
-      privateMetadata: { cardforgeAccess: 'contributor' },
+      privateMetadata: { cardforgeAuthorityRoles: ['contributor'] },
     });
 
     const access = await getCardforgeUserAccessForUserId('user_mcp');
@@ -93,5 +99,28 @@ describe('server CardForge user resolution', () => {
     expect(clerk.clerkClient).toHaveBeenCalledOnce();
     expect(clerk.getUser).toHaveBeenCalledWith('user_mcp');
     expect(access.user?.id).toBe('user_mcp');
+  });
+
+  it('gives Designer to a Contributor only while their profile is active, and fails closed when the profile cannot be read', async () => {
+    clerk.getUser.mockResolvedValue({
+      id: 'user_contributor',
+      emailAddresses: [{ emailAddress: 'contributor@example.com' }],
+      primaryEmailAddress: { emailAddress: 'contributor@example.com' },
+      publicMetadata: {},
+      privateMetadata: { cardforgeAuthorityRoles: ['contributor'] },
+    });
+
+    profiles.result = { data: [{ status: 'active' }], error: null };
+    await expect(getCardforgeEntitlementForUserId('user_contributor')).resolves.toMatchObject({ plan: 'designer', role: 'contributor' });
+
+    profiles.result = { data: [{ status: 'suspended' }], error: null };
+    await expect(getCardforgeEntitlementForUserId('user_contributor')).resolves.toMatchObject({ plan: 'free', role: null });
+
+    profiles.result = { data: [], error: null };
+    await expect(getCardforgeEntitlementForUserId('user_contributor')).resolves.toMatchObject({ plan: 'free', role: null });
+
+    // A Contributor must never be shown as Free because the profile store is down.
+    profiles.result = { data: [], error: new Error('offline') };
+    await expect(getCardforgeEntitlementForUserId('user_contributor')).rejects.toThrow('Contributor access is temporarily unavailable.');
   });
 });

@@ -13,7 +13,7 @@ beforeEach(() => {
   f.row = { id: submissionId, lineage_id: lineageId, contributor_id: 'author', name: 'Exact original', revision_number: 2, status: 'published', trashed_at: null, purge_state: null, positive_votes: 3, negative_votes: 1 };
   f.publication = [{ asset_id: 'original' }]; f.votes = [{ vote_value: 'negative' }]; f.databaseError = null; f.selections = [];
   f.access.mockResolvedValue({ user: { id: 'viewer' }, ownerAccess: { isOwner: false } });
-  f.entitlement.mockResolvedValue({ accessMode: 'free', authorities: { contributor: true } }); f.activeScopes = ['assets.review']; f.capabilities.mockResolvedValue({ active: true, scopes: ['assets.review'] });
+  f.entitlement.mockResolvedValue({ libraryAccess:'free', authorities: { contributor: true } }); f.activeScopes = ['assets.review']; f.capabilities.mockResolvedValue({ active: true, scopes: ['assets.review'] });
   f.policy.mockResolvedValue({ visibleToViewer: true, allowContributorSelfVoting: true, submissionContributorId: 'author' });
   f.heartVisible.mockResolvedValue([lineageId]); f.hearts.mockResolvedValue([{ lineageId, count: 8, hearted: false }]);
   f.database.mockReturnValue({ from: (table: string) => {

@@ -60,3 +60,7 @@ Adds the `help-finish-cardforge-project` skill: a read-only guidance playbook (n
 ## 1.2.1 release note
 
 No new tools, scopes or endpoints (MCP contract 1.0.21). `preview_template_draft`, `preview_cards` and `preview_card_set` images now carry the CardForge watermark, stamped on the server, for accounts without a watermark-free plan; Creator Pass, Designer Pass and contributor accounts keep clean previews. The skills say so, so the assistant does not mistake the mark for a rendering fault. The five positive and five negative review cases are unchanged.
+
+## 1.2.2 release note
+
+No new tools, scopes or endpoints (MCP contract 1.0.22). `get_cardforge_capabilities` reports the account's one plan: `account.plan` (`free`, `creator` or `designer`), `account.planLabel` (for example "Creator Pass, through March 3, 2027"), `account.planSource` (`stripe`, `grant`, `role`, `local` or `none`) and `account.planEndsAt`. The retired `accessMode`, `paidPlan` and `accessExpiresAt` fields are removed. Owner and Contributor stay as `isOwner` and `isContributor`. The five positive and five negative review cases are unchanged.

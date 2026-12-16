@@ -24,7 +24,7 @@ import {
 export async function GET() {
   try {
     const entitlement = await getCurrentCardforgeEntitlement();
-    return createNoStoreJsonResponse((await getCachedCardForgeCatalog(entitlement.accessMode)).styles);
+    return createNoStoreJsonResponse((await getCachedCardForgeCatalog(entitlement.libraryAccess)).styles);
   } catch (error) {
     console.error('Failed to load style library:', error);
     return createApiErrorResponse(

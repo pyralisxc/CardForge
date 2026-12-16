@@ -91,11 +91,10 @@ jobs:
         shard: ${{ fromJSON(needs.browser-route.outputs.browser_shards) }}
     env:
       # Browser journeys run against a production build so route compilation never
-      # happens inside a test timeout. The access mode reproduces the dev-server default.
+      # happens inside a test timeout. Local clean exports stand in for a paid plan while sign-in is not configured.
       CARDFORGE_E2E_SERVER: production
       CARDFORGE_E2E_BROWSER: 'true'
-      CARDFORGE_ACCESS_MODE: contributor
-      NEXT_PUBLIC_CARDFORGE_ACCESS_MODE: contributor
+      NEXT_PUBLIC_CARDFORGE_LOCAL_CLEAN_EXPORTS: 'true'
       CARDFORGE_BROWSER_SHARD: ${{ matrix.shard }}/${{ needs.browser-route.outputs.browser_shard_total }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -13,11 +13,7 @@ export class StudioDocumentAccessError extends Error {
 export const getStudioDocumentRetentionHours = async (
   entitlement: AccountEntitlement,
 ): Promise<number> => {
-  const planKey = resolveMcpUsagePlanKey({
-    accessMode: entitlement.accessMode,
-    isOwner: entitlement.ownerAccess.isOwner,
-    paidPlan: entitlement.paidPlan,
-  });
+  const planKey = resolveMcpUsagePlanKey({ plan: entitlement.plan });
   const allowances = await getMcpAllowances();
   return allowances.find((allowance) => allowance.planKey === planKey)?.draftRetentionHours
     ?? (planKey === 'designer' ? 48 : planKey === 'creator' ? 24 : 12);

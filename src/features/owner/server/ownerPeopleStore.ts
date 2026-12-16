@@ -75,7 +75,7 @@ const loadClerkUsersByIds = async (userIds: string[]): Promise<ClerkUser[]> => {
 };
 
 const needsAttention = (person: OwnerPerson): boolean => (
-  person.ownerCommercialPlan === null
+  person.roleBillingPending
   || person.identityState === 'history_only'
   || (person.contributorAuthority && person.profileStatus === null)
   || (person.profileStatus === 'active' && !person.contributorAuthority && !person.isOwner)
@@ -89,21 +89,30 @@ const mapPerson = (
   const account = mapOwnerAccountSummary(user);
   const emailAddresses = verifiedEmailAddresses(user.emailAddresses);
   const ownerAccess = resolveOwnerAccessForClerkUser(user);
+  const contributorStatus = profile ? normalizeProfileStatus(profile.status) : null;
   const entitlement = resolveAccountEntitlement({
+    accountUserId: user.id,
     authConfigured: true,
     isSignedIn: true,
     emailAddresses,
     privateMetadata: user.privateMetadata,
     ownerAccess,
+    contributorStatus,
   });
+  const roleGivesDesigner = entitlement.planSources.role === 'designer';
   return {
     id: user.id,
     email: account.email,
     name: account.name || profile?.email || account.email || user.id,
     identityState: profile ? 'connected' : 'account_only',
-    access: entitlement.accessMode,
-    commercialPlan: entitlement.commercialPlan,
-    ownerCommercialPlan: account.ownerCommercialPlan,
+    plan: entitlement.plan,
+    planSource: entitlement.planSource === 'local' ? 'none' : entitlement.planSource,
+    planEndsAt: entitlement.planEndsAt,
+    stripePlan: account.stripePlan,
+    stripeEndsAtPeriodEnd: account.stripeEndsAtPeriodEnd,
+    ownerGrantPlan: account.ownerCommercialPlan,
+    ownerGrantEndsAt: account.ownerGrantEndsAt,
+    roleBillingPending: roleGivesDesigner && account.stripePlan !== 'free' && !account.stripeEndsAtPeriodEnd,
     contributorAuthority: entitlement.authorities.contributor,
     isOwner: ownerAccess.isOwner,
     ownerSource: ownerAccess.source,
@@ -133,9 +142,14 @@ const mapHistoryPerson = (
   email: profile.email,
   name: profileName(profile),
   identityState: 'history_only',
-  access: 'free',
-  commercialPlan: 'free',
-  ownerCommercialPlan: 'free',
+  plan: 'free',
+  planSource: 'none',
+  planEndsAt: null,
+  stripePlan: 'free',
+  stripeEndsAtPeriodEnd: false,
+  ownerGrantPlan: 'free',
+  ownerGrantEndsAt: null,
+  roleBillingPending: false,
   contributorAuthority: true,
   isOwner: false,
   ownerSource: 'none',

@@ -15,7 +15,7 @@ const id = '10000000-0000-4000-8000-000000000001', lineageId = '20000000-0000-40
 const metadata = { catalogTrashedAt: '2026-11-01T00:00:00Z', catalogPurgeAfter: '2026-12-01T00:00:00Z', catalogRetentionHold: false, catalogSubmissionId: id, id, lineageId, assetType: 'icons', name: 'Shared', description: 'Safe metadata', status: 'published', revisionNumber: 1, trashedAt: null, purgeAfter: null, trashActorRole: null, trashPreviousStatus: null, publicationRetained: true, positiveVotes: 1, negativeVotes: 0, ownedByViewer: false };
 const engagement = { submissionId: id, lineageId, name: 'Exact', revisionNumber: 1, status: 'published', trashedAt: null, purgeState: null, positiveVotes: 1, negativeVotes: 0, currentUserVote: null, voteIssue: null, heart: { count: 0, hearted: false }, heartIssue: null };
 beforeEach(() => {
-  vi.resetAllMocks(); f.invalidate.mockReturnValue(true); f.account.mockResolvedValue({ user: { id: 'resolved-viewer' }, entitlement: { accessMode: 'free' }, isOwner: false }); f.capabilities.mockResolvedValue({ active: false, scopes: [] });
+  vi.resetAllMocks(); f.invalidate.mockReturnValue(true); f.account.mockResolvedValue({ user: { id: 'resolved-viewer' }, entitlement: { libraryAccess: 'free' }, isOwner: false }); f.capabilities.mockResolvedValue({ active: false, scopes: [] });
   f.rpc.mockResolvedValue({ data: [{ submission_id: id, total_count: 7, shared_metadata: metadata }], error: null });
   f.from.mockImplementation(() => { throw new Error('No authored payload or profile writes permitted'); });
   f.settings.mockResolvedValue({ settings: { allowContributorSelfVoting: false } }); f.read.mockResolvedValue(engagement); f.rate.mockResolvedValue({ allowed: true });

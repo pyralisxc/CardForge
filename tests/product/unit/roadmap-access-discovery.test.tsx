@@ -8,7 +8,7 @@ const state = vi.hoisted(() => ({
 }));
 vi.mock('@/features/account/client/entitlement', () => ({ useAccountEntitlement: () => ({
   isSignedIn: true, accountUserId: 'user', accountEmail: null, authConfigured: true,
-  authorities: { contributor: true }, ownerAccess: { isOwner: false }, accessMode: 'paid',
+  authorities: { contributor: true }, ownerAccess: { isOwner: false }, plan: 'creator',
 }) }));
 vi.mock('@/features/contributor-access/client', () => ({
   useContributorAccess: (options: unknown) => { state.accessHook(options); return { scopes: state.scopes, error: state.error, retry: vi.fn() }; },

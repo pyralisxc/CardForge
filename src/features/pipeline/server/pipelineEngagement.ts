@@ -20,7 +20,7 @@ export const readPipelineEngagement = async (submissionId: string): Promise<Pipe
     active: access.ownerAccess.isOwner || profile?.status === 'active',
     scopes: resolveContributorScopes({ isOwner: access.ownerAccess.isOwner, profileStatus: profile?.status ?? null, canDraftCampaigns: false, canSubmitAssets: profile?.canSubmitAssets, canReviewAssets: profile?.canReviewAssets, canSubmitLibrary: profile?.canSubmitLibrary }),
   };
-  return readPipelineEngagementForViewer(submissionId, { userId: access.user?.id ?? null, accessMode: entitlement.accessMode, isOwner: access.ownerAccess.isOwner, contribution });
+  return readPipelineEngagementForViewer(submissionId, { userId: access.user?.id ?? null, accessMode: entitlement.libraryAccess, isOwner: access.ownerAccess.isOwner, contribution });
 };
 
 export interface PipelineEngagementViewer {

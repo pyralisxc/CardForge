@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({
+  roleEntitlement: { planSources: { role: 'free' }, role: null } as { planSources: { role: string }; role: string | null },
   user: null as null | { id: string; emailAddresses: { emailAddress: string }[]; primaryEmailAddress?: { emailAddress: string }; privateMetadata: Record<string, unknown> },
   discover: vi.fn(),
   collect: vi.fn(),
@@ -13,7 +14,7 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock('@clerk/nextjs/server', () => ({ currentUser: async () => h.user, auth: async () => ({ userId: h.user?.id ?? null }) }));
-vi.mock('@/features/account/server', () => ({ isClerkAuthConfigured: () => true }));
+vi.mock('@/features/account/server', () => ({ isClerkAuthConfigured: () => true, getCardforgeEntitlementForUserId: async () => h.roleEntitlement }));
 vi.mock('stripe', () => ({
   default: class { customers = { create: h.customerCreate, update: h.customerUpdate }; checkout = { sessions: { create: h.checkoutCreate, list: h.checkoutList, expire: h.checkoutExpire } }; billingPortal = { sessions: { create: h.portalCreate } }; },
 }));
@@ -44,6 +45,7 @@ beforeEach(() => {
   process.env.STRIPE_DESIGNER_PASS_PRICE_ID = 'price_designer';
   process.env.NEXT_PUBLIC_APP_URL = 'https://cardforge.example';
   h.user = { id: 'user_1', emailAddresses: [{ emailAddress: 'ada@example.test' }], primaryEmailAddress: { emailAddress: 'ada@example.test' }, privateMetadata: {} };
+  h.roleEntitlement = { planSources: { role: 'free' }, role: null };
   h.discover.mockResolvedValue(facts([], []));
   h.checkoutCreate.mockResolvedValue({ id: 'cs_new', status: 'open', url: 'https://checkout.stripe.test/s' });
   h.checkoutList.mockResolvedValue({ data: [{ id: 'cs_new', status: 'open', metadata: { billingPurpose: 'product_access' } }] });
@@ -54,6 +56,14 @@ beforeEach(() => {
 });
 
 describe('product checkout for an account with existing billing', () => {
+  it('refuses checkout while the Owner or contributor role includes Designer Pass, so nobody pays twice', async () => {
+    h.roleEntitlement = { planSources: { role: 'designer' }, role: 'owner' };
+    const response = await post(checkout, { offering: 'creator_pass' });
+    expect(response.status).toBe(409);
+    expect((await json(response)).error?.message).toBe('Your Owner role includes Designer Pass.');
+    expect(h.checkoutCreate).not.toHaveBeenCalled();
+  });
+
   it('starts a first checkout on one account-keyed customer with the email attached afterwards', async () => {
     const response = await post(checkout, { offering: 'creator_pass' });
     expect(response.status).toBe(200);

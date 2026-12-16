@@ -47,6 +47,7 @@ export function AccountPlanManagementPanel({
   authConfigured,
   canExportClean,
   canManageBilling,
+  canSwitchPlan = false,
   checkoutStatus,
   confirmingPlan = false,
   currentPlanKey,
@@ -55,6 +56,7 @@ export function AccountPlanManagementPanel({
   initialPlanIntent,
   onPlanChanged,
   planLabel,
+  planNote = null,
   plans,
   showCheckout,
   showDesignerCheckout,
@@ -62,6 +64,7 @@ export function AccountPlanManagementPanel({
   authConfigured: boolean;
   canExportClean: boolean;
   canManageBilling: boolean;
+  canSwitchPlan?: boolean;
   checkoutStatus: 'cancelled' | 'success' | null;
   /** Checkout returned paid but the plan is not on the account yet: never present it as Free. */
   confirmingPlan?: boolean;
@@ -71,6 +74,7 @@ export function AccountPlanManagementPanel({
   initialPlanIntent: 'creator' | 'designer' | null;
   onPlanChanged?: () => void;
   planLabel: string;
+  planNote?: string | null;
   plans: McpAllowance[];
   showCheckout: boolean;
   showDesignerCheckout: boolean;
@@ -115,6 +119,7 @@ export function AccountPlanManagementPanel({
                       : 'You are on Free. Compare Creator and Designer below before starting a subscription.'
                     : 'Free Studio access needs no account. Create one when you want to work with an agent, connected providers, or a paid plan.'}
             </p>
+            {planNote && !confirmingPlan ? <p className="mt-2 text-sm leading-6 text-[var(--cf-text-strong)]">{planNote}</p> : null}
             {confirmingPlan ? null : <p className="mt-2 text-xs leading-5 text-[var(--cf-text-subtle)]">{downloadLabel}.</p>}
           </div>
           <div id="account-actions" className="scroll-mt-24">
@@ -152,7 +157,7 @@ export function AccountPlanManagementPanel({
           </div>
         </div>
 
-        {canManageBilling && (currentPlanKey === 'creator' || currentPlanKey === 'designer') ? (
+        {canSwitchPlan && (currentPlanKey === 'creator' || currentPlanKey === 'designer') ? (
           <PlanSwitchPanel
             currentPlan={currentPlanKey}
             onPlanChanged={onPlanChanged}

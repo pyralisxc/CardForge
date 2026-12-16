@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 
-import type { AccessMode, PaidPlan } from '@/domain/entitlements';
+import type { Plan } from '@/domain/entitlements';
 import {
   agentToolWeight,
   getAgentRateLimits,
@@ -19,16 +19,15 @@ export interface AgentToolSubject {
 export interface AgentLimitedAccess {
   user: { id: string };
   isOwner?: boolean;
-  entitlement?: { accessMode?: AccessMode | null; paidPlan?: PaidPlan | null };
+  entitlement?: { plan?: Plan | null };
 }
 
 /** Plan tier for the per-plan agent limits, derived from the server-resolved account entitlement. */
 export const agentLimitSubjectFromAccess = (access: AgentLimitedAccess): AgentToolSubject => ({
   userId: access.user.id,
   tier: resolveAgentRateTier({
-    accessMode: access.entitlement?.accessMode,
+    plan: access.entitlement?.plan,
     isOwner: access.isOwner,
-    paidPlan: access.entitlement?.paidPlan,
   }),
 });
 

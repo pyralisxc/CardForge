@@ -18,7 +18,7 @@ export async function GET(request?: Request) {
       return createNoStoreJsonResponse({ state: 'ready', selection: selection.data });
     }
     const entitlement = await getCurrentCardforgeEntitlement();
-    return createNoStoreJsonResponse((await getCachedCardForgeCatalog(entitlement.accessMode)).assets);
+    return createNoStoreJsonResponse((await getCachedCardForgeCatalog(entitlement.libraryAccess)).assets);
   } catch (error) {
     if (error instanceof ContributorAccessError) return createApiErrorResponse(error.status, 'contributor_access_required', error.message);
     if (error instanceof PipelineRegistryCommandError) {

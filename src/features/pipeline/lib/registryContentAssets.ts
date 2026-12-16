@@ -1,3 +1,4 @@
+import type { LibraryAccess } from '@/domain/entitlements';
 import { getPublicAiDisclosure } from './sourceReviewEvidence';
 import { resolveWithTimeout } from '@/shared/asyncTimeout';
 import { getSupabaseServerClient, getSupabaseServerConfigStatus } from '@/infrastructure/database/supabaseServer';
@@ -6,7 +7,7 @@ import type { StudioAssetDestination, StudioAssetRoutingMode } from '@/domain/te
 import { normalizeSpecialtyTags, normalizeUseCaseTags } from './contentTaxonomy';
 
 export type RegistryContentAssetType = 'template' | 'elementPreset' | 'font';
-export type RegistryViewerAccess = 'free' | 'paid' | 'contributor';
+export type RegistryViewerAccess = LibraryAccess;
 export type RegistryVisibleAccessTier = 'free' | 'paid' | 'contributor';
 
 export const getVisibleRegistryAccessTiers = (

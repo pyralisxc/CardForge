@@ -30,7 +30,7 @@ export function registerPipelinePreviewDiscoveryTool({ server, getAccess, toolEr
     inputSchema: fromJsonSchema<{query?:string;limit?:number}>({ type:'object', additionalProperties:false, properties:{query:{type:'string',maxLength:200},limit:{type:'integer',minimum:1,maximum:50}} }),
     annotations: {readOnlyHint:false,destructiveHint:false,openWorldHint:false},
   }, async input => run('discover_pipeline_previews', input, async access => {
-    const rows = await getPublishedRegistryRows(access.entitlement.accessMode);
+    const rows = await getPublishedRegistryRows(access.entitlement.libraryAccess);
     const items = rows.filter(row => row.contributor_submission_id && row.lineage_id && row.name.toLowerCase().includes((input.query ?? '').toLowerCase())).slice(0,input.limit ?? 20).map(row => ({
       name:row.name,assetType:row.asset_type,publicationUpdatedAt:row.updated_at,
       source:{kind:'pipeline',assetId:row.asset_id,submissionId:row.contributor_submission_id,lineageId:row.lineage_id,selection:'current'},

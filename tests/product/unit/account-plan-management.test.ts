@@ -5,13 +5,13 @@ import { buildAccountPlanManagementProjection } from '@/features/account/lib/acc
 const readyFreeInput = {
   authConfigured: true,
   billingPlatformState: 'ready' as const,
-  canExportClean: false,
   entitlementState: 'ready' as const,
   hasStripeCustomer: false,
-  isContributor: false,
-  isOwner: false,
   isSignedIn: true,
-  paidPlan: null,
+  plan: 'free' as const,
+  planSource: 'none' as const,
+  rolePlan: 'free' as const,
+  role: null,
   productAccessConfigured: true,
   designerPassConfigured: true,
 };
@@ -20,7 +20,9 @@ describe('account plan and billing utility', () => {
   it('offers only server-configured Stripe checkout choices to a verified Free account', () => {
     expect(buildAccountPlanManagementProjection(readyFreeInput)).toEqual({
       canManageBilling: false,
+      canSwitchPlan: false,
       currentPlanKey: 'free',
+      planNote: null,
       showCheckout: true,
       showDesignerCheckout: true,
       surfaceState: 'ready',
@@ -33,6 +35,7 @@ describe('account plan and billing utility', () => {
       entitlementState: 'unavailable',
     })).toMatchObject({
       canManageBilling: false,
+      currentPlanKey: undefined,
       showCheckout: false,
       showDesignerCheckout: false,
       surfaceState: 'unavailable',
@@ -43,15 +46,39 @@ describe('account plan and billing utility', () => {
     expect(buildAccountPlanManagementProjection({
       ...readyFreeInput,
       billingPlatformState: 'unavailable',
-      canExportClean: true,
       hasStripeCustomer: true,
-      paidPlan: 'designer',
-    })).toEqual({
+      plan: 'designer',
+      planSource: 'stripe',
+    })).toMatchObject({
       canManageBilling: true,
+      canSwitchPlan: true,
       currentPlanKey: 'designer',
       showCheckout: false,
       showDesignerCheckout: false,
       surfaceState: 'ready',
     });
+  });
+
+  it('never offers checkout or a plan switch while a role already gives Designer, so nobody pays twice', () => {
+    for (const role of ['owner', 'contributor'] as const) {
+      const projection = buildAccountPlanManagementProjection({
+        ...readyFreeInput,
+        hasStripeCustomer: true,
+        plan: 'designer',
+        planSource: 'role',
+        rolePlan: 'designer',
+        role,
+      });
+      expect(projection).toMatchObject({
+        canManageBilling: true,
+        canSwitchPlan: false,
+        currentPlanKey: 'designer',
+        showCheckout: false,
+        showDesignerCheckout: false,
+      });
+      expect(projection.planNote).toBe(role === 'owner'
+        ? 'Your Owner role includes Designer Pass.'
+        : 'Your contributor role includes Designer Pass.');
+    }
   });
 });

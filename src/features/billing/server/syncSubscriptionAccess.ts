@@ -113,6 +113,7 @@ export const syncSubscriptionAccessDetailed = async (
         stripeCustomerId: objectId(subscription.customer), stripeSubscriptionId: subscription.id,
         stripeCheckoutSessionId: checkoutSessionId,
         stripeGraceEndsAt: resolution.graceEndsAt,
+        stripeEndsAtPeriodEnd: subscription.cancel_at_period_end === true || subscription.cancel_at != null,
       });
     } else if (resolution.action === 'free' && shouldRevokeStripePaidAccessForSubscription(existingMetadata, resolution.subscription.id)) {
       next = buildStripeRevokedAccessMetadata(existingMetadata);

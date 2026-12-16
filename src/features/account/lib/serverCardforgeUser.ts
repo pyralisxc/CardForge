@@ -2,10 +2,13 @@ import { clerkClient, currentUser } from '@clerk/nextjs/server';
 import { unstable_rethrow } from 'next/navigation';
 
 import {
+  hasContributorRole,
   isClerkAuthConfigured,
   resolveAccountEntitlement,
   type AccountEntitlement,
+  type ContributorRoleStatus,
 } from '@/features/account/lib/accountEntitlement';
+import { getSupabaseServerClient } from '@/infrastructure/database/supabaseServer';
 import { resolveOwnerAccess, verifiedEmailAddresses, type ClerkEmailLike, type OwnerAccess } from '@/domain/entitlements';
 import { resolveWithTimeoutOrThrow } from '@/shared/asyncTimeout';
 
@@ -95,10 +98,41 @@ const createCardforgeUserAccess = (
   ownerAccess: resolveOwnerAccessForServerUser(authConfigured, user),
 });
 
+/**
+ * The Contributor tag and the Designer plan that comes with it need an active
+ * profile. When the profile store cannot answer, the account read fails with a
+ * retryable error rather than showing a Contributor as Free.
+ */
+const readContributorStatus = async (access: CardforgeServerUserAccess): Promise<ContributorRoleStatus> => {
+  const user = access.user;
+  if (!access.authConfigured || !user || access.ownerAccess.isOwner || !hasContributorRole(user.privateMetadata)) {
+    return null;
+  }
+  // Read the one status column here rather than through contributor-access,
+  // which itself depends on account. No row, or an unknown value, is inactive.
+  const supabase = getSupabaseServerClient();
+  if (!supabase) throw new AccountIdentityUnavailableError('Contributor access is temporarily unavailable.');
+  const { data, error } = await supabase
+    .from('cardforge_contributor_profiles')
+    .select('status')
+    .eq('clerk_user_id', user.id)
+    .limit(1);
+  if (error) {
+    console.error('Unable to read Contributor status for account entitlement:', error);
+    throw new AccountIdentityUnavailableError('Contributor access is temporarily unavailable.');
+  }
+  const status = (data?.[0] as { status?: unknown } | undefined)?.status;
+  return CONTRIBUTOR_ROLE_STATUSES.has(status as never) ? status as ContributorRoleStatus : 'inactive';
+};
+
+const CONTRIBUTOR_ROLE_STATUSES = new Set<ContributorRoleStatus>(['invited', 'active', 'inactive', 'suspended']);
+
 export const resolveCardforgeEntitlementForAccess = async (
   access: CardforgeServerUserAccess,
 ): Promise<AccountEntitlement> => {
+  const contributorStatus = await readContributorStatus(access);
   return resolveAccountEntitlement({
+    contributorStatus,
     accountUserId: access.user?.id ?? null,
     authConfigured: access.authConfigured,
     isSignedIn: Boolean(access.user),

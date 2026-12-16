@@ -19,7 +19,7 @@ export async function resolvePipelineAgentViewer(actorUserId: string): Promise<P
   const account = await getAccountToolAccessForUserId(actorUserId);
   const contribution = await readContributorCapabilities(account);
   if (!getSupabaseServerClient()) throw new PipelineStoreError('Pipeline is unavailable.', 503);
-  return { userId: account.user.id, accessMode: account.entitlement.accessMode, isOwner: account.isOwner, contribution };
+  return { userId: account.user.id, accessMode: account.entitlement.libraryAccess, isOwner: account.isOwner, contribution };
 }
 function requireScope(viewer: PipelineEngagementViewer, scope: 'assets.submit' | 'assets.review') {
   if (!hasContributionScope(viewer.contribution.scopes, scope)) throw new PipelineStoreError('Your account does not have permission for this Pipeline action.', 403);

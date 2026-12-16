@@ -7,7 +7,7 @@ export async function GET() {
   try {
     const entitlement = await getCurrentCardforgeEntitlement();
     const [bootstrap, experienceSettings] = await Promise.all([
-      getCachedCardForgeStudioBootstrap(entitlement.accessMode),
+      getCachedCardForgeStudioBootstrap(entitlement.libraryAccess),
       getExperienceSettings(),
     ]);
     return createNoStoreJsonResponse({

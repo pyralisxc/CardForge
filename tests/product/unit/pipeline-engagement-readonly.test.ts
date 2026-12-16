@@ -8,7 +8,7 @@ const lineageId = '20000000-0000-4000-8000-000000000001';
 beforeEach(() => {
   f.writes = []; f.calls = []; f.profile = 'active';
   f.access.mockResolvedValue({ user: { id: 'viewer', email: 'test@example.invalid' }, ownerAccess: { isOwner: false } });
-  f.entitlement.mockResolvedValue({ accessMode: 'contributor', authorities: { contributor: true } });
+  f.entitlement.mockResolvedValue({ libraryAccess:'contributor', authorities: { contributor: true } });
   const row = { id: submissionId, lineage_id: lineageId, contributor_id: 'author', name: 'Original', revision_number: 1, status: 'published', trashed_at: null, purge_state: null, positive_votes: 1, negative_votes: 0 };
   f.database.mockReturnValue({ from: (table: string) => {
     f.calls.push(table);
