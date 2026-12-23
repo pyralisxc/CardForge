@@ -6,6 +6,6 @@
   "dependencies": {
     "@playwright/test": "^1.63.0",
     "jszip": "^3.10.2",
-    "parse5": "8.0.1"
+    "parse5": "8.1.1"
   }
 }
