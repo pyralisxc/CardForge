@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, type SetStateAction } from 'react';
-import { PluginDownloadLinks } from '@/features/plugin-distribution/client';
 import { ArrowDown, ArrowUp, Megaphone, Save, Search, Settings2 } from 'lucide-react';
 
 import { useEditorDraft } from '@/components/ui/use-editor-draft';
@@ -294,9 +293,6 @@ export function OwnerSiteConfigurationPanel({
       </div>
 
       </fieldset>
-      <div className="mt-8"><PluginDownloadLinks scope="studio" allowOwnerAdmission />
-          <PluginDownloadLinks scope="owner" allowOwnerAdmission />
-          <PluginDownloadLinks scope="contributor" /></div>
     </section>
   );
 }

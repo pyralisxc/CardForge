@@ -25,6 +25,8 @@ type AccountStorageLibraryFocus = 'device' | 'drafts';
 interface StorageToolLocation extends EnvironmentSettingRecord {
   content: ReactNode;
   focus?: AccountStorageLibraryFocus;
+  /** Retention-managed work that is not a place Sets are saved. */
+  temporary?: boolean;
   icon: LucideIcon;
 }
 
@@ -91,12 +93,12 @@ export function LibraryStorageConnectionsTool({
       focus: 'device', content: <><StorageLocationContents source="device" /><details className="mt-4"><summary className="cursor-pointer font-medium">Browser storage details</summary>{focusedStorageContent(workspaceStorage, 'device')}</details><RetainedGuestWorkControl /><ClearThisDeviceControl /></>,
     },
     {
-      id: 'working-drafts', kind: 'storage-location', eyebrow: 'Temporary work', title: 'AI copies',
+      id: 'working-drafts', kind: 'storage-location', eyebrow: 'Temporary work', title: 'AI drafts (24 hours)',
       summary: 'Private Studio copies saved to your account.',
       status: 'Retention-managed', tone: 'warning', value: 'Private drafts', icon: Sparkles,
       actionSources: [{ id: 'storage:working-drafts', label: 'Temporary workspace', source: 'temporary', currentRevisionAvailable: true }],
       meta: [['Ownership', 'Signed-in CardForge account'], ['Removal', 'Recoverable for 24 hours before purge']],
-      focus: 'drafts', content: focusedStorageContent(workspaceStorage, 'drafts'),
+      temporary: true, focus: 'drafts', content: focusedStorageContent(workspaceStorage, 'drafts'),
     },
     {
       id: 'local-project-folder', kind: 'storage-location', eyebrow: 'Your files', title: 'Local folders',
@@ -116,6 +118,8 @@ export function LibraryStorageConnectionsTool({
     },
   ], [connectedAssets, googleDriveProjects, localProjectFolder, workspaceStorage]);
 
+  const storageLocations = locations.filter((location) => !location.temporary);
+  const temporaryWork = locations.filter((location) => location.temporary);
   const selected = locations.find((location) => location.id === selectedId) ?? null;
   const closeDetail = () => {
     const focusId = selectedId ? `environment-object-${selectedId}` : null;
@@ -132,8 +136,12 @@ export function LibraryStorageConnectionsTool({
     >
       {mobileDetail && selected ? <StorageToolDetail location={selected} onClose={closeDetail} /> : <div className={`grid min-w-0 gap-5 ${mobileDetail ? '' : 'grid-cols-[minmax(16rem,0.72fr)_minmax(0,1.28fr)]'}`}>
         <div className="min-w-0">
-          <EnvironmentSectionHeading id="storage-location-list-heading" title="Locations" meta={`${locations.length} locations`} />
-          {locations.map((location) => <CompactSettingRow key={location.id} item={location} selected={selectedId === location.id} showSummary={false} onOpen={() => setSelectedId(location.id)} />)}
+          <EnvironmentSectionHeading id="storage-location-list-heading" title="Locations" meta={`${storageLocations.length} locations`} />
+          {storageLocations.map((location) => <CompactSettingRow key={location.id} item={location} selected={selectedId === location.id} showSummary={false} onOpen={() => setSelectedId(location.id)} />)}
+          {temporaryWork.length > 0 ? <div className="mt-5">
+            <EnvironmentSectionHeading id="storage-temporary-list-heading" title="Temporary work" meta="Not a save location" />
+            {temporaryWork.map((location) => <CompactSettingRow key={location.id} item={location} selected={selectedId === location.id} showSummary={false} onOpen={() => setSelectedId(location.id)} />)}
+          </div> : null}
         </div>
         {!mobileDetail ? <aside className="min-w-0 border-l border-[var(--cf-border-subtle)] pl-5" aria-live="polite">
           {selected ? <StorageToolDetail location={selected} onClose={closeDetail} /> : <div className="py-8"><p className="font-serif text-xl text-[var(--cf-text-strong)]">Choose a location</p><p className="mt-2 max-w-md text-sm leading-6 text-[var(--cf-text-muted)]">See what is saved there and the actions available for each item.</p></div>}
