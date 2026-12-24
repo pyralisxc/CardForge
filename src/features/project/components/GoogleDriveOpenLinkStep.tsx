@@ -59,14 +59,15 @@ export function GoogleDriveOpenLinkStep({ rawState, reason, accountLabel = null 
           <DialogTitle>{reconnect ? 'Sign in to Google again to open this file' : 'Link this Google Drive to open the file'}</DialogTitle>
           <DialogDescription>
             {reconnect
-              ? 'Google needs you to sign in again before CardForge can open this file.'
+              ? 'Google needs a fresh sign-in for this Drive. Sign in once and the file opens.'
               : <>This Drive isn’t linked to {account} yet.</>}
           </DialogDescription>
         </DialogHeader>
         <GoogleDriveLinkStep
           continueLabel={reconnect ? 'Sign in to Google' : 'Link this Drive'}
           continueHref={continueHref}
-          otherAction={(
+          stacked
+          otherAction={reconnect ? undefined : (
             <Button
               type="button"
               size="sm"

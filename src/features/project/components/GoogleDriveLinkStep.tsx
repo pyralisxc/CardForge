@@ -17,6 +17,8 @@ export interface GoogleDriveLinkStepProps {
   continueHref: string;
   /** Leave out where the step is the page's main content and there is nothing to step back to. */
   onNotNow?: () => void;
+  /** Stack the choices full width, for a dialog where they are the whole decision. */
+  stacked?: boolean;
   /** False while the surrounding page can't use Drive yet. */
   enabled?: boolean;
   className?: string;
@@ -28,12 +30,12 @@ export interface GoogleDriveLinkStepProps {
  * "Open with") shows this before Google's screen: why, the CardForge line on
  * what it can touch, then Continue (or one other choice) or Not now.
  */
-export function GoogleDriveLinkStep({ lead, continueLabel = 'Continue with Google', otherAction, continueHref, onNotNow, enabled = true, className }: GoogleDriveLinkStepProps) {
+export function GoogleDriveLinkStep({ lead, continueLabel = 'Continue with Google', otherAction, continueHref, onNotNow, stacked = false, enabled = true, className }: GoogleDriveLinkStepProps) {
   return (
     <div className={className ?? 'grid justify-items-start gap-2 text-sm'} data-testid="google-drive-link-step">
       {lead ? <p className="text-[var(--cf-text)]">{lead}</p> : null}
       <p className="text-xs text-[var(--cf-text-muted)]">{GOOGLE_DRIVE_TRUST_LINE}</p>
-      <div className="flex flex-wrap gap-2">
+      <div className={stacked ? 'grid w-full gap-2 [&>*]:w-full' : 'flex flex-wrap gap-2'}>
         {enabled
           ? <Button asChild size="sm"><a href={continueHref}>{continueLabel}</a></Button>
           : <Button type="button" size="sm" disabled>{continueLabel}</Button>}
