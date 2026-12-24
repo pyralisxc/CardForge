@@ -9,7 +9,7 @@ import type { GoogleDriveProjectConnectionSummary } from '../model/googleDrivePr
  * server enforces: CardForge opens only Sets, art and fonts, and writes to Drive
  * only for a save, a delete (Trash) or a folder the person asks it to make.
  */
-export const GOOGLE_DRIVE_TRUST_LINE = 'CardForge only opens your card files, art and fonts, and only changes something in Drive when you save, delete or make a folder here.';
+export const GOOGLE_DRIVE_TRUST_LINE = 'CardForge opens only your card files, art and fonts, and changes Drive only when you save, delete or add a folder.';
 
 export const GOOGLE_DRIVE_STATUS_PARAM = 'storage';
 export type GoogleDriveConnectResult = 'connected' | 'cancelled' | 'error';
