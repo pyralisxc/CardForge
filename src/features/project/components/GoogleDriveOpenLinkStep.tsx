@@ -2,6 +2,8 @@
 
 import { useState } from 'react';
 
+import { Button } from '@/components/ui/button';
+
 import {
   Dialog,
   DialogContent,
@@ -47,29 +49,36 @@ export function GoogleDriveOpenLinkStep({ rawState, reason, accountLabel = null 
     toast({ title: 'The file wasn’t opened', description: 'It stays in Google Drive. Open it again from Drive whenever you like.' });
   };
 
+  const reconnect = reason === 'reconnect';
+  const account = accountLabel ? <strong>{accountLabel}</strong> : 'your CardForge account';
+
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!next) notNow(); }}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{reason === 'reconnect' ? 'Sign in to Google again to open this file' : 'Link this Google Drive to open the file'}</DialogTitle>
+          <DialogTitle>{reconnect ? 'Sign in to Google again to open this file' : 'Link this Google Drive to open the file'}</DialogTitle>
           <DialogDescription>
-            {accountLabel ? <>You’re signed in to CardForge as <strong>{accountLabel}</strong>. </> : null}
-            <button
+            {reconnect
+              ? 'Google needs a fresh sign-in for this Drive. Sign in once and the file opens.'
+              : <>This Drive isn’t linked to {account} yet.</>}
+          </DialogDescription>
+        </DialogHeader>
+        <GoogleDriveLinkStep
+          continueLabel={reconnect ? 'Sign in to Google' : 'Link this Drive'}
+          continueHref={continueHref}
+          stacked
+          otherAction={reconnect ? undefined : (
+            <Button
               type="button"
-              className="underline underline-offset-2"
+              size="sm"
+              variant="outline"
               disabled={switching}
               onClick={() => {
                 if (switchCardforgeAccount(openPath)) { setSwitching(true); return; }
                 toast({ title: 'CardForge is still loading', description: 'Try “Use another CardForge account” again in a moment.' });
               }}
-            >{switching ? 'Signing out…' : 'Use another CardForge account'}</button>
-          </DialogDescription>
-        </DialogHeader>
-        <GoogleDriveLinkStep
-          lead={reason === 'reconnect'
-            ? 'Your linked Google account needs you to sign in to Google again before CardForge can open this file.'
-            : 'The file is in a Google account that isn’t linked to your CardForge account yet. Link it once and the file opens.'}
-          continueHref={continueHref}
+            >{switching ? 'Signing out…' : 'Use another CardForge account'}</Button>
+          )}
           onNotNow={notNow}
         />
       </DialogContent>

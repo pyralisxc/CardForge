@@ -61,7 +61,7 @@ export async function GET(request: Request) {
     };
     const firstPass = params.get('attempt') !== '1' || storage !== 'google-drive-connected';
     // Before Google's screen, the Desk shows CardForge's link step (why, and what CardForge can touch).
-    // Its "Continue with Google" comes back here with link=1, which starts Google's screen only when
+    // Its continue button comes back here with link=1, which starts Google's screen only when
     // the link is still needed, so a stale Desk tab or a reused link just opens the file.
     const askOnDesk = (reason: 'link' | 'reconnect') => (params.get('link') === '1'
       ? reconnect()
