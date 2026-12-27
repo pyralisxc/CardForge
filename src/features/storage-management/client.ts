@@ -29,6 +29,7 @@ export {
 } from './model/accountLibraryEnvironment';
 export { matchesMyWorkFilter, type MyWorkFilter } from './model/myWorkFilter';
 export { useSavedViews } from './hooks/useSavedViews';
+export { renameTagInLibraryViewState } from './hooks/useLibrarySavedViews';
 export type { SavedView, SavedViewScope } from './model/savedViews';
 export {
   accountSourceToWorkLocation,

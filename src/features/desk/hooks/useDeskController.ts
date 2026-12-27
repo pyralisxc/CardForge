@@ -30,7 +30,7 @@ import { createPublishedSetCopy } from '@/features/project/client/published-sets
 import { saveNewSetToDefaultLocation } from '@/features/project/client/defaultWorkLocation';
 import { createGoogleDriveProjectThumbnail } from '@/features/card-generator/client';
 import { useProjectDownload, useWorkspaceUpdates } from '@/features/project/client/ui';
-import { getDriveSaveStatus, useSavedViews, type SavedView } from '@/features/storage-management/client';
+import { getDriveSaveStatus, renameTagInLibraryViewState, useSavedViews, type SavedView } from '@/features/storage-management/client';
 import { applyAccountLibraryOrganizationOperation, applyAccountLibraryPrivateOrganization, useAccountLibraryProjection, type AccountLibraryItem, type AccountLibraryOrganizationOperation, type AccountLibrarySource } from '@/features/storage-management/client';
 
 import {
@@ -747,11 +747,12 @@ export function useDeskController({
     if (operation.kind === 'rename-tag' && operation.to.trim()) {
       const to = operation.to.trim();
       void savedViews.renameTag(operation.from, to);
+      void renameTagInLibraryViewState(persistenceScope, operation.from, to);
       deskViewPreferences.update((current) => current.tags.includes(operation.from)
         ? { ...current, tags: Array.from(new Set(current.tags.map((tag) => (tag === operation.from ? to : tag)))) }
         : current);
     }
-  }, [deskViewPreferences, projection, savedViews, selectedWorkItems, updateCardSetMetadata]);
+  }, [deskViewPreferences, persistenceScope, projection, savedViews, selectedWorkItems, updateCardSetMetadata]);
 
   const createDeskStudioReturnTo = (workId: string, nextSelectedCardIds: string[] = selectedCardIds) => {
     const returnContext = storeSurfaceReturnContext({

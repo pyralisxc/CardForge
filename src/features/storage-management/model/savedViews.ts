@@ -140,9 +140,14 @@ export const SAVED_VIEWS_MAX = 100;
 export const renameTagInSavedViews = (views: readonly SavedView[], from: string, to: string): SavedView[] => {
   const next = cleanText(to, 60);
   if (!next || from === next) return [...views];
-  return views.map((view) => (view.tags.includes(from)
-    ? { ...view, tags: Array.from(new Set(view.tags.map((tag) => (tag === from ? next : tag)))) }
-    : view));
+  // A view made from the tag (named after it and showing only it) takes the new name too, like a Gmail label.
+  const nameTaken = views.some((view) => sameName(view.name, next));
+  return views.map((view) => {
+    if (!view.tags.includes(from)) return view;
+    const tags = Array.from(new Set(view.tags.map((tag) => (tag === from ? next : tag))));
+    const madeFromTag = view.tags.length === 1 && !view.query && sameName(view.name, from);
+    return { ...view, tags, ...(madeFromTag && !nameTaken ? { name: next } : {}) };
+  });
 };
 
 const sameFilter = (left: SavedView, right: SavedView) => JSON.stringify({ ...left, id: '', name: '' }) === JSON.stringify({ ...right, id: '', name: '' });
