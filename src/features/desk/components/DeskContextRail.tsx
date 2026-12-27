@@ -179,7 +179,9 @@ export function DeskContextRail(props: DeskContextRailProps) {
           <DropdownMenu><DropdownMenuTrigger asChild><Button ref={setActionsRef} type="button" size="icon" variant="ghost" data-guide-anchor="set.more" aria-label="More Set actions" title="More Set actions"><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger><DropdownMenuContent align="end">
             {workingLocationStatus?.onSave ? <DropdownMenuItem className={`${compactMenuItemClassName} min-[900px]:hidden`} disabled={!workingLocationStatus.canSave} onSelect={selectMenuAction(workingLocationStatus.onSave)}><Save aria-hidden="true" />Save to Google Drive</DropdownMenuItem> : null}
             <SetActionMenuItems
-              actions={(props.setActions ?? []).filter((action) => action.id !== 'library.open')}
+              // On small screens these stand in for the toolbar buttons, so they keep the buttons' names.
+              actions={(props.setActions ?? []).filter((action) => action.id !== 'library.open')
+                .map((action) => (action.id === 'library.generate' ? { ...action, label: 'Generate' } : action))}
               Item={DropdownMenuItem}
               Separator={DropdownMenuSeparator}
               itemClassName={compactMenuItemClassName}
