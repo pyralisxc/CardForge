@@ -723,10 +723,15 @@ export function useDeskController({
   };
   const selectedWorkItems = useMemo(() => workItems.filter((item) => selectedDeskIds.includes(item.id)), [selectedDeskIds, workItems]);
   // Every way of opening a Set ends with it focused on the Desk, so Recent records it here once.
+  // It records only when the focused Set changes, so a refresh or an account switch never bumps or misfiles one.
   const { recordRecentlyOpened } = projection;
+  const lastRecentSetId = useRef<string | null>(null);
   useEffect(() => {
-    if (navigationReady && focusedLocalSetId) recordRecentlyOpened(`set:${focusedLocalSetId}`);
+    if (!navigationReady || !focusedLocalSetId || lastRecentSetId.current === focusedLocalSetId) return;
+    lastRecentSetId.current = focusedLocalSetId;
+    recordRecentlyOpened(`set:${focusedLocalSetId}`);
   }, [focusedLocalSetId, navigationReady, recordRecentlyOpened]);
+  useEffect(() => { lastRecentSetId.current = null; }, [persistenceScope]);
 
   const updateSelectedWorkOrganization = useCallback((operation: AccountLibraryOrganizationOperation) => {
     // A tag works like a Gmail label: renaming it changes it on every Set that has it,
