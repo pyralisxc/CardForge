@@ -722,6 +722,12 @@ export function useDeskController({
     ));
   };
   const selectedWorkItems = useMemo(() => workItems.filter((item) => selectedDeskIds.includes(item.id)), [selectedDeskIds, workItems]);
+  // Every way of opening a Set ends with it focused on the Desk, so Recent records it here once.
+  const { recordRecentlyOpened } = projection;
+  useEffect(() => {
+    if (navigationReady && focusedLocalSetId) recordRecentlyOpened(`set:${focusedLocalSetId}`);
+  }, [focusedLocalSetId, navigationReady, recordRecentlyOpened]);
+
   const updateSelectedWorkOrganization = useCallback((operation: AccountLibraryOrganizationOperation) => {
     // A tag works like a Gmail label: renaming it changes it on every Set that has it,
     // and in every saved view and Desk filter that uses it, so nothing quietly goes empty.
@@ -788,7 +794,6 @@ export function useDeskController({
         ensureCurrent();
         ensureCurrent();
         setActiveCardSetId(prepared.setId);
-        projection.recordRecentlyOpened(`set:${prepared.setId}`);
         projection.refresh();
         focusWorkContext(`set:${prepared.setId}`, prepared.setId);
         return { kind: 'navigation', href: createDeskReturnHref(`set:${prepared.setId}`) };
@@ -816,7 +821,6 @@ export function useDeskController({
         setInteractionSession((current) => selectCreatorDeskSets(current, [item.id], item.id));
       }
       setActiveCardSetId(prepared.setId);
-      projection.recordRecentlyOpened(`set:${prepared.setId}`);
       focusWorkContext(item.id, prepared.setId);
       return { kind: 'navigation', href: createDeskReturnHref(item.id) };
     }
