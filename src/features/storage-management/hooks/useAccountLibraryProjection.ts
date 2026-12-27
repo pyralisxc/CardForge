@@ -11,7 +11,8 @@ import { prepareSelectedSet } from '@/features/project/client/workspace';
 import { PROJECT_FONT_LIBRARY_CHANGE_EVENT } from '@/features/project/client/assets';
 import { getTemplateReferenceSets, hydrateProjectLibraryWorkspaceForScope, useProjectLibraryWorkspace } from '@/features/project/client/libraryWorkspace';
 import { getProjectPersistenceScope, type ProjectPersistenceScope } from '@/features/project/client/persistence-workspace';
-import { readProjectPreferenceSafely, writeProjectPreference } from '@/features/project/client/persistence-preferences';
+import { readProjectPreferenceSafely, updateProjectPreference, writeProjectPreference } from '@/features/project/client/persistence-preferences';
+import { normalizeRecentWork, recordRecentWork, resolveRecentWork, type RecentWorkEntry } from '../model/recentWork';
 import {
   getPersonalLibraryRoleLabel,
   loadPersonalLibrary,
@@ -41,7 +42,7 @@ import {
 import { matchesMyWorkFilter, type MyWorkFilter } from '../model/myWorkFilter';
 import { useLibrarySavedViews, type LibraryViewState } from './useLibrarySavedViews';
 import { useSavedViews } from './useSavedViews';
-import type { SavedView } from '../model/savedViews';
+import { deskViewKinds, uniqueSavedViewName, type SavedView } from '../model/savedViews';
 
 interface StudioDocumentSummary {
   id: string;
@@ -278,13 +279,19 @@ export function useAccountLibraryProjection({
   });
   const applySavedView = (view: SavedView) => {
     viewInteracted.current = true;
-    if (view.query !== undefined) setQuery(view.query);
+    setQuery(view.query ?? '');
     if (view.scope === 'personal') {
-      setKindFilters(view.kinds); setSourceFilters(view.sources); setTypeFilters(view.types);
+      // A view made on the Desk names its work by Desk filter, not by kind; read it the same way here.
+      setKindFilters(view.kinds.length ? view.kinds : deskViewKinds(view));
+      setSourceFilters(view.sources); setTypeFilters(view.types);
       setTagFilters(view.tags); setTagMatch(view.tagMatch); setUpdatesOnly(view.updatesOnly);
     }
     setSort(view.sort);
   };
+  /** Makes a view from one tag in one step, like a Gmail label. It never takes the name of a view you already have. */
+  const saveTagView = (tag: string) => savedViews.save({
+    name: uniqueSavedViewName(savedViews.views, tag), scope: 'personal', sharedType: 'all', kinds: [], sources: [], types: [], tags: [tag], tagMatch: 'any', sort: 'recent', updatesOnly: false,
+  });
   const resetView = () => {
     viewInteracted.current = true;
     setQuery(''); setKindFilters([]); setSourceFilters([]); setTypeFilters([]); setTagFilters([]);
@@ -351,6 +358,20 @@ export function useAccountLibraryProjection({
     return () => { cancelled = true; };
   }, [persistenceScope]);
 
+  const recentWorkKey = `recent-work:v1:${persistenceScope}`;
+  const [recentWork, setRecentWork] = useState<RecentWorkEntry[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    setRecentWork([]);
+    void readProjectPreferenceSafely<unknown>(recentWorkKey).then((result) => {
+      if (!cancelled && result.kind === 'available') setRecentWork(normalizeRecentWork(result.value));
+    });
+    return () => { cancelled = true; };
+  }, [recentWorkKey]);
+  const recordRecentlyOpened = useCallback((itemId: string) => {
+    void updateProjectPreference(recentWorkKey, (current) => recordRecentWork(current, itemId, new Date().toISOString()))
+      .then(setRecentWork, () => undefined);
+  }, [recentWorkKey]);
   const organizationPreferenceKey = `${ACCOUNT_LIBRARY_ORGANIZATION_KEY}:${persistenceScope}`;
   useEffect(() => {
     let cancelled = false;
@@ -688,11 +709,12 @@ export function useAccountLibraryProjection({
     assertCurrent();
     if (prepared.driveBinding) recordDriveWorkBinding(prepared.driveBinding);
     activateSet(prepared.setId);
+    recordRecentlyOpened(`set:${prepared.setId}`);
     // Existing local work is already represented by the workspace store.
     // A cold provider/folder import can add sources that still need a refresh.
     if (!item.references.localSetId) void refreshLibrarySources();
     return prepared.setId;
-  }, [activateSet, recordDriveWorkBinding, refreshLibrarySources]);
+  }, [activateSet, recordDriveWorkBinding, recordRecentlyOpened, refreshLibrarySources]);
 
   const prepareSetInLibrary = useCallback(async (item: AccountLibraryItem, isCurrent: () => boolean): Promise<string> => {
     setBusyItemId(item.id);
@@ -750,8 +772,17 @@ export function useAccountLibraryProjection({
     templateCatalogReady,
     busyItemId,
     query,
+    recentlyOpened: resolveRecentWork(recentWork, items),
     savedViews: savedViews.views,
+    savedViewsReady: savedViews.ready,
+    savedViewsUnavailable: savedViews.unavailable,
+    savedViewsLimitReached: savedViews.limitReached,
     saveView,
+    saveTagView,
+    renameSavedView: savedViews.rename,
+    restoreSavedView: savedViews.restore,
+    recordRecentlyOpened,
+    removeSavedView: savedViews.remove,
     applySavedView,
     resetView,
     kind,

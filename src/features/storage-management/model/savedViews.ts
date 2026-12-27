@@ -132,3 +132,118 @@ export const mergeLegacySavedViews = (input: { desk: unknown; library: unknown }
   });
   return merged;
 };
+
+/** The most views one list holds; carrying lists together never trims to fit. */
+export const SAVED_VIEWS_MAX = 100;
+
+/** Renames a tag inside every view that filters on it, so the view keeps showing the same Sets. */
+export const renameTagInSavedViews = (views: readonly SavedView[], from: string, to: string): SavedView[] => {
+  const next = cleanText(to, 60);
+  if (!next || from === next) return [...views];
+  return views.map((view) => (view.tags.includes(from)
+    ? { ...view, tags: Array.from(new Set(view.tags.map((tag) => (tag === from ? next : tag)))) }
+    : view));
+};
+
+const sameFilter = (left: SavedView, right: SavedView) => JSON.stringify({ ...left, id: '', name: '' }) === JSON.stringify({ ...right, id: '', name: '' });
+
+/**
+ * Carries a browser's views into the account list. Nothing is dropped: a view
+ * already there (same id, or same name and filter) is skipped, and a same-named
+ * view with a different filter is kept as "<name> (this browser)".
+ * Returns 'limit' instead of trimming when the result would be too long.
+ */
+/** True when this view is already in the list, by id or as the same named filter. */
+export const isSavedViewCarried = (list: readonly SavedView[], view: SavedView): boolean => list.some((current) => (
+  current.id === view.id || (current.scope === view.scope && sameName(current.name, view.name) && sameFilter(current, view))
+));
+
+/**
+ * Adds another list's views without dropping any already here. Adds as many as
+ * fit; the caller keeps its own copy of any that did not, so nothing is lost.
+ */
+export const importSavedViews = (existing: readonly SavedView[], incoming: readonly SavedView[]): SavedView[] => {
+  const merged = [...existing];
+  for (const view of incoming) {
+    if (merged.length >= SAVED_VIEWS_MAX) break;
+    if (isSavedViewCarried(merged, view)) continue;
+    const clash = merged.some((current) => current.scope === view.scope && sameName(current.name, view.name));
+    merged.push(clash ? { ...view, name: `${view.name} (this browser)`.slice(0, SAVED_VIEW_NAME_MAX) } : view);
+  }
+  return merged;
+};
+
+export type SavedViewsOperation =
+  | { kind: 'add'; view: SavedView }
+  | { kind: 'rename'; id: string; name: string }
+  | { kind: 'remove'; id: string }
+  | { kind: 'import'; views: SavedView[] }
+  | { kind: 'rename-tag'; from: string; to: string };
+
+/** Reads one operation from a request body, or null when it cannot be read. */
+export const readSavedViewsOperation = (value: unknown): SavedViewsOperation | null => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const item = value as Record<string, unknown>;
+  switch (item.kind) {
+    case 'add': { const view = normalizeSavedView(item.view, ''); return view?.id ? { kind: 'add', view } : null; }
+    case 'rename': return typeof item.id === 'string' && typeof item.name === 'string' ? { kind: 'rename', id: item.id, name: item.name } : null;
+    case 'remove': return typeof item.id === 'string' ? { kind: 'remove', id: item.id } : null;
+    case 'import': {
+      if (!Array.isArray(item.views) || item.views.length > SAVED_VIEWS_MAX * 2) return null;
+      const views = item.views.map((entry) => normalizeSavedView(entry, ''));
+      return views.every((view): view is SavedView => Boolean(view?.id)) ? { kind: 'import', views } : null;
+    }
+    case 'rename-tag': return typeof item.from === 'string' && typeof item.to === 'string' && item.from.trim() ? { kind: 'rename-tag', from: item.from, to: item.to } : null;
+    default: return null;
+  }
+};
+
+/**
+ * Applies one change to a list. Returns the new list, null when the change does
+ * not apply (for example a name already in use), or 'limit' when the list would be too long.
+ */
+export const applySavedViewsOperation = (views: readonly SavedView[], operation: SavedViewsOperation): SavedView[] | null | 'limit' => {
+  switch (operation.kind) {
+    case 'add': {
+      const next = upsertSavedView(views, operation.view);
+      return next.length > SAVED_VIEWS_MAX ? 'limit' : next;
+    }
+    case 'rename': return renameSavedView(views, operation.id, operation.name);
+    case 'remove': return removeSavedView(views, operation.id);
+    case 'import': return importSavedViews(views, operation.views);
+    case 'rename-tag': return renameTagInSavedViews(views, operation.from, operation.to);
+  }
+};
+
+const DESK_VIEW_KINDS: Record<DeskWorkViewId, AccountLibraryKind[]> = {
+  'my-work': ['set', 'working-draft'],
+  campaigns: ['campaign'],
+  'my-published': ['published-resource'],
+};
+
+/** The kinds of work a Desk-made view shows, for reading it in the Library. */
+export const deskViewKinds = (view: Pick<SavedView, 'deskViews'>): AccountLibraryKind[] => (
+  Array.from(new Set((view.deskViews ?? []).flatMap((id) => DESK_VIEW_KINDS[id])))
+);
+
+/** True when the current My work filters are exactly this view's (how the side panel shows which view is open). */
+export const isSavedViewApplied = (view: SavedView, current: {
+  query: string; kinds: readonly AccountLibraryKind[]; sources: readonly AccountLibrarySource[]; types: readonly string[];
+  tags: readonly string[]; tagMatch: 'any' | 'all'; updatesOnly: boolean;
+}): boolean => {
+  const same = (left: readonly string[], right: readonly string[]) => left.length === right.length && left.every((entry) => right.includes(entry));
+  const kinds = view.kinds.length ? view.kinds : deskViewKinds(view);
+  return (view.query ?? '') === current.query && same(kinds, current.kinds) && same(view.sources, current.sources)
+    && same(view.types, current.types) && same(view.tags, current.tags) && (view.tags.length < 2 || view.tagMatch === current.tagMatch)
+    && view.updatesOnly === current.updatesOnly;
+};
+
+/** A name no view already uses: the name itself, then "Name 2", "Name 3" and so on. */
+export const uniqueSavedViewName = (views: readonly SavedView[], name: string): string => {
+  const base = cleanSavedViewName(name) ?? 'View';
+  if (!views.some((view) => sameName(view.name, base))) return base;
+  for (let index = 2; ; index += 1) {
+    const candidate = `${base} ${index}`.slice(0, SAVED_VIEW_NAME_MAX);
+    if (!views.some((view) => sameName(view.name, candidate))) return candidate;
+  }
+};

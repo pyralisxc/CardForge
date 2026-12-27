@@ -788,7 +788,7 @@ for (const width of [320, 390, 1440]) test(`@golden Library places keep full lab
   const evidence = await mount(page, '?campaignActual=1');
   const scopes = page.getByRole('navigation', { name: 'Library places', exact: true });
   const boxes = [];
-  for (const label of ['My work', 'Shared', 'Published', 'Uploads', 'Campaigns', 'Trash']) {
+  for (const label of ['My work', 'Shared', 'Published', 'Uploads', 'Campaigns', 'Recent', 'Trash']) {
     const button = scopes.getByRole('button', { name: new RegExp(`^${label}`) });
     await button.scrollIntoViewIfNeeded();
     await expect(button).toBeInViewport({ ratio: 0.99 });

@@ -30,7 +30,7 @@ export type LibrarySurfaceReturnContext = {
   cardQuery?: string;
   openedSetScrollTop?: number;
   updatesOnly?: boolean;
-  scope: 'personal' | 'published' | 'pipeline' | 'uploads' | 'campaigns' | 'trash';
+  scope: 'personal' | 'published' | 'pipeline' | 'uploads' | 'campaigns' | 'recent' | 'trash';
   objectId: string | null;
   query: string;
   source: 'all' | 'device' | 'google-drive' | 'local-folder' | 'assistant-draft' | 'campaign' | 'pipeline';
@@ -119,7 +119,7 @@ const normalizeContext = (value: unknown): SurfaceReturnContext | null => {
   }
 
   if (record.kind === 'library') {
-    const scope = oneOf(record.scope, ['personal', 'published', 'pipeline', 'uploads', 'campaigns', 'trash'] as const);
+    const scope = oneOf(record.scope, ['personal', 'published', 'pipeline', 'uploads', 'campaigns', 'recent', 'trash'] as const);
     const objectId = nullableTextValue(record.objectId);
     const query = textValue(record.query);
     const source = oneOf(record.source, ['all', 'device', 'google-drive', 'local-folder', 'assistant-draft', 'campaign', 'pipeline'] as const);

@@ -1,5 +1,5 @@
 /** Places down the side of the Library. Ids stay stable for links; labels follow the glossary. */
-export type LibraryScope = 'personal' | 'published' | 'pipeline' | 'uploads' | 'campaigns' | 'trash';
+export type LibraryScope = 'personal' | 'published' | 'pipeline' | 'uploads' | 'campaigns' | 'recent' | 'trash';
 export type LibraryDensity = 'gallery' | 'list' | 'expanded';
 
 export interface LibraryScopeDefinition {
@@ -50,6 +50,12 @@ const LIBRARY_SCOPE_DEFINITIONS: readonly LibraryScopeDefinition[] = [
     label: 'Campaigns',
     description: 'Campaign packages, coordinated variants, and reusable campaign media available to your granted role.',
     owner: 'Marketing workspace',
+  },
+  {
+    id: 'recent',
+    label: 'Recent',
+    description: 'Sets you opened lately in this browser, newest first.',
+    owner: 'Opened lately',
   },
   {
     id: 'trash',

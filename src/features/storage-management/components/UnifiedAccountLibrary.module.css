@@ -171,3 +171,18 @@
   .library[data-places-nav="true"] > .scopeTabs button[aria-current="page"] { box-shadow: inset 2px 0 var(--cf-accent-strong); }
   .library[data-places-nav="true"] > .scopeTabs small { text-align: left; }
 }
+
+/* Saved views sit under My work in the side column; on smaller screens they stay in the toolbar's Saved views menu. */
+.savedViews { display: none; }
+@media (min-width: 1024px) {
+  .library[data-places-nav="true"] > .scopeTabs .savedViews { display: grid; gap: .1rem; padding: .25rem .4rem .5rem 1rem; border-bottom: 1px solid var(--cf-border-subtle); }
+  .library[data-places-nav="true"] > .scopeTabs .savedViews button { min-height: 2rem; flex-direction: row; align-items: center; justify-content: flex-start; gap: .35rem; border: 0; background: transparent; padding: .2rem .35rem; box-shadow: none; }
+  .library[data-places-nav="true"] > .scopeTabs .savedViews .savedViewRow > button:first-child { min-width: 0; flex: 1 1 auto; color: var(--cf-text-muted); font-size: .74rem; text-align: left; }
+  .library[data-places-nav="true"] > .scopeTabs .savedViews .savedViewRow > button:first-child[aria-current="true"],
+  .library[data-places-nav="true"] > .scopeTabs .savedViews .savedViewRow > button:first-child:hover { background: var(--cf-surface-raised); color: var(--cf-accent-text); }
+  .library[data-places-nav="true"] > .scopeTabs .savedViews .savedViewMenu { flex: 0 0 2rem; justify-content: center; color: var(--cf-text-subtle); }
+}
+.savedViewRow { display: flex; min-width: 0; align-items: center; }
+.savedViewRow > button:first-child span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.savedViewRename input, .savedViewFromTag select { width: 100%; min-height: 2rem; border: 1px solid var(--cf-border-subtle); background: var(--cf-surface-inset); padding: .2rem .35rem; color: var(--cf-text); font-size: .72rem; }
+.savedViewsNote { margin: .2rem 0; color: var(--cf-text-subtle); font-size: .66rem; line-height: 1.35; }

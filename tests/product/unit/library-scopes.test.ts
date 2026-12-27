@@ -11,11 +11,11 @@ import {
 describe('Library scopes', () => {
   it('shows Published and Campaigns only to the roles that have them', () => {
     expect(getLibraryScopeDefinitions({ contributor: false, campaigns: false, owner: false }).map((scope) => scope.id))
-      .toEqual(['personal', 'pipeline', 'uploads', 'trash']);
+      .toEqual(['personal', 'pipeline', 'uploads', 'recent', 'trash']);
     expect(getLibraryScopeDefinitions({ contributor: true, campaigns: true, owner: false }).map((scope) => scope.id))
-      .toEqual(['personal', 'pipeline', 'published', 'uploads', 'campaigns', 'trash']);
+      .toEqual(['personal', 'pipeline', 'published', 'uploads', 'campaigns', 'recent', 'trash']);
     expect(getLibraryScopeDefinitions({ contributor: false, campaigns: false, owner: true }).map((scope) => scope.id))
-      .toEqual(['personal', 'pipeline', 'published', 'uploads', 'campaigns', 'trash']);
+      .toEqual(['personal', 'pipeline', 'published', 'uploads', 'campaigns', 'recent', 'trash']);
   });
 
   it('returns a downgraded same-session viewer to Personal immediately', () => {
