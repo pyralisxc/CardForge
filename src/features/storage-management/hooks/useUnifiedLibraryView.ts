@@ -117,6 +117,8 @@ export function useUnifiedLibraryView({
       ? projection.items.filter((item) => isLibraryUpload(item) && matchesMyWorkFilter(item, {
         query: projection.query, sources: projection.sourceFilters, types: projection.typeFilters, tags: projection.tagFilters, tagMatch: projection.tagMatch,
       })).map(personalViewItem)
+    : activeScope === 'recent'
+      ? projection.recentlyOpened.map(personalViewItem)
     : activeScope === 'published'
       ? contributorPublishedItems
       : activeScope === 'campaigns' || activeScope === 'trash'
@@ -124,9 +126,10 @@ export function useUnifiedLibraryView({
         : pipelineAccess
           ? revisionItems ? pipelineItems : contributorPipelineItems
           : publishedItems,
-  [activeScope, contributorPipelineItems, contributorPublishedItems, personalItems, pipelineAccess, projection.items, projection.query, projection.sourceFilters, projection.tagFilters, projection.tagMatch, projection.typeFilters, publishedItems, revisionItems, pipelineItems]);
+  [activeScope, contributorPipelineItems, contributorPublishedItems, personalItems, pipelineAccess, projection.items, projection.query, projection.recentlyOpened, projection.sourceFilters, projection.tagFilters, projection.tagMatch, projection.typeFilters, publishedItems, revisionItems, pipelineItems]);
   const normalizedQuery = projection.query.trim().toLocaleLowerCase();
-  const viewItems = useMemo(() => revisionItems ? pipelineItems : scopeItems.filter((item) => {
+  // Recent keeps the order things were opened in; it has no filters or sort of its own.
+  const viewItems = useMemo(() => revisionItems ? pipelineItems : activeScope === 'recent' ? scopeItems : scopeItems.filter((item) => {
     if (item.scope === 'personal' && activeScope === 'personal' && projection.updatesOnly && !updateSetIds.has(item.personal.references.localSetId ?? '')) return false;
     if (item.scope === 'personal') return true; // Personal search is owned by the projection.
     if (!isOwnedWorkScope(activeScope) && sharedType !== 'all' && item.kindLabel !== sharedType && item.statusLabel !== sharedType && !semanticFacetLabels(item).includes(sharedType)) return false;
@@ -182,7 +185,7 @@ export function useUnifiedLibraryView({
         : shared.catalogFailure;
   const activeLoading = revisionPage ? revisionPage.loading : activeScope === 'campaigns' || activeScope === 'trash'
     ? false
-    : isOwnedWorkScope(activeScope)
+    : isOwnedWorkScope(activeScope) || activeScope === 'recent'
       ? projection.isLoading
       : activeScope === 'pipeline' && pipelineAccess
         ? shared.pipelineLoading || shared.catalogLoading

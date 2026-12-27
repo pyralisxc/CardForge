@@ -5,7 +5,7 @@ import { getPipelineTrashState } from '@/features/pipeline/client';
 import { PIPELINE_ENGAGEMENT_CHANGED, notifyPipelineEngagementChanged, loadPipelineEngagement, loadPipelineHeartMetric, submitPipelineVote, submitPipelineHeart, PipelineHeartToggle, type PipelineDesignSource } from '@/features/pipeline/client/engagement';
 import { usePipelineReviewNotices } from '@/features/pipeline/client/review-notices';
 import dynamic from 'next/dynamic';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { ArrowLeft, HardDrive, MoreHorizontal, X } from 'lucide-react';
 
@@ -60,6 +60,8 @@ import { LibraryRevisionQueueControls } from './LibraryRevisionQueueControls';
 import { SharedPipelineTrashCollection } from './SharedPipelineTrashCollection';
 import { AssistantDraftLibrary } from './AssistantDraftLibrary';
 import { LibraryTrashPlace } from './LibraryTrashPlace';
+import { LibrarySavedViews } from './LibrarySavedViews';
+import { isSavedViewApplied } from '../model/savedViews';
 import { LibraryCollection } from './LibraryCollection';
 import { SetTrashDialog } from './SetTrashDialog';
 import { RenameSetDialog } from './RenameSetDialog';
@@ -321,7 +323,7 @@ export function UnifiedAccountLibrary({ persistenceScope, experience, businessId
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const requestedScope = params.get('scope');
-    if (requestedScope === 'published' || requestedScope === 'pipeline' || requestedScope === 'uploads' || requestedScope === 'campaigns' || requestedScope === 'trash') setScope(requestedScope);
+    if (requestedScope === 'published' || requestedScope === 'pipeline' || requestedScope === 'uploads' || requestedScope === 'campaigns' || requestedScope === 'recent' || requestedScope === 'trash') setScope(requestedScope);
     const tool = params.get('tool');
     const reviewSubmission = params.get('reviewSubmission'); const reviewLineage = params.get('reviewLineage');
     const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -838,6 +840,13 @@ export function UnifiedAccountLibrary({ persistenceScope, experience, businessId
     </section></div>) : null;
 
   const scopeDefinition = scopeDefinitions.find((definition) => definition.id === activeScope)!;
+  const personalSavedViews = projection.savedViews.filter((view) => view.scope === 'personal');
+  // A view reads as open while My work's filters are exactly the view's.
+  const activeSavedViewId = personalSavedViews.find((view) => isSavedViewApplied(view, {
+    query: projection.query, kinds: projection.kindFilters, sources: projection.sourceFilters, types: projection.typeFilters,
+    tags: projection.tagFilters, tagMatch: projection.tagMatch, updatesOnly: projection.updatesOnly,
+  }))?.id ?? null;
+  const activeSavedView = personalSavedViews.find((view) => view.id === activeSavedViewId) ?? null;
   const presentation = deriveEnvironmentPresentation({
     focusDepth: activeTool ? 'tool' : openedSetId || selection.detailOpen ? 'object' : 'zone',
     activity: activeTool === 'design' ? 'edit' : activeTool ? 'task' : 'none',
@@ -926,7 +935,7 @@ export function UnifiedAccountLibrary({ persistenceScope, experience, businessId
         setToolStack([]); setTrashReviewNotice(null); setRevisionMode(false); setScope('pipeline'); projection.router.replace('/account?section=library&scope=pipeline'); setRequestedReviewNotice(target); return true;
       },
     } : undefined}
-    search={activeTool || openedSetId || activeScope === 'trash' ? undefined : <EnvironmentSearch id="library-global-search" label={`Search ${scopeDefinition.label.toLocaleLowerCase()}`} value={projection.query} onChange={projection.setQuery} inputRef={searchRef} />}
+    search={activeTool || openedSetId || activeScope === 'trash' || activeScope === 'recent' ? undefined : <EnvironmentSearch id="library-global-search" label={`Search ${scopeDefinition.label.toLocaleLowerCase()}`} value={projection.query} onChange={projection.setQuery} inputRef={searchRef} />}
     focusReturnId={selection.focusReturnId ?? undefined}
     surfaceRef={surfaceRef}
     statusContent={<>
@@ -966,7 +975,19 @@ export function UnifiedAccountLibrary({ persistenceScope, experience, businessId
         finally { voteInFlight.current = false; setVotingId(null); }
       }}>Read exact vote engagement</button>{voteAttempt.readConfirmed ? <button type="button" disabled={Boolean(votingId)} onClick={() => setVoteAttempt(null)}>Allow a new explicit vote</button> : null}</div> : null}
       {!openedSetId && !activeTool ? <nav className={styles.scopeTabs} aria-label="Library places">
-        {scopeDefinitions.map((definition) => <button key={definition.id} type="button" aria-current={activeScope === definition.id ? 'page' : undefined} disabled={Boolean(activeTool)} onClick={() => chooseScope(definition.id)}><span>{definition.label}</span><small>{definition.owner}</small></button>)}
+        {scopeDefinitions.map((definition) => <Fragment key={definition.id}><button type="button" aria-current={activeScope === definition.id && !(definition.id === 'personal' && activeSavedViewId) ? 'page' : undefined} disabled={Boolean(activeTool)} onClick={() => { chooseScope(definition.id); if (definition.id === 'personal' && activeSavedViewId) projection.resetView(); }}><span>{definition.label}</span><small>{definition.owner}</small></button>
+          {definition.id === 'personal' ? <LibrarySavedViews
+            views={personalSavedViews}
+            activeViewId={activeScope === 'personal' ? activeSavedViewId : null}
+            tags={projection.tagFacets.map((facet) => facet.id)}
+            unavailable={projection.savedViewsUnavailable}
+            limitReached={projection.savedViewsLimitReached}
+            disabled={Boolean(activeTool)}
+            onOpen={(view) => { if (activeScope !== 'personal') chooseScope('personal'); projection.applySavedView(view); }}
+            onRename={projection.renameSavedView}
+            onRemove={projection.removeSavedView}
+            onTagView={async (tag) => { const saved = await projection.saveTagView(tag); if (saved) { if (activeScope !== 'personal') chooseScope('personal'); projection.applySavedView({ id: '', name: tag, scope: 'personal', sharedType: 'all', kinds: [], sources: [], types: [], tags: [tag], tagMatch: 'any', sort: 'recent', updatesOnly: false }); } return saved; }}
+          /> : null}</Fragment>)}
       </nav> : null}
       {experience.owner && activeScope === 'pipeline' ? <button id="library-pipeline-operations" type="button" disabled={Boolean(activeTool)} className="border px-3 py-2 text-sm" onClick={() => {
         reviewReturn.current = { focus: document.activeElement as HTMLElement, scroll: surfaceRef.current?.scrollTop ?? 0 };
@@ -1004,6 +1025,10 @@ export function UnifiedAccountLibrary({ persistenceScope, experience, businessId
         onCampaignCloseBlockedChange={setCampaignCloseBlocked}
         serverFiltered={revisionsEnabled}
         interactionDisabled={Boolean(activeTool)}
+        emptyViewActions={activeScope === 'personal' && activeSavedView ? <div className="flex flex-wrap justify-center gap-2">
+          <Button type="button" size="sm" variant="outline" onClick={projection.resetView}>Show all of My work</Button>
+          <Button type="button" size="sm" variant="ghost" onClick={() => { void projection.removeSavedView(activeSavedView.id).then((removed) => { if (removed) projection.resetView(); }); }}>Delete view {activeSavedView.name}</Button>
+        </div> : undefined}
         activeFailure={activeFailure}
         activeLoading={activeLoading}
         activeScope={activeScope}

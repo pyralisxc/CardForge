@@ -723,12 +723,24 @@ export function useDeskController({
   };
   const selectedWorkItems = useMemo(() => workItems.filter((item) => selectedDeskIds.includes(item.id)), [selectedDeskIds, workItems]);
   const updateSelectedWorkOrganization = useCallback((operation: AccountLibraryOrganizationOperation) => {
-    selectedWorkItems.forEach((item) => {
+    // A tag works like a Gmail label: renaming it changes it on every Set that has it,
+    // and in every saved view and Desk filter that uses it, so nothing quietly goes empty.
+    const targets = operation.kind === 'rename-tag'
+      ? projection.items.filter((item) => item.organization.tags.includes(operation.from))
+      : selectedWorkItems;
+    targets.forEach((item) => {
       const patch = applyAccountLibraryOrganizationOperation(item.organization, operation);
       if (item.references.localSetId) updateCardSetMetadata(item.references.localSetId, patch);
       else projection.updatePersonalOrganization(item, patch);
     });
-  }, [projection, selectedWorkItems, updateCardSetMetadata]);
+    if (operation.kind === 'rename-tag' && operation.to.trim()) {
+      const to = operation.to.trim();
+      void savedViews.renameTag(operation.from, to);
+      deskViewPreferences.update((current) => current.tags.includes(operation.from)
+        ? { ...current, tags: Array.from(new Set(current.tags.map((tag) => (tag === operation.from ? to : tag)))) }
+        : current);
+    }
+  }, [deskViewPreferences, projection, savedViews, selectedWorkItems, updateCardSetMetadata]);
 
   const createDeskStudioReturnTo = (workId: string, nextSelectedCardIds: string[] = selectedCardIds) => {
     const returnContext = storeSurfaceReturnContext({

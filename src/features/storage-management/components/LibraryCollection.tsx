@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from 'next/dynamic';
-import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
 import {
   Boxes, Copy, Grid2X2, Info, LayoutList, Loader2, MoreHorizontal,
   PanelRightOpen, RefreshCcw, ThumbsDown, ThumbsUp, UploadCloud,
@@ -64,6 +64,8 @@ interface LibraryCollectionProps {
   scrollRef?: RefObject<HTMLElement | null>;
   serverFiltered?: boolean;
   interactionDisabled?: boolean;
+  /** Shown in place of the plain empty message when an open saved view has nothing in it. */
+  emptyViewActions?: ReactNode;
   activeFailure: LibraryBoundaryFailure | null;
   activeLoading: boolean;
   activeScope: LibraryScope;
@@ -121,7 +123,7 @@ export function LibraryCollection({
   heartMetrics, voteMetrics, heartBlocked, heartMetricsFailed, heartMetricsLoading, heartingId, isSignedIn, isSelfVoteBlocked, onDensityChange, onOpenContribution, onSelect, onOpenDetail, onInspect, onPersonalAction,
   onPublishedAction, onRefresh, onSharedTypeChange, onToggleHeart, onVote, personalActions, publishedRevisionByLineage, projection,
   scopeDefinition, selection, sharedType, sharedTypes, templateFor, unfilteredScopeItemCount, viewItems, isVoteBlocked, isOwner,
-  serverFiltered = false, interactionDisabled = false, scrollRef,
+  serverFiltered = false, interactionDisabled = false, scrollRef, emptyViewActions,
 }: LibraryCollectionProps) {
   const [faces, setFaces] = useState<Record<string, CardFace>>({});
   const [viewName, setViewName] = useState('');
@@ -163,6 +165,7 @@ export function LibraryCollection({
     setViewName(''); setNamingScope(null);
   };
   const ownedWork = isOwnedWorkScope(activeScope);
+  const fixedList = serverFiltered || activeScope === 'recent';
   const savesViews = activeScope === 'personal' || activeScope === 'published' || activeScope === 'pipeline';
   const activeFilters = activeScope === 'uploads'
     ? projection.sourceFilters.length + projection.typeFilters.length + projection.tagFilters.length
@@ -200,7 +203,7 @@ export function LibraryCollection({
       ? <OwnerMarketingPanel onDirtyChange={onCampaignDirtyChange} onCloseBlockedChange={onCampaignCloseBlockedChange} initialNotice={campaignNotice} searchQuery={projection.query} onSearchQueryChange={projection.setQuery} />
       : <CampaignLibraryWorkspace onDirtyChange={onCampaignDirtyChange} onCloseBlockedChange={onCampaignCloseBlockedChange} initialCampaignId={campaignTargetId} searchQuery={projection.query} onSearchQueryChange={projection.setQuery} /> : <>
       <fieldset disabled={interactionDisabled} className={`${styles.toolbar} min-w-0`} aria-label="Library toolbar" data-server-filtered={serverFiltered}>
-        {!serverFiltered && compact ? <Popover open={filtersOpen} onOpenChange={(open) => { filterOpenRef.current = open; if (open) filterEscapeRef.current = false; setFiltersOpen(open); }}>
+        {!fixedList && compact ? <Popover open={filtersOpen} onOpenChange={(open) => { filterOpenRef.current = open; if (open) filterEscapeRef.current = false; setFiltersOpen(open); }}>
           <PopoverTrigger asChild><Button ref={filterTriggerRef} type="button" variant="outline" className={styles.filterDisclosure} aria-label={`Filters & views${activeFilters ? `, ${activeFilters} active` : ''}`}>
             <span>Filters &amp; views</span>{activeFilters ? <span aria-hidden="true" className={styles.activeFilterCount}>{activeFilters}</span> : null}
           </Button></PopoverTrigger>
@@ -220,8 +223,8 @@ export function LibraryCollection({
             <fieldset disabled={interactionDisabled} className={styles.compactFilterOptions}>{filterControls}</fieldset>
           </PopoverContent>
         </Popover> : null}
-        {!compact ? <div className={styles.toolbarOptions}>{filterControls}</div> : null}
-        {!serverFiltered ? <Select value={projection.sort === 'updates' && !ownedWork ? 'recent' : projection.sort} onValueChange={(value) => projection.setSort(value as 'recent' | 'name' | 'kind' | 'updates')}><SelectTrigger aria-label="Sort library" className={styles.sortSelect}><span><span className={styles.mobileSortLabel}>Sort: </span>{projection.sort === 'name' ? 'Name' : projection.sort === 'kind' ? 'Type' : projection.sort === 'updates' && activeScope === 'personal' ? 'Updates first' : 'Recent'}</span></SelectTrigger><SelectContent><SelectItem value="recent">Recently updated</SelectItem><SelectItem value="name">Name</SelectItem><SelectItem value="kind">Type</SelectItem>{activeScope === 'personal' ? <SelectItem value="updates">Updates first</SelectItem> : null}</SelectContent></Select> : <span className={styles.sortSelect}>Newest submissions first</span>}
+        {!compact && !fixedList ? <div className={styles.toolbarOptions}>{filterControls}</div> : null}
+        {activeScope === 'recent' ? <span className={styles.sortSelect}>Last opened first</span> : !serverFiltered ? <Select value={projection.sort === 'updates' && !ownedWork ? 'recent' : projection.sort} onValueChange={(value) => projection.setSort(value as 'recent' | 'name' | 'kind' | 'updates')}><SelectTrigger aria-label="Sort library" className={styles.sortSelect}><span><span className={styles.mobileSortLabel}>Sort: </span>{projection.sort === 'name' ? 'Name' : projection.sort === 'kind' ? 'Type' : projection.sort === 'updates' && activeScope === 'personal' ? 'Updates first' : 'Recent'}</span></SelectTrigger><SelectContent><SelectItem value="recent">Recently updated</SelectItem><SelectItem value="name">Name</SelectItem><SelectItem value="kind">Type</SelectItem>{activeScope === 'personal' ? <SelectItem value="updates">Updates first</SelectItem> : null}</SelectContent></Select> : <span className={styles.sortSelect}>Newest submissions first</span>}
         <div className={styles.densityControls} aria-label="Collection view"><button type="button" aria-label="Gallery view" aria-pressed={density === 'gallery'} onClick={() => onDensityChange('gallery')}><Grid2X2 aria-hidden="true" /></button><button type="button" aria-label="Compact list view" aria-pressed={density === 'list'} onClick={() => onDensityChange('list')}><LayoutList aria-hidden="true" /></button><button type="button" aria-label="Expanded view" aria-pressed={density === 'expanded'} onClick={() => onDensityChange('expanded')}><PanelRightOpen aria-hidden="true" /></button></div>
         {canSubmit && activeScope === 'published' ? <button id="library-contribute-trigger" type="button" className={styles.contributeButton} onClick={onOpenContribution}><UploadCloud size={16} aria-hidden="true" />Submit new</button> : null}
       </fieldset>
@@ -262,7 +265,7 @@ export function LibraryCollection({
             {heart && displayedRevision && canReview && isContributorPipelineVoteable(displayedRevision) ? <div className={styles.reactionActions}><button type="button" disabled={isVoteBlocked(displayedRevision.id) || Boolean(voteMetrics[displayedRevision.id]?.voteIssue) || isSelfVoteBlocked(displayedRevision.contributorId)} data-active={displayedRevision.currentUserVote === 'positive'} onClick={() => onVote(displayedRevision.id, item.name, 'positive')} aria-label={`Vote up for ${item.name} revision ${displayedRevision.revisionNumber ?? 'unassigned'}`} title={`Vote up on displayed revision ${displayedRevision.revisionNumber ?? 'unassigned'}`}><ThumbsUp aria-hidden="true" />{displayedRevision.positiveVotes}</button><button type="button" disabled={isVoteBlocked(displayedRevision.id) || Boolean(voteMetrics[displayedRevision.id]?.voteIssue) || isSelfVoteBlocked(displayedRevision.contributorId)} data-active={displayedRevision.currentUserVote === 'negative'} onClick={() => onVote(displayedRevision.id, item.name, 'negative')} aria-label={`Vote down for ${item.name} revision ${displayedRevision.revisionNumber ?? 'unassigned'}`} title={`Vote down on displayed revision ${displayedRevision.revisionNumber ?? 'unassigned'}`}><ThumbsDown aria-hidden="true" />{displayedRevision.negativeVotes}</button></div> : null}
           </article>;
         })}
-      </div> : <div className={styles.emptyState}><Boxes aria-hidden="true" /><strong>{unfilteredScopeItemCount ? 'No objects match this view' : `${scopeDefinition.label} is ready`}</strong><p>{unfilteredScopeItemCount ? 'Clear the search or change the filter.' : activeScope === 'personal' ? 'Create a Set or connect a location to begin.' : activeScope === 'uploads' ? 'Artwork and fonts you add to a Design show here.' : activeScope === 'published' ? 'Your published Pipeline work will appear here.' : 'Shared work available to your account will appear here.'}</p></div>}
+      </div> : <div className={styles.emptyState}><Boxes aria-hidden="true" /><strong>{emptyViewActions ? 'Nothing in this view yet' : unfilteredScopeItemCount ? 'No objects match this view' : `${scopeDefinition.label} is ready`}</strong>{emptyViewActions ? <p>Tag a Set to add it here, or change the view.</p> : null}{emptyViewActions}<p hidden={Boolean(emptyViewActions)}>{unfilteredScopeItemCount ? 'Clear the search or change the filter.' : activeScope === 'personal' ? 'Create a Set or connect a location to begin.' : activeScope === 'uploads' ? 'Artwork and fonts you add to a Design show here.' : activeScope === 'recent' ? 'Sets you open from My work or the Desk show here.' : activeScope === 'published' ? 'Your published Pipeline work will appear here.' : 'Shared work available to your account will appear here.'}</p></div>}
     </>}
   </section>;
 }
