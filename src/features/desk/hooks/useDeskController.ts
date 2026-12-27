@@ -745,7 +745,8 @@ export function useDeskController({
       else projection.updatePersonalOrganization(item, patch);
     });
     if (operation.kind === 'rename-tag' && operation.to.trim()) {
-      const to = operation.to.trim();
+      // Cleaned the same way Sets and saved views clean a tag, so every place lands on the same name.
+      const to = operation.to.trim().replace(/\s+/gu, ' ').slice(0, 60);
       void savedViews.renameTag(operation.from, to);
       void renameTagInLibraryViewState(persistenceScope, operation.from, to);
       deskViewPreferences.update((current) => current.tags.includes(operation.from)
