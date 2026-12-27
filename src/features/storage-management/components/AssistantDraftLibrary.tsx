@@ -49,10 +49,13 @@ export function AssistantDraftLibrary({
   isSignedIn,
   refreshVersion,
   locationOnly = false,
+  view = 'all',
 }: {
   isSignedIn: boolean;
   refreshVersion: number;
   locationOnly?: boolean;
+  /** 'trash' shows only drafts that can still be restored, for the Library's Trash. */
+  view?: 'all' | 'trash';
 }) {
   const { toast } = useToast();
   const siteContent = useSiteContent();
@@ -148,6 +151,29 @@ export function AssistantDraftLibrary({
 
   const retentionLabel = draftRetentionHours === null ? 'plan-specific' : `${draftRetentionHours}-hour`;
   const retentionCopy = siteContent['account.storage.working-drafts.retention'].replaceAll('{retention}', retentionLabel);
+
+  if (view === 'trash') {
+    return <section aria-labelledby="library-trash-drafts" className="border-t border-[var(--cf-border-subtle)] pt-4">
+      <h3 id="library-trash-drafts" className="font-serif text-lg text-[var(--cf-text-strong)]">AI drafts</h3>
+      <p className="mt-1 text-xs leading-5 text-[var(--cf-text-subtle)]">CardForge removes these drafts and their private artwork for good after the listed time.</p>
+      {loadingDocuments ? <p className="mt-3 flex items-center gap-2 text-sm text-[var(--cf-text-muted)]"><Loader2 className="h-4 w-4 animate-spin" /> Loading AI drafts…</p>
+        : deletedStudioDocuments.length ? <div className="mt-3 space-y-2">
+          {deletedDocumentsHaveMore ? <p role="status" className="text-xs text-[var(--cf-warning)]">Showing the 100 most recent; more can still be restored.</p> : null}
+          {deletedStudioDocuments.map((document) => (
+            <div key={document.id} className="flex flex-wrap items-center justify-between gap-3 border border-[var(--cf-border-subtle)] bg-[var(--cf-surface-inset)] p-3">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-[var(--cf-text-strong)]">{document.title}</p>
+                <p className="mt-1 text-xs text-[var(--cf-text-muted)]">Removed for good after {formatDate(document.purgeAfter ?? document.updatedAt)}</p>
+              </div>
+              <Button size="sm" variant="outline" disabled={Boolean(restoringDocumentId)} onClick={() => void restoreWorkingDraft(document)}>
+                {restoringDocumentId === document.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                Restore draft
+              </Button>
+            </div>
+          ))}
+        </div> : <p className="mt-3 text-sm text-[var(--cf-text-muted)]">No AI drafts in Trash.</p>}
+    </section>;
+  }
 
   return (
     <>

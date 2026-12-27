@@ -6,6 +6,9 @@ import {
 } from '../lib/projectPackageCodec';
 import { materializeBrowserProjectSnapshot } from './browserProjectPackage';
 import { applyProjectDocumentToWorkspace } from './projectWorkspaceDocument';
+import type { ProjectDocumentV1 } from '../model/projectDocument';
+import { materializeProjectTemplateOwnership, materializeSetPlanOwnership } from '../model/projectDocument';
+import { getCardSetTemplateIds } from '../model/setTemplateOwnership';
 import { useProjectStore } from '../store/workspaceStore';
 
 export interface PublishedSetCopyResult {
@@ -13,6 +16,17 @@ export interface PublishedSetCopyResult {
   setName: string;
   cardCount: number;
 }
+
+/**
+ * A starter is exactly one Set. Older packages carry the published Template
+ * twice: the Set's own Design and the shared original it was copied from.
+ * Only the Set's Design belongs in the new Set; the original stays in Shared.
+ */
+const keepOnlySetTemplates = (document: ProjectDocumentV1): ProjectDocumentV1 => {
+  const owned = materializeProjectTemplateOwnership(materializeSetPlanOwnership(document)).document;
+  const used = new Set(owned.cardSets.flatMap((set) => getCardSetTemplateIds(owned, set.id)));
+  return { ...owned, userTemplates: owned.userTemplates.filter((template) => Boolean(template.id && used.has(template.id))) };
+};
 
 export const createPublishedSetCopy = async ({
   packageUrl,
@@ -30,7 +44,7 @@ export const createPublishedSetCopy = async ({
   if (!sourceSetId || !document.storedCards.some((card) => card.setId === sourceSetId)) {
     throw new ProjectPackageError('Published starters must contain at least one card.');
   }
-  await applyProjectDocumentToWorkspace(document, 'copy');
+  await applyProjectDocumentToWorkspace(keepOnlySetTemplates(document), 'copy');
   const state = useProjectStore.getState();
   const set = state.activeCardSet;
   if (!set) throw new ProjectPackageError('The published Set could not be added to this Desk.');

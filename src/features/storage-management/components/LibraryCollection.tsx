@@ -24,8 +24,8 @@ import { EnvironmentBoundaryNotice, type ActionDescriptor, type SelectionSession
 import { UpdateAttentionFilter } from '@/features/project/client/ui';
 
 import type { useAccountLibraryProjection } from '../hooks/useAccountLibraryProjection';
-import { ACCOUNT_LIBRARY_KINDS, getAccountLibrarySourceLabel, type AccountLibraryItem, type AccountLibrarySource } from '../model/accountLibrary';
-import type { LibraryDensity, LibraryScope } from '../model/libraryScopes';
+import { ACCOUNT_LIBRARY_KINDS, getAccountLibrarySourceLabel, getLocationBadgeLabel, type AccountLibraryItem, type AccountLibrarySource } from '../model/accountLibrary';
+import { isOwnedWorkScope, type LibraryDensity, type LibraryScope } from '../model/libraryScopes';
 import { accountLibraryKindLabels } from './AccountLibraryItemRow';
 import { SetActionMenuItems } from './SetActionMenuItems';
 import { LibraryVisual, getPipelineRevisionLabel, getSharedLibraryActions, pipelineLineageFor, type LibraryViewItem } from './LibraryObjectPresentation';
@@ -145,7 +145,7 @@ export function LibraryCollection({
   const [savingView, setSavingView] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
   const saveView = async () => {
-    if (savingView || !viewName.trim() || activeScope === 'campaigns' || namingScope !== activeScope) return;
+    if (savingView || !viewName.trim() || (activeScope !== 'personal' && activeScope !== 'published' && activeScope !== 'pipeline') || namingScope !== activeScope) return;
     const session = scopeSession.current.epoch;
     setSavingView(true); setSaveFailed(false);
     const saved = await projection.saveView(viewName, includeSearch, activeScope, sharedType);
@@ -154,19 +154,21 @@ export function LibraryCollection({
     if (!saved) { setSaveFailed(true); return; }
     setViewName(''); setNamingScope(null);
   };
-  const activeFilters = activeScope === 'personal'
+  const ownedWork = isOwnedWorkScope(activeScope);
+  const savesViews = activeScope === 'personal' || activeScope === 'published' || activeScope === 'pipeline';
+  const activeFilters = ownedWork
     ? projection.sourceFilters.length + projection.kindFilters.length + projection.typeFilters.length + projection.tagFilters.length + Number(projection.updatesOnly)
     : Number(sharedType !== 'all');
   const filterControls = <>
-        {activeScope === 'personal' ? <>
+        {ownedWork ? <>
           <MultiSelectionFilterMenu allLabel="All sources" ariaLabel="Filter Library by source" compactLabel="Source" className={styles.filterSelect} values={projection.sourceFilters} onChange={projection.setSourceFilters} options={LIBRARY_SOURCES.map((source) => ({ value: source, label: `${getAccountLibrarySourceLabel(source)} · ${projection.sourceCounts.get(source) ?? 0}` }))} />
-          <MultiSelectionFilterMenu allLabel="All object kinds" ariaLabel="Filter Library by object kind" compactLabel="Kind" className={styles.filterSelect} values={projection.kindFilters} onChange={projection.setKindFilters} options={ACCOUNT_LIBRARY_KINDS.map((kind) => ({ value: kind, label: accountLibraryKindLabels[kind] }))} />
+          {activeScope === 'personal' ? <MultiSelectionFilterMenu allLabel="All object kinds" ariaLabel="Filter Library by object kind" compactLabel="Kind" className={styles.filterSelect} values={projection.kindFilters} onChange={projection.setKindFilters} options={ACCOUNT_LIBRARY_KINDS.filter((kind) => kind !== 'asset').map((kind) => ({ value: kind, label: accountLibraryKindLabels[kind] }))} /> : null}
           {projection.typeFacets.length ? <MultiSelectionFilterMenu allLabel="All Set types" ariaLabel="Filter Library by descriptive type" compactLabel="Type" className={styles.filterSelect} values={projection.typeFilters} onChange={projection.setTypeFilters} options={projection.typeFacets.map((type) => ({ value: type.id, label: `${type.label} · ${type.count}` }))} /> : null}
           {projection.tagFacets.length ? <MultiSelectionFilterMenu allLabel="All tags" ariaLabel="Filter Library by tag" compactLabel="Tags" className={styles.filterSelect} values={projection.tagFilters} onChange={projection.setTagFilters} options={projection.tagFacets.map((tag) => ({ value: tag.id, label: `${tag.label} · ${tag.count}` }))} /> : null}
           {projection.tagFilters.length > 1 ? <SelectionFilterMenu allLabel="Any tag" ariaLabel="Choose Library tag matching" compactLabel="Tags" className={styles.filterSelect} value={projection.tagMatch} onChange={(value) => projection.setTagMatch(value === 'all' ? 'all' : 'any')} options={[{ value: 'any', label: 'Any tag' }, { value: 'all', label: 'All tags' }]} /> : null}
         </> : serverFiltered ? null : <SelectionFilterMenu allLabel={activeScope === 'pipeline' ? 'All work' : 'All types'} ariaLabel={activeScope === 'pipeline' ? 'Filter Pipeline' : 'Filter by type'} className={styles.filterSelect} value={sharedType} onChange={onSharedTypeChange} options={sharedTypes.map((value) => ({ value, label: value }))} />}
         {activeScope === 'personal' ? <div className={styles.updatesFilter}><UpdateAttentionFilter active={projection.updatesOnly} onChange={projection.setUpdatesOnly} /></div> : null}
-        {!serverFiltered ? <>
+        {!serverFiltered && savesViews ? <>
           {projection.savedViews.some((view) => view.scope === activeScope) ? <SelectionFilterMenu allLabel="Saved views" ariaLabel="Apply a saved Library view" compactLabel="Saved" value="all" onChange={(id) => { const view = projection.savedViews.find((entry) => entry.id === id && entry.scope === activeScope); if (view) { projection.applySavedView(view); onSharedTypeChange(view.sharedType); } }} options={projection.savedViews.filter((view) => view.scope === activeScope).map((view) => ({ value: view.id, label: view.name }))} /> : null}
           {namingScope === activeScope ? <>
             <Input aria-label="Name this Library view" value={viewName} disabled={savingView} onChange={(event) => setViewName(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); void saveView(); } else if (event.key === 'Escape' && !savingView) { event.preventDefault(); setNamingScope(null); setViewName(''); setSaveFailed(false); } }} />
@@ -180,7 +182,7 @@ export function LibraryCollection({
   </>;
   // A collection label shared by every shared tile (for example Starter Library) reads once
   // in the heading instead of repeating on each tile.
-  const sharedCollectionLabel = activeScope !== 'personal' && viewItems.length > 1
+  const sharedCollectionLabel = !ownedWork && viewItems.length > 1
     && viewItems.every((item) => item.statusLabel === viewItems[0].statusLabel) ? viewItems[0].statusLabel : null;
   return <section ref={scrollRef} className={styles.collection} aria-labelledby="library-collection-heading">
     <div className={styles.collectionHeading}><div><h2 id="library-collection-heading">{scopeDefinition.label}</h2>{sharedCollectionLabel ? <span className={styles.collectionLabel}>{sharedCollectionLabel}</span> : null}<p>{scopeDefinition.description}</p></div>{activeScope === 'campaigns' ? null : <span>{viewItems.length} {serverFiltered ? 'on this page' : 'shown'}</span>}</div>
@@ -209,7 +211,7 @@ export function LibraryCollection({
           </PopoverContent>
         </Popover> : null}
         {!compact ? <div className={styles.toolbarOptions}>{filterControls}</div> : null}
-        {!serverFiltered ? <Select value={projection.sort === 'updates' && activeScope !== 'personal' ? 'recent' : projection.sort} onValueChange={(value) => projection.setSort(value as 'recent' | 'name' | 'kind' | 'updates')}><SelectTrigger aria-label="Sort library" className={styles.sortSelect}><span><span className={styles.mobileSortLabel}>Sort: </span>{projection.sort === 'name' ? 'Name' : projection.sort === 'kind' ? 'Type' : projection.sort === 'updates' && activeScope === 'personal' ? 'Updates first' : 'Recent'}</span></SelectTrigger><SelectContent><SelectItem value="recent">Recently updated</SelectItem><SelectItem value="name">Name</SelectItem><SelectItem value="kind">Type</SelectItem>{activeScope === 'personal' ? <SelectItem value="updates">Updates first</SelectItem> : null}</SelectContent></Select> : <span className={styles.sortSelect}>Newest submissions first</span>}
+        {!serverFiltered ? <Select value={projection.sort === 'updates' && !ownedWork ? 'recent' : projection.sort} onValueChange={(value) => projection.setSort(value as 'recent' | 'name' | 'kind' | 'updates')}><SelectTrigger aria-label="Sort library" className={styles.sortSelect}><span><span className={styles.mobileSortLabel}>Sort: </span>{projection.sort === 'name' ? 'Name' : projection.sort === 'kind' ? 'Type' : projection.sort === 'updates' && activeScope === 'personal' ? 'Updates first' : 'Recent'}</span></SelectTrigger><SelectContent><SelectItem value="recent">Recently updated</SelectItem><SelectItem value="name">Name</SelectItem><SelectItem value="kind">Type</SelectItem>{activeScope === 'personal' ? <SelectItem value="updates">Updates first</SelectItem> : null}</SelectContent></Select> : <span className={styles.sortSelect}>Newest submissions first</span>}
         <div className={styles.densityControls} aria-label="Collection view"><button type="button" aria-label="Gallery view" aria-pressed={density === 'gallery'} onClick={() => onDensityChange('gallery')}><Grid2X2 aria-hidden="true" /></button><button type="button" aria-label="Compact list view" aria-pressed={density === 'list'} onClick={() => onDensityChange('list')}><LayoutList aria-hidden="true" /></button><button type="button" aria-label="Expanded view" aria-pressed={density === 'expanded'} onClick={() => onDensityChange('expanded')}><PanelRightOpen aria-hidden="true" /></button></div>
         {canSubmit && activeScope === 'published' ? <button id="library-contribute-trigger" type="button" className={styles.contributeButton} onClick={onOpenContribution}><UploadCloud size={16} aria-hidden="true" />Submit new</button> : null}
       </fieldset>
@@ -232,7 +234,7 @@ export function LibraryCollection({
           const face = faces[item.id] ?? 'front';
           const canFlip = cards.some(hasCardBacking);
           return <article key={item.id} className={styles.objectTile} data-selected={selection.objectId === item.id}>
-            <button id={`library-object-${item.id}`} type="button" className={styles.objectButton} aria-pressed={selection.objectId === item.id} onClick={() => onSelect(item)} onDoubleClick={() => onOpenDetail(item)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); if (selection.objectId === item.id) onOpenDetail(item); else onSelect(item); } }}><span className={styles.visualSlot} data-card-face={face}><LibraryVisual item={item} cards={cards} template={templateFor(item)} face={face} /></span><span className={styles.objectCopy}><span className={styles.objectTopline}><small>{item.kindLabel}</small>{sharedCollectionLabel ? null : <small>{item.statusLabel}</small>}</span><strong>{item.name}</strong>{item.scope === 'personal' && item.personal.kind === 'template' ? <small className={styles.objectOwnership}>{item.personal.details.join(' · ')}</small> : null}{serverFiltered && displayedRevision ? <span>{getPipelineRevisionLabel(displayedRevision)}{pipelineItem?.pipeline.catalogPublication ? ' · Current publication' : ''}</span> : null}<span>{item.sourceLabel}</span><p>{item.summary}</p></span></button>
+            <button id={`library-object-${item.id}`} type="button" className={styles.objectButton} aria-pressed={selection.objectId === item.id} onClick={() => onSelect(item)} onDoubleClick={() => onOpenDetail(item)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); if (selection.objectId === item.id) onOpenDetail(item); else onSelect(item); } }}><span className={styles.visualSlot} data-card-face={face}><LibraryVisual item={item} cards={cards} template={templateFor(item)} face={face} /></span><span className={styles.objectCopy}><span className={styles.objectTopline}><small>{item.kindLabel}</small>{sharedCollectionLabel ? null : <small>{item.statusLabel}</small>}</span><strong>{item.name}</strong>{item.scope === 'personal' && item.personal.kind === 'template' ? <small className={styles.objectOwnership}>{item.personal.details.join(' · ')}</small> : null}{serverFiltered && displayedRevision ? <span>{getPipelineRevisionLabel(displayedRevision)}{pipelineItem?.pipeline.catalogPublication ? ' · Current publication' : ''}</span> : null}{item.scope === 'personal' && item.personal.kind === 'set' ? <span className={styles.locationBadges}>{item.personal.locations.map((location) => <span key={location.source} className={styles.locationBadge}>{getLocationBadgeLabel(location)}</span>)}</span> : <span>{item.sourceLabel}</span>}<p>{item.summary}</p></span></button>
             <button type="button" className={styles.objectOpen} onClick={() => onOpenDetail(item)} aria-label={`Open ${item.name}`}>Open</button>
             {canFlip ? <button type="button" className={styles.objectFlip} onClick={() => setFaces((current) => ({ ...current, [item.id]: face === 'front' ? 'back' : 'front' }))} aria-label={`Show ${face === 'front' ? 'back' : 'front'} of ${item.name}`} title={`Show ${face === 'front' ? 'back' : 'front'}`}><RefreshCcw aria-hidden="true" /></button> : null}
             {item.scope === 'personal' ? <DropdownMenu><DropdownMenuTrigger asChild><button type="button" className={styles.objectMenu} aria-label={`Actions for ${item.name}`}><MoreHorizontal aria-hidden="true" /></button></DropdownMenuTrigger><DropdownMenuContent align="end">
@@ -250,7 +252,7 @@ export function LibraryCollection({
             {heart && displayedRevision && canReview && isContributorPipelineVoteable(displayedRevision) ? <div className={styles.reactionActions}><button type="button" disabled={isVoteBlocked(displayedRevision.id) || Boolean(voteMetrics[displayedRevision.id]?.voteIssue) || isSelfVoteBlocked(displayedRevision.contributorId)} data-active={displayedRevision.currentUserVote === 'positive'} onClick={() => onVote(displayedRevision.id, item.name, 'positive')} aria-label={`Vote up for ${item.name} revision ${displayedRevision.revisionNumber ?? 'unassigned'}`} title={`Vote up on displayed revision ${displayedRevision.revisionNumber ?? 'unassigned'}`}><ThumbsUp aria-hidden="true" />{displayedRevision.positiveVotes}</button><button type="button" disabled={isVoteBlocked(displayedRevision.id) || Boolean(voteMetrics[displayedRevision.id]?.voteIssue) || isSelfVoteBlocked(displayedRevision.contributorId)} data-active={displayedRevision.currentUserVote === 'negative'} onClick={() => onVote(displayedRevision.id, item.name, 'negative')} aria-label={`Vote down for ${item.name} revision ${displayedRevision.revisionNumber ?? 'unassigned'}`} title={`Vote down on displayed revision ${displayedRevision.revisionNumber ?? 'unassigned'}`}><ThumbsDown aria-hidden="true" />{displayedRevision.negativeVotes}</button></div> : null}
           </article>;
         })}
-      </div> : <div className={styles.emptyState}><Boxes aria-hidden="true" /><strong>{unfilteredScopeItemCount ? 'No objects match this view' : `${scopeDefinition.label} is ready`}</strong><p>{unfilteredScopeItemCount ? 'Clear the search or change the filter.' : activeScope === 'personal' ? 'Create a Set or connect a location to begin.' : activeScope === 'published' ? 'Your published Pipeline work will appear here.' : 'Shared work available to your account will appear here.'}</p></div>}
+      </div> : <div className={styles.emptyState}><Boxes aria-hidden="true" /><strong>{unfilteredScopeItemCount ? 'No objects match this view' : `${scopeDefinition.label} is ready`}</strong><p>{unfilteredScopeItemCount ? 'Clear the search or change the filter.' : activeScope === 'personal' ? 'Create a Set or connect a location to begin.' : activeScope === 'uploads' ? 'Artwork and fonts you add to a Design show here.' : activeScope === 'published' ? 'Your published Pipeline work will appear here.' : 'Shared work available to your account will appear here.'}</p></div>}
     </>}
   </section>;
 }

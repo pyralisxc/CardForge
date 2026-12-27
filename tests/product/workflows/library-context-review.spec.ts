@@ -654,7 +654,7 @@ for(const width of [390,1440]) test(`@golden Desk search reconciles published li
 for (const width of [390, 1440]) test(`@golden Campaigns search and content reachability at ${width}px`, async ({ page }, info) => {
   await page.setViewportSize({ width, height: 757 });
   const evidence = await mount(page, '?campaignActual=1');
-  await page.getByRole('navigation', { name: 'Library scopes' }).getByRole('button', { name: /Campaigns/ }).click();
+  await page.getByRole('navigation', { name: 'Library places' }).getByRole('button', { name: /Campaigns/ }).click();
   const campaigns = page.getByRole('tab', { name: 'Campaigns', exact: true });
   const collection = page.locator('[data-library-surface] > section').last();
   await expect(collection).toBeVisible();
@@ -783,12 +783,12 @@ test('@golden Desk enlarged text keeps labels and selected-work controls reachab
   expect(evidence.errors).toEqual([]); expect(evidence.mutations).toEqual([]);
 });
 
-for (const width of [320, 390, 1440]) test(`@golden Library second rail keeps full scope labels on one row at ${width}px`, async ({ page }, info) => {
+for (const width of [320, 390, 1440]) test(`@golden Library places keep full labels, on one row or down the side, at ${width}px`, async ({ page }, info) => {
   await page.setViewportSize({ width, height: 844 });
   const evidence = await mount(page, '?campaignActual=1');
-  const scopes = page.getByRole('navigation', { name: 'Library scopes', exact: true });
+  const scopes = page.getByRole('navigation', { name: 'Library places', exact: true });
   const boxes = [];
-  for (const label of ['Personal', 'Pipeline', 'Published', 'Campaigns']) {
+  for (const label of ['My work', 'Shared', 'Published', 'Uploads', 'Campaigns', 'Trash']) {
     const button = scopes.getByRole('button', { name: new RegExp(`^${label}`) });
     await button.scrollIntoViewIfNeeded();
     await expect(button).toBeInViewport({ ratio: 0.99 });
@@ -798,15 +798,21 @@ for (const width of [320, 390, 1440]) test(`@golden Library second rail keeps fu
     await button.click(); await expect(button).toHaveAttribute('aria-current', 'page');
     boxes.push(bounds);
   }
-  const centers = boxes.map(box => box.y + box.height / 2);
-  expect(Math.max(...centers) - Math.min(...centers)).toBeLessThanOrEqual(1);
-  expect((await scopes.boundingBox())!.height).toBeLessThanOrEqual(48);
+  if (width >= 1024) {
+    // Wide screens list the places down the side, one under another.
+    const lefts = boxes.map(box => box.x);
+    expect(Math.max(...lefts) - Math.min(...lefts)).toBeLessThanOrEqual(1);
+  } else {
+    const centers = boxes.map(box => box.y + box.height / 2);
+    expect(Math.max(...centers) - Math.min(...centers)).toBeLessThanOrEqual(1);
+    expect((await scopes.boundingBox())!.height).toBeLessThanOrEqual(48);
+  }
   const campaigns = scopes.getByRole('button', { name: /^Campaigns/ });
   if (width < 640 && !await page.getByRole('searchbox', { name: 'Search campaigns', exact: true }).isVisible()) await page.getByRole('button', { name: 'Search campaigns', exact: true }).click();
   await page.getByRole('searchbox', { name: 'Search campaigns' }).fill('founder');
-  await scopes.getByRole('button', { name: /^Personal/ }).focus();
+  await scopes.getByRole('button', { name: /^My work/ }).focus();
   await page.keyboard.press('Enter');
-  await expect(scopes.getByRole('button', { name: /^Personal/ })).toHaveAttribute('aria-current', 'page');
+  await expect(scopes.getByRole('button', { name: /^My work/ })).toHaveAttribute('aria-current', 'page');
   await campaigns.focus(); await page.keyboard.press('Enter');
   await expect(campaigns).toHaveAttribute('aria-current', 'page');
   if (width < 640 && !await page.getByRole('searchbox', { name: 'Search campaigns', exact: true }).isVisible()) await page.getByRole('button', { name: 'Search campaigns', exact: true }).click();
@@ -882,8 +888,8 @@ for (const width of [320, 390, 800, 1440]) test(`@golden Single shared rails and
 for (const width of [390, 1440]) test(`@golden Library uses the existing New Set flow without duplicate search or permanent Refresh at ${width}px`, async ({ page }) => {
   await page.setViewportSize({ width, height: 757 });
   const evidence = await mount(page, '?campaignActual=1');
-  if (width < 640) await page.getByRole('button', { name: 'Search personal', exact: true }).click();
-  await expect(page.getByRole('searchbox', { name: 'Search personal' })).toHaveCount(1);
+  if (width < 640) await page.getByRole('button', { name: 'Search My work', exact: true }).click();
+  await expect(page.getByRole('searchbox', { name: 'Search My work' })).toHaveCount(1);
   if (width < 640) await page.keyboard.press('Escape');
   await expect(page.getByRole('textbox', { name: 'Search Library', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /Refresh/ })).toHaveCount(0);
@@ -893,13 +899,13 @@ for (const width of [390, 1440]) test(`@golden Library uses the existing New Set
   await expect(page.getByRole('button', { name: 'Fresh Set', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Fresh Set + Design', exact: true })).toBeVisible();
   await page.keyboard.press('Escape'); await expect(create).toBeFocused();
-  await page.getByRole('navigation', { name: 'Library scopes' }).getByRole('button', { name: /Campaigns/ }).click();
+  await page.getByRole('navigation', { name: 'Library places' }).getByRole('button', { name: /Campaigns/ }).click();
   await expect(page.getByRole('button', { name: /Refresh/ })).toHaveCount(0);
   expect(evidence.errors).toEqual([]); expect(evidence.mutations).toEqual([]);
 });
 test('@golden Contributor Campaigns shares the native Library search and clear without writes', async ({ page }) => {
   const evidence = await mount(page, '?campaignActual=1&campaignContributor=1');
-  await page.getByRole('navigation', { name: 'Library scopes' }).getByRole('button', { name: /Campaigns/ }).click();
+  await page.getByRole('navigation', { name: 'Library places' }).getByRole('button', { name: /Campaigns/ }).click();
   const search = page.getByRole('searchbox', { name: 'Search campaigns' });
   await expect(page.getByRole('heading', { name: 'Printable Deck Introduction', exact: true })).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Search campaign packages' })).toHaveCount(0);
@@ -913,7 +919,7 @@ test('@golden Contributor Campaigns shares the native Library search and clear w
 
 for (const design of [false, true]) test(`@golden Library native fresh Set creation retains return scope (design=${design})`, async ({ page }) => {
   const evidence = await mount(page, '?campaignActual=1');
-  await page.getByRole('navigation', { name: 'Library scopes' }).getByRole('button', { name: /Campaigns/ }).click();
+  await page.getByRole('navigation', { name: 'Library places' }).getByRole('button', { name: /Campaigns/ }).click();
   await page.getByRole('searchbox', { name: 'Search campaigns' }).fill('founder');
   await page.getByRole('button', { name: 'New Set', exact: true }).click();
   await page.getByRole('button', { name: design ? 'Fresh Set + Design' : 'Fresh Set', exact: true }).click();
@@ -978,7 +984,7 @@ for (const state of ['connecting', 'signed-out']) test(`@golden Real ${state} au
 
 test('@golden Unsaved Campaign edits block New Set until explicit cancellation', async ({ page }) => {
   const evidence = await mount(page, '?campaignActual=1');
-  await page.getByRole('navigation', { name: 'Library scopes' }).getByRole('button', { name: /Campaigns/ }).click();
+  await page.getByRole('navigation', { name: 'Library places' }).getByRole('button', { name: /Campaigns/ }).click();
   await page.getByRole('tab', { name: 'Campaigns', exact: true }).click();
   await page.getByRole('button', { name: /Founder Beta Introduction/ }).click();
   await page.getByLabel('Campaign name', { exact: true }).fill('Retain this campaign draft');
@@ -1016,7 +1022,7 @@ for (const width of [390, 1440]) test(`@golden Focused nonlocal deep-link retain
 
 test('@golden Unsaved strategy and destination drafts retain a local discard path before New Set', async ({ page }) => {
   const evidence = await mount(page, '?campaignActual=1');
-  await page.getByRole('navigation', { name: 'Library scopes' }).getByRole('button', { name: /Campaigns/ }).click();
+  await page.getByRole('navigation', { name: 'Library places' }).getByRole('button', { name: /Campaigns/ }).click();
   const create = page.getByRole('button', { name: 'New Set', exact: true });
   await page.getByRole('textbox', { name: 'Current offer', exact: true }).fill('Unsaved strategy offer');
   await expect(create).toBeDisabled();
@@ -1032,7 +1038,7 @@ test('@golden Unsaved strategy and destination drafts retain a local discard pat
 
 for (const editing of [false, true]) test(`@golden Campaign package pristine and reverted draft preserves New Set (editing=${editing})`, async ({ page }) => {
   const evidence = await mount(page, '?campaignActual=1&campaignContributor=1&campaignComposer=1');
-  await page.getByRole('navigation', { name: 'Library scopes' }).getByRole('button', { name: /Campaigns/ }).click();
+  await page.getByRole('navigation', { name: 'Library places' }).getByRole('button', { name: /Campaigns/ }).click();
   if (editing) await page.getByRole('button', { name: 'Edit', exact: true }).click();
   else await page.getByRole('button', { name: 'New campaign package', exact: true }).click();
   const create = page.getByRole('button', { name: 'New Set', exact: true });
@@ -1049,7 +1055,7 @@ for (const editing of [false, true]) test(`@golden Campaign package pristine and
 
 for (const denied of [false, true]) test(`@golden signed-in shared Trash exact Contributor controls (denied=${denied})`, async ({ page }) => {
   const evidence = await mount(page, `?queueActual=1&scope=pipeline&sharedTrashProof=1${denied ? '&sharedDenied=1' : ''}`);
-  await page.getByRole('button', { name: 'Browse shared Trash' }).click();
+  await page.getByRole('navigation', { name: 'Library places' }).getByRole('button', { name: /^Trash/ }).click();
   await expect(page.getByText('Recoverable shared card back')).toBeVisible();
   await expect(page.getByText('Shared contribution · In Trash')).toBeVisible();
   await expect(page.getByText('Recovery deadline', { exact: false })).toBeVisible();
@@ -1100,7 +1106,7 @@ test('@golden catalog Trash survives Owner revision filters and exact Manage han
 
 test('@golden Owner catalog Restore refreshes mounted Shared Trash without losing query or page', async ({ page }) => {
   const evidence = await mount(page, '?queueActual=1&scope=pipeline&sharedTrashOwnerRestore=1');
-  await page.getByRole('button', { name: 'Browse shared Trash' }).click();
+  await page.getByRole('navigation', { name: 'Library places' }).getByRole('button', { name: /^Trash/ }).click();
   const collection = page.getByLabel('Shared Pipeline Trash');
   await collection.getByRole('textbox', { name: 'Search shared Trash' }).fill('icon');
   await expect(collection.getByRole('status')).toContainText('13 matching shared revisions');

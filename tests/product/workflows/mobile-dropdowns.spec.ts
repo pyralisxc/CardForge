@@ -639,8 +639,8 @@ test('@golden keeps compact shared search usable and preserves its query', async
   await page.goto('/account?section=library&scope=personal', { waitUntil: 'domcontentloaded' });
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 844 });
-    const trigger = page.getByRole('button', { name: 'Search personal', exact: true });
-    const field = page.getByRole('searchbox', { name: 'Search personal', exact: true });
+    const trigger = page.getByRole('button', { name: 'Search My work', exact: true });
+    const field = page.getByRole('searchbox', { name: 'Search My work', exact: true });
     await expectTouchTarget(trigger);
     await trigger.tap();
     await expect(field).toBeFocused();
@@ -665,7 +665,7 @@ test('@golden keeps compact shared search usable and preserves its query', async
     await close.tap();
     await expect(trigger).toBeFocused();
   }
-  await page.getByRole('button', { name: 'Search personal', exact: true }).tap();
+  await page.getByRole('button', { name: 'Search My work', exact: true }).tap();
   await page.getByRole('navigation', { name: 'CardForge zones', exact: true }).getByRole('link', { name: 'Desk', exact: true }).tap();
   const deskTrigger = page.getByRole('button', { name: 'Search Desk work', exact: true });
   const deskField = page.getByRole('searchbox', { name: 'Search Desk work', exact: true });
@@ -693,6 +693,6 @@ test('@golden keeps compact shared search usable and preserves its query', async
   await expect(profileSearch).toHaveValue('storage');
   await page.getByRole('navigation', { name: 'CardForge zones', exact: true }).getByRole('link', { name: 'Library', exact: true }).tap();
   await page.setViewportSize({ width: 1440, height: 900 });
-  await expect(page.getByRole('searchbox', { name: 'Search personal', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Search personal', exact: true })).toBeHidden();
+  await expect(page.getByRole('searchbox', { name: 'Search My work', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Search My work', exact: true })).toBeHidden();
 });

@@ -14,6 +14,7 @@ import {
   getAccountLibraryWorkPreview,
   resolveAccountHomeLibraryProjection,
 } from '@/features/storage-management/model/accountLibrary';
+import { belongsInMyWork } from '@/features/storage-management/model/libraryPlaces';
 import {
   getAccountLibraryActionSources,
   getAccountLibraryEnvironmentActions,
@@ -127,14 +128,19 @@ describe('account library model', () => {
     const items = buildAccountLibraryItems({
       localSets: [],
       localTemplates: [
-        { id: 'set-template', name: 'Same Frame', ownership: { kind: 'set', setName: 'My Set' } },
+        { id: 'set-template', name: 'Same Frame', ownership: { kind: 'set', setId: 'my-set', setName: 'My Set' } },
         { id: 'reusable-template', name: 'Same Frame' },
         { id: 'shared-template', name: 'Same Frame', ownership: { kind: 'shared' } },
       ],
       driveProjects: [], driveBindingFileId: null, localWorkFolders: [], personalAssets: [], workingDrafts: [],
     });
     expect(items).toHaveLength(3);
-    expect(items.find((item) => item.references.localTemplateId === 'set-template')?.details).toEqual(['Set Template', 'Owned by My Set']);
+    const design = items.find((item) => item.references.localTemplateId === 'set-template')!;
+    expect(design.details).toEqual(['Design', 'In My Set']);
+    // A Set's Design stays inside its Set; My work lists it only when a search finds it.
+    expect(belongsInMyWork(design, '')).toBe(false);
+    expect(belongsInMyWork(design, 'frame')).toBe(true);
+    expect(belongsInMyWork(items.find((item) => item.references.localTemplateId === 'reusable-template')!, '')).toBe(true);
     expect(items.find((item) => item.references.localTemplateId === 'reusable-template')?.details).toEqual(['Reusable personal Template', 'Reusable in Studio']);
     expect(items.find((item) => item.references.localTemplateId === 'shared-template')?.details).toContain('Referenced by multiple Sets · review ownership');
   });
