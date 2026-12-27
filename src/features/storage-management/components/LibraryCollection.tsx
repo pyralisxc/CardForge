@@ -26,6 +26,7 @@ import { UpdateAttentionFilter } from '@/features/project/client/ui';
 import type { useAccountLibraryProjection } from '../hooks/useAccountLibraryProjection';
 import { ACCOUNT_LIBRARY_KINDS, getAccountLibrarySourceLabel, getLocationBadgeLabel, type AccountLibraryItem, type AccountLibrarySource } from '../model/accountLibrary';
 import { isOwnedWorkScope, type LibraryDensity, type LibraryScope } from '../model/libraryScopes';
+import { withChosenFacets } from '../model/myWorkFilter';
 import { accountLibraryKindLabels } from './AccountLibraryItemRow';
 import { SetActionMenuItems } from './SetActionMenuItems';
 import { LibraryVisual, getPipelineRevisionLabel, getSharedLibraryActions, pipelineLineageFor, type LibraryViewItem } from './LibraryObjectPresentation';
@@ -117,12 +118,6 @@ const provenanceFor = (item: LibraryViewItem): string | null => {
   return item.published.kind === 'set' && item.sourceLabel === 'CardForge' && typeof item.published.revision === 'number' && item.published.revision >= 1
     ? `from CardForge · revision ${item.published.revision}` : null;
 };
-
-/** A chosen filter stays visible (at 0) after its last item loses it, so it can be seen and cleared. */
-function withChosenFacets(facets: readonly { id: string; label: string; count: number }[], chosen: readonly string[]) {
-  const known = new Set(facets.map((facet) => facet.id));
-  return [...facets, ...chosen.filter((id) => !known.has(id)).map((id) => ({ id, label: id, count: 0 }))];
-}
 
 export function LibraryCollection({
   activeFailure, activeLoading, activeScope, onCampaignDirtyChange, onCampaignCloseBlockedChange, campaignNotice, campaignTargetId, canReview, canSubmit, cardsFor, density,
