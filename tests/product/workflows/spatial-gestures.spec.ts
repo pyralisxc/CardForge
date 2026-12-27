@@ -170,10 +170,10 @@ test.describe('spatial touch workspace', () => {
       const b = (await locator.boundingBox())!;
       return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
     };
-    const storage = page.getByTitle('Open Locations & connections');
+    const storage = page.getByTitle('Open Locations');
     await expect(storage).toBeVisible();
     await storage.tap();
-    await expect(page.getByRole('region', { name: 'Locations & connections', exact: true })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Locations', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Done', exact: true }).tap();
     const desk = page.locator('[data-desk-viewport]');
     const set = page.getByRole('button', { name: /^(Select|Selected) 100 Card Scale Set/ });

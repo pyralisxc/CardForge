@@ -185,7 +185,9 @@ export default async function AccountPage({
     href: '/account?section=profile',
     action: entitlement.isSignedIn ? 'Review' : 'Sign in',
   };
-  const storageConnections = (
+  // Locations (where each Set is saved) live in the Library and on the Desk;
+  // linking Google Drive lives only in Profile > Connected accounts.
+  const storageLocations = (
     <SiteContentProvider key="storage-library-copy" content={accountContent}>
       <LibraryStorageConnectionsTool
         workspaceStorage={<AccountStorageLibrary
@@ -198,13 +200,17 @@ export default async function AccountPage({
           persistenceScope={persistenceScope}
           canUseProjectFiles={entitlement.capabilities.canUseProjectFiles}
         />}
-        googleDriveProjects={<GoogleDriveProjectStoragePanel
-          embedded
-          persistenceScope={persistenceScope}
-          isSignedIn={entitlement.isSignedIn}
-          canUseProjectFiles={entitlement.capabilities.canUseProjectFiles}
-          signInReturnTo={activeSection === 'profile' ? '/account?section=profile&utility=storage' : '/account?section=library&tool=locations'}
-        />}
+      />
+    </SiteContentProvider>
+  );
+  const connectedAccounts = (
+    <SiteContentProvider key="connected-accounts-copy" content={accountContent}>
+      <GoogleDriveProjectStoragePanel
+        embedded
+        persistenceScope={persistenceScope}
+        isSignedIn={entitlement.isSignedIn}
+        canUseProjectFiles={entitlement.capabilities.canUseProjectFiles}
+        signInReturnTo="/account?section=profile&utility=storage"
       />
     </SiteContentProvider>
   );
@@ -233,7 +239,7 @@ export default async function AccountPage({
             {activeSection === 'profile' ? (
         <AccountProfileEnvironment
           persistenceScope={persistenceScope}
-          storageConnections={storageConnections}
+          storageConnections={connectedAccounts}
           storageResult={storageStatus === 'google-drive-connected' ? { title: 'Google Drive connected', message: 'Choose where CardForge keeps your Sets in Drive, then any Set can save there.' } : storageStatus === 'google-drive-cancelled' ? { title: 'Google Drive wasn’t connected', message: 'Your work and any existing Drive link are unchanged.' } : storageStatus === 'google-drive-error' ? { title: 'Google Drive wasn’t connected', message: (params.message ?? 'Your work and any existing Drive link are unchanged.').slice(0, 240) } : null}
           defaultAutosaveDelaySeconds={experienceSettings.studioAutosaveDelaySeconds}
           checkoutStatus={checkoutStatus}
@@ -259,7 +265,7 @@ export default async function AccountPage({
                     ? { kind: 'error', message: (params.message ?? 'Unable to connect Meta.').slice(0, 240) }
                     : undefined}
                 initialTool={params.tool === 'locations' || storageStatus !== null || params.section === 'storage' ? 'locations' : null}
-                storageConnections={storageConnections}
+                storageConnections={storageLocations}
                 uploadsPanel={uploadsPanel}
               />
             ) : (
@@ -280,7 +286,7 @@ export default async function AccountPage({
                   initialReturnContextKey={initialReturnContextKey}
                   accessStatus={deskAccessStatus}
                   securityStatus={deskSecurityStatus}
-                  storageConnections={storageConnections}
+                  storageConnections={storageLocations}
                 />
               </AccountDeskBoundary>
             )}

@@ -12,11 +12,11 @@ for (const width of [1280, 390]) {
     await expect(page.getByLabel('Save after edits stop for')).toBeVisible();
     await page.getByText('Update checks', { exact: true }).click();
     await expect(page.getByRole('checkbox', { name: 'Show update notices' })).toBeVisible();
-    const locations = page.getByRole('button', { name: 'Open Locations' });
-    await locations.click();
-    await expect(page.getByRole('region', { name: 'Locations & connections', exact: true })).toBeVisible();
+    const connections = page.getByRole('button', { name: 'Open connected accounts' });
+    await connections.click();
+    await expect(page.getByRole('region', { name: 'Connected accounts', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Close profile tool' }).click();
-    await expect(locations).toBeFocused();
+    await expect(connections).toBeFocused();
 
     for (const label of ['Email & identity', 'Sign-in & security']) {
       const opener = page.getByRole('button', { name: new RegExp(label) });
@@ -36,26 +36,25 @@ for (const width of [1280, 390]) {
   });
 }
 
-test('Profile Locations retains simulated Drive returns and sign-in origin', async ({ page }) => {
+test('Profile Connected accounts retains simulated Drive returns and sign-in origin', async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 390, height: 844 });
   for (const [status, expected] of [['google-drive-connected', 'Google Drive connected'], ['google-drive-error', 'Google Drive could not be connected']] as const) {
     await page.goto(`/account?section=profile&utility=storage&storage=${status}&message=Disposable+cancel`, { waitUntil: 'networkidle' });
-    const locations = page.getByRole('region', { name: 'Locations & connections', exact: true });
-    await expect(locations).toBeVisible();
-    await expect(locations.getByRole('status').filter({ hasText: expected })).toBeVisible();
-    if (status === 'google-drive-error') await expect(locations).toContainText('Disposable cancel');
-    await locations.getByRole('button', { name: /Google Drive/ }).first().click();
-    const signIn = locations.getByRole('link', { name: 'Sign in to connect', exact: true }).first();
+    const connections = page.getByRole('region', { name: 'Connected accounts', exact: true });
+    await expect(connections).toBeVisible();
+    await expect(connections.getByRole('status').filter({ hasText: expected })).toBeVisible();
+    if (status === 'google-drive-error') await expect(connections).toContainText('Disposable cancel');
+    const signIn = connections.getByRole('link', { name: 'Sign in to connect', exact: true }).first();
     const href = await signIn.getAttribute('href');
     expect(new URL(href!, 'https://cardforge.invalid').searchParams.get('redirect_url')).toBe('/account?section=profile&utility=storage');
   }
   await page.goto('/account?storage=google-drive-error&message=Disposable+cancel', { waitUntil: 'networkidle' });
-  const libraryLocations = page.getByRole('region', { name: 'Locations & connections', exact: true });
+  const libraryLocations = page.getByRole('region', { name: 'Locations', exact: true });
   await expect(libraryLocations).toBeVisible();
   await expect(libraryLocations.getByRole('status').filter({ hasText: 'Google Drive could not be connected' })).toContainText('Disposable cancel');
   await expect(page.getByRole('region', { name: 'CardForge Library' })).toBeVisible();
+  // Locations shows what is saved in Drive; linking Drive points to Profile > Connected accounts.
   await libraryLocations.getByRole('button', { name: /Google Drive/ }).first().click();
-  const fallback = await libraryLocations.getByRole('link', { name: 'Sign in to connect', exact: true }).first().getAttribute('href');
-  expect(new URL(fallback!, 'https://cardforge.invalid').searchParams.get('redirect_url')).toBe('/account?section=library&tool=locations');
+  await expect(libraryLocations.getByRole('link', { name: 'Profile > Connected accounts', exact: true })).toHaveAttribute('href', '/account?section=profile&utility=storage');
 });

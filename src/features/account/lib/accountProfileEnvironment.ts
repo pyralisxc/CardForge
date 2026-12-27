@@ -89,12 +89,14 @@ export function buildAccountProfileUtilityGroups({
   const accessTone = snapshot.accessTone;
   const securityValue = authConfigured && isSignedIn ? 'Manage sign-in' : identityValue;
   const storageValue = !authConfigured
-    ? 'Local workspace only'
-    : entitlementUnavailable
-      ? 'Account locations unavailable'
-      : entitlementLoading
-        ? 'Checking locations'
-        : 'Browser and saved locations';
+    ? 'Sign-in unavailable'
+    : !isSignedIn
+      ? 'Sign in to link Google Drive'
+      : entitlementUnavailable
+        ? 'Account connections unavailable'
+        : entitlementLoading
+          ? 'Checking connections'
+          : 'Google Drive';
 
   const groups: AccountProfileUtilityGroup[] = [{
     id: 'identity-security',
@@ -155,17 +157,17 @@ export function buildAccountProfileUtilityGroups({
       id: 'profile-storage-connections',
       kind: 'profile-storage-connections',
       eyebrow: 'Connections',
-      title: 'Storage & connections',
-      summary: 'Find your saved Sets and manage connected locations',
+      title: 'Connected accounts',
+      summary: 'Link Google Drive so your Sets can save there',
       value: storageValue,
-      status: 'Manage locations',
+      status: 'Manage accounts',
       tone: 'neutral',
       target: 'storage',
       meta: [
-        ['Durable locations', 'Browser storage, project files, local folders, and Google Drive'],
-        ['Temporary AI work', 'Retention-managed CardForge workspace'],
+        ['Linked accounts', 'Google Drive'],
+        ['Your Sets', 'See and move them in Library > Locations'],
         ['Provider permissions', 'Managed at the source'],
-        ['Management', 'Open location controls'],
+        ['Management', 'Link, change or remove an account'],
       ],
     }],
   }];

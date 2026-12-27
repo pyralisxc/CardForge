@@ -24,7 +24,7 @@ for (const width of [320, 390]) {
     }
     for (const item of items) expect(item.right).toBeLessThanOrEqual(railBox!.x + railBox!.width + 1);
 
-    const storageRow = page.getByRole('button', { name: /Storage & connections/ });
+    const storageRow = page.getByRole('button', { name: /Connected accounts/ });
     await storageRow.scrollIntoViewIfNeeded();
     const [rowBox, statusBox] = await Promise.all([storageRow.boundingBox(), page.locator('footer[aria-label="Environment status"]').boundingBox()]);
     expect(rowBox!.y + rowBox!.height, 'first utility row is not covered by the status bar').toBeLessThanOrEqual(statusBox!.y + 1);

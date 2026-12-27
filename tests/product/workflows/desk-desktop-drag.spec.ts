@@ -328,7 +328,7 @@ test.describe('Desk desktop spatial interaction', () => {
     const storage = page.getByRole('button', { name: /Storage/ }).first();
     await expect(storage).toBeVisible();
     await storage.click();
-    await expect(page.getByRole('region', { name: 'Storage and connections' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Where your Sets are saved' })).toBeVisible();
     await expect(page).toHaveURL(/\/account(?:\?|$)/);
     await page.getByRole('button', { name: 'Done', exact: true }).click();
   });

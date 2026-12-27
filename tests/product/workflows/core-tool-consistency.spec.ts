@@ -186,15 +186,15 @@ for (const width of [1440, 390, 320]) test(`Library opens a Set as main work and
     await page.getByRole('alertdialog').getByRole('button', { name: 'Keep editing', exact: true }).click();
     await expect(editor.getByRole('textbox', { name: /Card title|Card name/i }).first()).toHaveValue('Edited in Library');
   }
-  await page.getByTitle('Open Locations & connections').click();
+  await page.getByTitle('Open Locations').click();
   await expect(page.getByRole('alertdialog')).toContainText('Leave with unsaved changes');
   await page.getByRole('alertdialog').getByRole('button', { name: 'Keep editing', exact: true }).click();
   await expect(editor.getByRole('textbox', { name: /Card title|Card name/i }).first()).toHaveValue('Edited in Library');
   await editor.getByRole('button', { name: 'Save & Done', exact: true }).click();
   await expect(workspace.getByRole('button', { name: 'Edit Edited in Library', exact: true })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Templates in this Set' })).toContainText('Preview uses a card from this Set');
-  await page.getByTitle('Open Locations & connections').click();
-  await expect(page.getByRole('region', { name: 'Locations & connections', exact: true })).toBeVisible();
+  await page.getByTitle('Open Locations').click();
+  await expect(page.getByRole('region', { name: 'Locations', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Close locations and connections', exact: true }).click();
   const setActions = page.getByRole('button', { name: 'More Set actions', exact: true });
   await setActions.focus();

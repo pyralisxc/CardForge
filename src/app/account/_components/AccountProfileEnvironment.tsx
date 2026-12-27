@@ -2,6 +2,7 @@
 
 import { useGuideZoneLink } from '@/features/guide/client';
 import { useUser } from '@clerk/nextjs';
+import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
@@ -46,7 +47,7 @@ import type { StudioAutosaveDelaySeconds } from '@/features/experience-settings/
 import type { ProjectPersistenceScope } from '@/features/project/client/persistence-workspace';
 import { PreferencesPanel } from '@/features/editor-preferences/client';
 import { UpdatePreferencesFields } from '@/features/project/client/ui';
-import { AccountZoneFrame, StorageLocationsTool, useAccountLibraryProjection } from '@/features/storage-management/client';
+import { AccountZoneFrame } from '@/features/storage-management/client';
 
 import { ContributorProfilePanel } from './ContributorProfilePanel';
 
@@ -68,25 +69,27 @@ interface AccountProfileEnvironmentProps {
   plans?: McpAllowance[];
 }
 
-function ProfileStorageTool({ persistenceScope, isSignedIn, canUseProjectFiles, notice, closeControlRef, onClose, storageConnections }: {
-  persistenceScope: ProjectPersistenceScope; isSignedIn: boolean; canUseProjectFiles: boolean; notice?: ReactNode;
-  closeControlRef: MutableRefObject<(() => void) | null>; onClose: () => void; storageConnections?: ReactNode;
+/** Profile > Connected accounts: linking Google Drive. Where each Set is saved lives in Library > Locations. */
+function ProfileConnectedAccountsTool({ notice, closeControlRef, onClose, storageConnections }: {
+  notice?: ReactNode; closeControlRef: MutableRefObject<(() => void) | null>; onClose: () => void; storageConnections?: ReactNode;
 }) {
-  const projection = useAccountLibraryProjection({ persistenceScope, isSignedIn });
-  return <StorageLocationsTool
+  return <EnvironmentToolLayer
+    railOwned
     id="profile-utility-title"
     eyebrow="Profile tool"
+    title="Connected accounts"
+    summary="Link Google Drive so your Sets can save there. Your files stay in your Drive."
     closeLabel="Close profile tool"
     onClose={onClose}
     closeControlRef={closeControlRef}
     manageHistory={false}
-    notice={notice}
-    persistenceScope={persistenceScope}
-    projection={projection}
-    isSignedIn={isSignedIn}
-    canUseProjectFiles={canUseProjectFiles}
-    storageConnections={storageConnections}
-  />;
+  >
+    {notice}
+    <section aria-label="Linked accounts" className="min-w-0 p-4 pb-[calc(env(safe-area-inset-bottom)+6rem)] md:pb-4">
+      {storageConnections ?? <EnvironmentBoundaryNotice title="Connected accounts are unavailable" message="CardForge could not load account connections. Your work is unchanged." />}
+      <p className="mt-4 text-sm text-[var(--cf-text-muted)]">To see where each Set is saved, or move one, open <Link className="underline" href="/account?section=library&tool=locations">Locations in the Library</Link>.</p>
+    </section>
+  </EnvironmentToolLayer>;
 }
 
 const utilityIcons: Record<AccountProfileUtilityTarget, LucideIcon> = {
@@ -321,13 +324,13 @@ function AccountProfileContent({
       })}
       detail={null}
       actions={actions}
-      contextBand={activeUtility ? <div className="flex min-w-0 items-center gap-2"><strong className="min-w-0 flex-1 truncate">{activeUtility === 'storage' ? 'Locations' : activeUtility === 'billing' ? 'Plan & billing' : activeUtility === 'identity' ? 'Identity & security' : activeUtility === 'owner' ? 'Owner access' : 'Contributor'}</strong><Button data-tool-safe-action type="button" size="sm" variant="outline" aria-label="Close profile tool" onClick={() => toolCloseControl.current?.()}><X aria-hidden="true" />Done</Button></div> : undefined}
+      contextBand={activeUtility ? <div className="flex min-w-0 items-center gap-2"><strong className="min-w-0 flex-1 truncate">{activeUtility === 'storage' ? 'Connected accounts' : activeUtility === 'billing' ? 'Plan & billing' : activeUtility === 'identity' ? 'Identity & security' : activeUtility === 'owner' ? 'Owner access' : 'Contributor'}</strong><Button data-tool-safe-action type="button" size="sm" variant="outline" aria-label="Close profile tool" onClick={() => toolCloseControl.current?.()}><X aria-hidden="true" />Done</Button></div> : undefined}
       search={activeUtility ? undefined : <EnvironmentSearch label="Search Profile utilities" value={query} onChange={setQuery} inputRef={searchRef} />}
       showPrimaryAction={false}
       surfaceRef={surfaceRef}
       statusContent={(
         <>
-          <EnvironmentStatus label="Storage" icon={HardDrive} onClick={() => openUtility('storage')} title="Open Locations & connections" />
+          <EnvironmentStatus label="Connections" icon={HardDrive} onClick={() => openUtility('storage')} title="Open connected accounts" />
           <span className="hidden md:contents">
             <EnvironmentStatus
               label={snapshot.identityLabel}
@@ -392,10 +395,7 @@ function AccountProfileContent({
         ))}
         {!visibleGroups.length ? <p role="status" className="py-4 text-sm text-[var(--cf-text-muted)]">No Profile utilities match this search.</p> : null}
         {activeUtility === 'storage' ? (
-          <ProfileStorageTool
-            persistenceScope={persistenceScope}
-            isSignedIn={isSignedIn}
-            canUseProjectFiles={experience.capabilities.canUseProjectFiles}
+          <ProfileConnectedAccountsTool
             notice={storageResult ? <EnvironmentBoundaryNotice title={storageResult.title} message={storageResult.message} /> : null}
             closeControlRef={toolCloseControl}
             onClose={closeUtility}
