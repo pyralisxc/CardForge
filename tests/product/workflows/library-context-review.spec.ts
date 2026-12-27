@@ -808,6 +808,7 @@ for (const width of [320, 390, 1440]) test(`@golden Library places keep full lab
     expect((await scopes.boundingBox())!.height).toBeLessThanOrEqual(48);
   }
   const campaigns = scopes.getByRole('button', { name: /^Campaigns/ });
+  await campaigns.click(); await expect(campaigns).toHaveAttribute('aria-current', 'page');
   if (width < 640 && !await page.getByRole('searchbox', { name: 'Search campaigns', exact: true }).isVisible()) await page.getByRole('button', { name: 'Search campaigns', exact: true }).click();
   await page.getByRole('searchbox', { name: 'Search campaigns' }).fill('founder');
   await scopes.getByRole('button', { name: /^My work/ }).focus();

@@ -1058,7 +1058,7 @@ test('@golden Desk and Library save and reset their own search views', async ({ 
     const original = IDBObjectStore.prototype.put;
     (window as typeof window & { restoreViewPut?: () => void }).restoreViewPut = () => { IDBObjectStore.prototype.put = original; };
     IDBObjectStore.prototype.put = function (value, key) {
-      if (typeof key === 'string' && key.startsWith('project-preferences:desk-view-preferences:')) throw new DOMException('Simulated write failure', 'QuotaExceededError');
+      if (typeof key === 'string' && key.startsWith('project-preferences:saved-views:')) throw new DOMException('Simulated write failure', 'QuotaExceededError');
       return original.call(this, value, key);
     };
   });
@@ -1083,7 +1083,7 @@ test('@golden Desk and Library save and reset their own search views', async ({ 
     const original = IDBObjectStore.prototype.put;
     (window as typeof window & { restoreViewPut?: () => void }).restoreViewPut = () => { IDBObjectStore.prototype.put = original; };
     IDBObjectStore.prototype.put = function (value, key) {
-      if (typeof key === 'string' && key.startsWith('project-preferences:library-views:')) throw new DOMException('Simulated write failure', 'QuotaExceededError');
+      if (typeof key === 'string' && key.startsWith('project-preferences:saved-views:')) throw new DOMException('Simulated write failure', 'QuotaExceededError');
       return original.call(this, value, key);
     };
   });
@@ -1135,7 +1135,7 @@ test('@golden Desk search remains usable when view preferences cannot be read', 
   await page.addInitScript(() => {
     const original = IDBObjectStore.prototype.get;
     IDBObjectStore.prototype.get = function (key) {
-      if (typeof key === 'string' && key.startsWith('project-preferences:desk-view-preferences:')) throw new DOMException('Simulated read failure', 'UnknownError');
+      if (typeof key === 'string' && key.startsWith('project-preferences:saved-views:')) throw new DOMException('Simulated read failure', 'UnknownError');
       return original.call(this, key);
     };
   });

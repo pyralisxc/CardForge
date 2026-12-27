@@ -55,7 +55,7 @@ const LIBRARY_SCOPE_DEFINITIONS: readonly LibraryScopeDefinition[] = [
     id: 'trash',
     label: 'Trash',
     description: 'Things you can still restore.',
-    owner: 'Restore what you removed',
+    owner: 'Recoverable for a while',
   },
 ];
 
