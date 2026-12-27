@@ -824,7 +824,7 @@ for (const width of [320, 390, 1440]) test(`@golden Library places keep full lab
   if (width === 320) {
     await page.addStyleTag({ content: 'html { font-size: 200%; }' });
     expect(await scopes.evaluate(node => node.scrollWidth)).toBeGreaterThan(await scopes.evaluate(node => node.clientWidth));
-    for (const label of ['Personal', 'Campaigns']) {
+    for (const label of ['My work', 'Campaigns']) {
       const button = scopes.getByRole('button', { name: new RegExp(`^${label}`) });
       await button.focus(); await page.keyboard.press('Enter');
       await expect(button).toBeInViewport({ ratio: 0.99 });
