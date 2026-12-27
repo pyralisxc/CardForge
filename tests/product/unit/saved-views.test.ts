@@ -76,5 +76,7 @@ describe('saved views follow the account', () => {
   it('renames a tag in every view that uses it, like a label', () => {
     const renamed = renameTagInSavedViews([view({ id: 'a', tags: ['fantasy', 'wip'] }), view({ id: 'b', tags: ['other'] })], 'fantasy', 'Fantasy decks');
     expect(renamed.map((entry) => entry.tags)).toEqual([['Fantasy decks', 'wip'], ['other']]);
+    const tagView = renameTagInSavedViews([view({ id: 'a', name: 'fantasy', tags: ['fantasy'] })], 'fantasy', 'Fantasy decks');
+    expect(tagView[0]).toMatchObject({ name: 'Fantasy decks', tags: ['Fantasy decks'] });
   });
 });

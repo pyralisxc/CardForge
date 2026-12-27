@@ -30,7 +30,7 @@ import { createPublishedSetCopy } from '@/features/project/client/published-sets
 import { saveNewSetToDefaultLocation } from '@/features/project/client/defaultWorkLocation';
 import { createGoogleDriveProjectThumbnail } from '@/features/card-generator/client';
 import { useProjectDownload, useWorkspaceUpdates } from '@/features/project/client/ui';
-import { getDriveSaveStatus, useSavedViews, type SavedView } from '@/features/storage-management/client';
+import { getDriveSaveStatus, renameTagInLibraryViewState, useSavedViews, type SavedView } from '@/features/storage-management/client';
 import { applyAccountLibraryOrganizationOperation, applyAccountLibraryPrivateOrganization, useAccountLibraryProjection, type AccountLibraryItem, type AccountLibraryOrganizationOperation, type AccountLibrarySource } from '@/features/storage-management/client';
 
 import {
@@ -722,6 +722,17 @@ export function useDeskController({
     ));
   };
   const selectedWorkItems = useMemo(() => workItems.filter((item) => selectedDeskIds.includes(item.id)), [selectedDeskIds, workItems]);
+  // Every way of opening a Set ends with it focused on the Desk, so Recent records it here once.
+  // It records only when the focused Set changes, so a refresh or an account switch never bumps or misfiles one.
+  const { recordRecentlyOpened } = projection;
+  const lastRecentSetId = useRef<string | null>(null);
+  useEffect(() => {
+    if (!navigationReady || !focusedLocalSetId || lastRecentSetId.current === focusedLocalSetId) return;
+    lastRecentSetId.current = focusedLocalSetId;
+    recordRecentlyOpened(`set:${focusedLocalSetId}`);
+  }, [focusedLocalSetId, navigationReady, recordRecentlyOpened]);
+  useEffect(() => { lastRecentSetId.current = null; }, [persistenceScope]);
+
   const updateSelectedWorkOrganization = useCallback((operation: AccountLibraryOrganizationOperation) => {
     // A tag works like a Gmail label: renaming it changes it on every Set that has it,
     // and in every saved view and Desk filter that uses it, so nothing quietly goes empty.
@@ -734,13 +745,15 @@ export function useDeskController({
       else projection.updatePersonalOrganization(item, patch);
     });
     if (operation.kind === 'rename-tag' && operation.to.trim()) {
-      const to = operation.to.trim();
+      // Cleaned the same way Sets and saved views clean a tag, so every place lands on the same name.
+      const to = operation.to.trim().replace(/\s+/gu, ' ').slice(0, 60);
       void savedViews.renameTag(operation.from, to);
+      void renameTagInLibraryViewState(persistenceScope, operation.from, to);
       deskViewPreferences.update((current) => current.tags.includes(operation.from)
         ? { ...current, tags: Array.from(new Set(current.tags.map((tag) => (tag === operation.from ? to : tag)))) }
         : current);
     }
-  }, [deskViewPreferences, projection, savedViews, selectedWorkItems, updateCardSetMetadata]);
+  }, [deskViewPreferences, persistenceScope, projection, savedViews, selectedWorkItems, updateCardSetMetadata]);
 
   const createDeskStudioReturnTo = (workId: string, nextSelectedCardIds: string[] = selectedCardIds) => {
     const returnContext = storeSurfaceReturnContext({
@@ -788,7 +801,6 @@ export function useDeskController({
         ensureCurrent();
         ensureCurrent();
         setActiveCardSetId(prepared.setId);
-        projection.recordRecentlyOpened(`set:${prepared.setId}`);
         projection.refresh();
         focusWorkContext(`set:${prepared.setId}`, prepared.setId);
         return { kind: 'navigation', href: createDeskReturnHref(`set:${prepared.setId}`) };
@@ -816,7 +828,6 @@ export function useDeskController({
         setInteractionSession((current) => selectCreatorDeskSets(current, [item.id], item.id));
       }
       setActiveCardSetId(prepared.setId);
-      projection.recordRecentlyOpened(`set:${prepared.setId}`);
       focusWorkContext(item.id, prepared.setId);
       return { kind: 'navigation', href: createDeskReturnHref(item.id) };
     }

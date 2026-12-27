@@ -34,6 +34,14 @@ const unpack = (value: unknown): LibraryPreferences => {
   return value;
 };
 
+/** Renames a tag in the Library's remembered filter, so the Library doesn't reopen on a tag that no longer exists. */
+export const renameTagInLibraryViewState = async (scope: ProjectPersistenceScope, from: string, to: string): Promise<void> => {
+  await updateProjectPreference<unknown>(`library-views:v1:${scope}`, (current) => {
+    if (current === null || !validPreferences(current) || !current.active?.tags.includes(from)) return current;
+    return { ...current, active: { ...current.active, tags: Array.from(new Set(current.active.tags.map((tag) => (tag === from ? to : tag)))) } };
+  }).catch(() => undefined);
+};
+
 /**
  * The Library's current filter state for this account scope. Saved views moved to the one
  * list shared with the Desk (useSavedViews); `saved` entries here are read only to carry them over.
