@@ -80,7 +80,11 @@ export const normalizeDeskViewPreferences = (value: unknown): DeskViewPreference
   };
 };
 
-/** Account-scoped filter state. A malformed/unreadable preference is never overwritten. */
+/**
+ * Account-scoped Desk filter state. A malformed/unreadable preference is never overwritten.
+ * Saved views live in the one list shared with the Library (storage-management useSavedViews);
+ * the `saved` entries kept here are the older Desk list, carried into that list on first read.
+ */
 export function useDeskViewPreferences(persistenceScope: ProjectPersistenceScope) {
   const key = `${DESK_VIEW_PREFERENCES_KEY}:${persistenceScope}`;
   const scopeEpoch = useRef({ scope: persistenceScope, epoch: 0 });
@@ -90,8 +94,6 @@ export function useDeskViewPreferences(persistenceScope: ProjectPersistenceScope
   const [ready, setReady] = useState(false);
   const [readyKey, setReadyKey] = useState<string | null>(null);
   const [unavailable, setUnavailable] = useState(false);
-  const activeToken = useRef(token);
-  activeToken.current = token;
 
   useEffect(() => {
     let cancelled = false;
@@ -121,38 +123,5 @@ export function useDeskViewPreferences(persistenceScope: ProjectPersistenceScope
   }, [key, ready, readyKey, token]);
 
   const reset = useCallback(() => update((current) => ({ ...DEFAULT_DESK_VIEW_PREFERENCES, saved: current.saved })), [update]);
-  const saveCurrent = useCallback(async (name: string, query?: string) => {
-    const normalizedName = cleanText(name, 60);
-    if (!normalizedName || activeToken.current !== token) return false;
-    if (!ready || readyKey !== token) {
-      const result = await readProjectPreferenceSafely<unknown>(key);
-      if (activeToken.current === token && result.kind !== 'unavailable') {
-        setPreferences(normalizeDeskViewPreferences(result.kind === 'available' ? result.value : null));
-        setReadyKey(token); setReady(true); setUnavailable(false);
-      }
-      return false;
-    }
-    const snapshot = preferences;
-    try {
-      const persisted = await updateProjectPreference(key, (stored) => {
-        const current = normalizeDeskViewPreferences(stored);
-        return { ...current, saved: [...current.saved.filter((view) => view.name.toLocaleLowerCase() !== normalizedName.toLocaleLowerCase()), {
-        id: globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${normalizedName}`,
-        name: normalizedName,
-        views: snapshot.views, types: snapshot.types, tags: snapshot.tags,
-        sources: snapshot.sources, tagMatch: snapshot.tagMatch,
-        updatesOnly: snapshot.updatesOnly, ...(query !== undefined ? { query } : {}),
-      }] };
-      });
-      if (activeToken.current !== token) return false;
-      setPreferences((current) => ({ ...current, saved: normalizeDeskViewPreferences(persisted).saved }));
-      return true;
-    } catch { return false; }
-  }, [key, preferences, ready, readyKey, token]);
-  const applySaved = useCallback((id: string) => update((current) => {
-    const saved = current.saved.find((view) => view.id === id);
-    return saved ? { ...current, ...saved, updatesOnly: saved.updatesOnly } : current;
-  }), [update]);
-
-  return useMemo(() => ({ preferences: readyKey === token ? preferences : DEFAULT_DESK_VIEW_PREFERENCES, ready: ready && readyKey === token, unavailable, update, reset, saveCurrent, applySaved }), [applySaved, token, preferences, ready, readyKey, reset, saveCurrent, unavailable, update]);
+  return useMemo(() => ({ preferences: readyKey === token ? preferences : DEFAULT_DESK_VIEW_PREFERENCES, ready: ready && readyKey === token, unavailable, update, reset }), [token, preferences, ready, readyKey, reset, unavailable, update]);
 }

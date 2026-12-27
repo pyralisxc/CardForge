@@ -69,6 +69,23 @@ const resolveOwner = (state: SetTemplateState, templateId: string, owners: Map<s
 /** References confer working ownership only after the versioned legacy conversion. */
 export const getTemplateOwnerSetId = (state: SetTemplateState, templateId: string): string | null => resolveOwner(state, templateId, indexOwners(state));
 
+/**
+ * Whether one Set alone owns a personal Template. A legacy Template that several Sets
+ * still share is owned by none of them, so deleting, duplicating or unlinking one Set
+ * keeps it for the others instead of throwing.
+ */
+export const isTemplateOwnedOnlyBySet = (state: SetTemplateState, templateId: string, setId: string, owners = indexOwners(state)): boolean => {
+  const sets = owners.get(templateId);
+  return state.userTemplates.some((template) => template.id === templateId && template.templateSource !== 'default')
+    && (!sets || (sets.size === 1 && sets.has(setId)));
+};
+
+/** Templates a Set alone owns, for removing them with the Set. */
+export const getTemplatesOwnedOnlyBySet = (state: SetTemplateState, setId: string): string[] => {
+  const owners = indexOwners(state);
+  return getCardSetTemplateIds(state, setId).filter((templateId) => isTemplateOwnedOnlyBySet(state, templateId, setId, owners));
+};
+
 export const inheritCompletedSetUpdateReviews = (
   cardSets: CardSet[],
   sourceSetId: string | null,

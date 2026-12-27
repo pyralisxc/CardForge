@@ -9,6 +9,10 @@ export { GoogleDriveProjectStoragePanel } from './components/GoogleDriveProjectS
 export { LocalProjectFolderPanel } from './components/LocalProjectFolderPanel';
 export { UnifiedAccountLibrary } from './components/UnifiedAccountLibrary';
 export { SetTrashDialog } from './components/SetTrashDialog';
+export { SetRenameForm } from './components/SetRenameForm';
+export { SetActionMenuItems } from './components/SetActionMenuItems';
+export { RemoveCardsDialog } from './components/RemoveCardsDialog';
+export { DriveSaveControls, getDriveSaveStatus, type DriveSaveStatus } from './components/DriveSaveControls';
 export { WorkLocationDialog } from './components/WorkLocationDialog';
 export { useAccountLibraryProjection } from './hooks/useAccountLibraryProjection';
 export {
@@ -20,7 +24,12 @@ export {
 export {
   getAccountLibraryActionSources,
   getAccountLibraryEnvironmentActions,
+  type SetActionOptions,
+  type SetActionPlace,
 } from './model/accountLibraryEnvironment';
+export { matchesMyWorkFilter, type MyWorkFilter } from './model/myWorkFilter';
+export { useSavedViews } from './hooks/useSavedViews';
+export type { SavedView, SavedViewScope } from './model/savedViews';
 export {
   accountSourceToWorkLocation,
   canMoveWork,

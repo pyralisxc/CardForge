@@ -32,8 +32,7 @@ import type { WorkbenchBusinessIdentity } from '@/features/creator-workbench/cli
 import { TemplateTestOutput } from '@/features/creator-workbench/client/template-test-output';
 import { EMPTY_CONTRIBUTOR_ACCESS_SESSION_STATE } from '@/features/contributor-access/client';
 import { buildPipelineContentHealth, PipelineContentHealthPanel, type PipelineProgramView, type PipelineSubmission } from '@/features/pipeline/client';
-import { shouldOfferGoogleDriveReconciliation, useGoogleDriveWorkingSession } from '@/features/project/client/provider-google-drive';
-import { createGoogleDriveConnectHref } from '@/features/project/client/googleDriveConnect';
+import { useGoogleDriveWorkingSession } from '@/features/project/client/provider-google-drive';
 import { getProjectPersistenceScope, type ProjectPersistenceScope } from '@/features/project/client/persistence-workspace';
 import { ApiClientError, readApiError, readApiErrorMessage } from '@/infrastructure/http/clientResponses';
 
@@ -61,6 +60,9 @@ import { LibraryRevisionQueueControls } from './LibraryRevisionQueueControls';
 import { SharedPipelineTrashCollection } from './SharedPipelineTrashCollection';
 import { LibraryCollection } from './LibraryCollection';
 import { SetTrashDialog } from './SetTrashDialog';
+import { RenameSetDialog } from './RenameSetDialog';
+import { RemoveCardsDialog } from './RemoveCardsDialog';
+import { DriveSaveControls, getDriveSaveStatus } from './DriveSaveControls';
 import { StorageLocationsTool } from './StorageLocationsTool';
 import {
   LibraryDetailVisual,
@@ -254,6 +256,7 @@ export function UnifiedAccountLibrary({ persistenceScope, experience, businessId
     setLocationItem(item);
   };
   const [pendingDeleteItem, setPendingDeleteItem] = useState<AccountLibraryItem | null>(null);
+  const [renameItem, setRenameItem] = useState<AccountLibraryItem | null>(null);
   const surfaceRef = useRef<HTMLElement | null>(null);
   const collectionRef = useRef<HTMLElement | null>(null);
   const setWorkspaceRef = useRef<HTMLElement | null>(null);
@@ -469,6 +472,11 @@ export function UnifiedAccountLibrary({ persistenceScope, experience, businessId
     enabled: hasLinkedDrive && isSignedIn && experience.capabilities.canUseProjectFiles,
     renderThumbnail: createGoogleDriveProjectThumbnail,
   });
+  const driveSaveStatus = hasLinkedDrive ? getDriveSaveStatus(driveWorkingSession, {
+    canUseDrive: isSignedIn && experience.capabilities.canUseProjectFiles,
+    connectHint: projection.driveConnection?.displayName ?? null,
+    onKeptInBrowser: () => projection.refresh(),
+  }) : null;
   useEffect(() => {
     const id = selectedLocalSet?.id ?? null;
     const key = JSON.stringify([persistenceScope, id]);
@@ -761,6 +769,8 @@ export function UnifiedAccountLibrary({ persistenceScope, experience, businessId
     setEditingSubmission,
     setLocationItem: openItemLocations,
     setPendingDeleteItem,
+    renameSet: setRenameItem,
+    downloadSet: (setId) => downloadSelectedSet(setId),
   });
 
   const closeOrExecute: typeof executeAction = (action) => {
@@ -796,14 +806,7 @@ export function UnifiedAccountLibrary({ persistenceScope, experience, businessId
     </div>
     {hasLinkedDrive ? <section className="space-y-2 border-t pt-4" aria-label="Google Drive save">
       <p role="status" className="text-sm text-muted-foreground">{driveWorkingSession.state.message}</p>
-      <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="outline" disabled={!isSignedIn || !experience.capabilities.canUseProjectFiles || !['clean', 'dirty'].includes(driveWorkingSession.state.phase)} onClick={() => { void driveWorkingSession.saveNow(); }}>Save to Google Drive</Button>
-        {driveWorkingSession.state.needsReconnect ? <Button asChild variant="outline"><a href={createGoogleDriveConnectHref(driveWorkingSession.state.receipt?.accountId ? { account: driveWorkingSession.state.receipt.accountId } : { hint: projection.driveConnection?.displayName ?? null })}>Reconnect Google Drive</a></Button> : null}
-        {driveWorkingSession.state.phase === 'trashed' ? <Button type="button" variant="outline" onClick={() => { void driveWorkingSession.saveNewCopy(); }}>Save a new copy to Drive</Button> : null}
-        {driveWorkingSession.state.phase === 'trashed' ? <Button type="button" variant="outline" onClick={() => { void driveWorkingSession.keepInBrowser().then(() => projection.refresh()); }}>Keep in this browser only</Button> : null}
-        {driveWorkingSession.state.phase === 'recovery-required' ? <Button type="button" variant="outline" onClick={() => { void driveWorkingSession.repairLink(); }}>Repair link</Button> : null}
-        {shouldOfferGoogleDriveReconciliation(driveWorkingSession.state.phase) && !driveWorkingSession.state.needsReconnect ? <Button type="button" variant="outline" onClick={() => { void driveWorkingSession.reconcile(); }}>Check Drive</Button> : null}
-      </div>
+      {driveSaveStatus ? <div className="flex flex-wrap gap-2"><DriveSaveControls status={driveSaveStatus} density="panel" /></div> : null}
     </section> : null}
     {currentItem?.scope === 'personal' && currentItem.personal.references.localFolder && experience.capabilities.canUseProjectFiles ? <section className="pt-3" aria-label="Linked folder save"><LinkedFolderSave key={selectedLocalSet.id} setId={selectedLocalSet.id} onChanged={projection.refresh} /></section> : null}
     <SetTemplates key={`templates-${selectedLocalSet.id}`} presentation="contents" set={selectedLocalSet} cards={displayCards.filter((card) => (card.setId ?? cardSets[0]?.id) === selectedLocalSet.id)} templates={templates} onDesign={(id) => {
@@ -1208,25 +1211,21 @@ export function UnifiedAccountLibrary({ persistenceScope, experience, businessId
       ) : null}
     </div>
   </AccountZoneFrame>
-  <AlertDialog open={Boolean(pendingCardRemoval)} onOpenChange={(open) => { if (!open) setPendingCardRemoval(null); }}>
-    <AlertDialogContent onCloseAutoFocus={(event) => { if (removedCardFocusRef.current) { event.preventDefault(); removedCardFocusRef.current = false; cardsSectionRef.current?.focus(); } }}>
-      <AlertDialogHeader>
-        <AlertDialogTitle>Remove {pendingCardRemoval?.name ?? 'this card'} from the Set?</AlertDialogTitle>
-        <AlertDialogDescription>The card and its data will be removed from this local Set. Reusable Templates and other cards remain available.</AlertDialogDescription>
-      </AlertDialogHeader>
-      <AlertDialogFooter>
-        <AlertDialogCancel>Cancel</AlertDialogCancel>
-        <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={() => {
-          const pending = pendingCardRemoval;
-          if (!pending || cardEditContext.current.itemId !== pending.itemId || cardEditContext.current.scope !== pending.session.scope || !projectWorkspace.actions.removeCard(pending.session)) {
-            toast({ title: 'Card was not removed', description: 'The card, Template, Set or account changed. Refresh the Set and choose the card again.', variant: 'destructive' });
-            return;
-          }
-          removedCardFocusRef.current = true;
-        }}>Remove card</AlertDialogAction>
-      </AlertDialogFooter>
-    </AlertDialogContent>
-  </AlertDialog>
+  <RemoveCardsDialog
+    open={Boolean(pendingCardRemoval)}
+    count={1}
+    cardName={pendingCardRemoval?.name}
+    onOpenChange={(open) => { if (!open) setPendingCardRemoval(null); }}
+    onCloseAutoFocus={(event) => { if (removedCardFocusRef.current) { event.preventDefault(); removedCardFocusRef.current = false; cardsSectionRef.current?.focus(); } }}
+    onConfirm={() => {
+      const pending = pendingCardRemoval;
+      if (!pending || cardEditContext.current.itemId !== pending.itemId || cardEditContext.current.scope !== pending.session.scope || !projectWorkspace.actions.removeCard(pending.session)) {
+        toast({ title: 'Card was not removed', description: 'The card, Template, Set or account changed. Refresh the Set and choose the card again.', variant: 'destructive' });
+        return;
+      }
+      removedCardFocusRef.current = true;
+    }}
+  />
   <AlertDialog open={discardToolRequested} onOpenChange={setDiscardToolRequested}>
     <AlertDialogContent>
       <AlertDialogHeader>
@@ -1252,6 +1251,7 @@ export function UnifiedAccountLibrary({ persistenceScope, experience, businessId
     localFolderSupported={projection.localFolderSupported}
     onChanged={projection.refresh}
   />
+      {renameItem?.references.localSetId ? <RenameSetDialog key={renameItem.id} setName={renameItem.name} onClose={() => setRenameItem(null)} onRename={(name) => { if (projectWorkspace.actions.renameSet(renameItem.references.localSetId!, name)) projection.refresh(); }} /> : null}
       {pendingDeleteItem ? <SetTrashDialog item={pendingDeleteItem} canUseDrive={isSignedIn && experience.capabilities.canUseProjectFiles} canUseFolder={experience.capabilities.canUseProjectFiles} onClose={() => setPendingDeleteItem(null)} onCompleted={() => { closeDetail(); projection.refresh(); }} /> : null}
   </>;
 }

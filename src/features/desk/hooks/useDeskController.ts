@@ -23,18 +23,14 @@ import { createDeskReturnHref, normalizeStudioReturnTo, readSurfaceReturnContext
 import type { AccountExperienceProjection } from '@/features/account/client/experience';
 import { DEFAULT_EXPERIENCE_SETTINGS, type StudioAutosaveDelaySeconds } from '@/features/experience-settings/client';
 import { getEditorPreferences, useEditorPreferences } from '@/features/editor-preferences/client';
-import {
-  shouldOfferGoogleDriveReconciliation,
-  useGoogleDriveWorkingSession,
-  type GoogleDriveWorkingSessionPhase,
-} from '@/features/project/client/provider-google-drive';
+import { useGoogleDriveWorkingSession } from '@/features/project/client/provider-google-drive';
 import { prepareSelectedSet, useSpatialWorkspacePreferences, type PreparedSelectedSet } from '@/features/project/client/workspace';
 import { captureProjectWorkspaceReturnGuard, getProjectPersistenceScope, isProjectWorkspaceReturnCurrent, isProjectWorkspaceReturnGuardValid, type ProjectPersistenceScope } from '@/features/project/client/persistence-workspace';
 import { createPublishedSetCopy } from '@/features/project/client/published-sets';
 import { saveNewSetToDefaultLocation } from '@/features/project/client/defaultWorkLocation';
-import { createGoogleDriveConnectHref } from '@/features/project/client/googleDriveConnect';
 import { createGoogleDriveProjectThumbnail } from '@/features/card-generator/client';
-import { useWorkspaceUpdates } from '@/features/project/client/ui';
+import { useProjectDownload, useWorkspaceUpdates } from '@/features/project/client/ui';
+import { getDriveSaveStatus, useSavedViews, type SavedView } from '@/features/storage-management/client';
 import { applyAccountLibraryOrganizationOperation, applyAccountLibraryPrivateOrganization, useAccountLibraryProjection, type AccountLibraryItem, type AccountLibraryOrganizationOperation, type AccountLibrarySource } from '@/features/storage-management/client';
 
 import {
@@ -56,15 +52,8 @@ import { notifyGuideStep } from '@/features/guide/client';
 import { usePublishedSetStarters } from '@/features/project/client/new-set';
 import { useDeskProjectWorkspace } from './useDeskProjectWorkspace';
 import { deskMembershipKey } from '../model/deskMembership';
+import { isCardBackTemplate } from '@/domain/templates';
 
-const driveWorkingNeedsAttention = (phase: GoogleDriveWorkingSessionPhase) => (
-  phase === 'offline'
-  || phase === 'read-only'
-  || phase === 'remote-changed'
-  || phase === 'recovery-required'
-  || phase === 'trashed'
-  || phase === 'error'
-);
 
 interface DeskControllerOptions {
   protectedEditWorkId?: string | null;
@@ -81,6 +70,8 @@ interface DeskControllerOptions {
   accessStatus?: DeskAccountStatus;
   securityStatus?: DeskAccountStatus;
   onPublishedSetCreated?: (setId: string) => void;
+  /** Called after a Set file was really downloaded (the Guide follows it). */
+  onSetDownloaded?: () => void;
 }
 
 export function useDeskController({
@@ -95,6 +86,7 @@ export function useDeskController({
   initialFocusedArtifactId,
   initialTool = null,
   initialReturnContextKey,
+  onSetDownloaded,
   accessStatus,
   securityStatus,
   onPublishedSetCreated,
@@ -150,6 +142,27 @@ export function useDeskController({
   const zones = getVisibleEnvironmentZones(viewer).map((zone) => zone.id === 'library' && libraryOrigin ? { ...zone, href: libraryOrigin } : zone);
   const deskViewPreferences = useDeskViewPreferences(persistenceScope);
   const updateDeskView = deskViewPreferences.update;
+  // One saved-views list with the Library; the Desk lists the views about your own work.
+  const savedViews = useSavedViews(persistenceScope);
+  const deskSavedViews = useMemo(() => savedViews.views.filter((view) => view.scope === 'personal'), [savedViews.views]);
+  const saveDeskView = useCallback((name: string, query?: string) => {
+    const current = deskViewPreferences.preferences;
+    return savedViews.save({
+      name, scope: 'personal', sharedType: 'all', kinds: [], sort: 'recent',
+      sources: current.sources, types: current.types, tags: current.tags, tagMatch: current.tagMatch,
+      updatesOnly: Boolean(current.updatesOnly), deskViews: current.views,
+      ...(query !== undefined ? { query } : {}),
+    });
+  }, [deskViewPreferences.preferences, savedViews]);
+  const applyDeskView = useCallback((id: string): SavedView | null => {
+    const view = deskSavedViews.find((candidate) => candidate.id === id);
+    if (!view) return null;
+    updateDeskView((current) => ({
+      ...current, views: view.deskViews?.length ? view.deskViews : ['my-work'],
+      sources: view.sources, types: view.types, tags: view.tags, tagMatch: view.tagMatch, updatesOnly: view.updatesOnly,
+    }));
+    return view;
+  }, [deskSavedViews, updateDeskView]);
   const queryScope = useRef({ scope: persistenceScope, epoch: 0 });
   if (queryScope.current.scope !== persistenceScope) queryScope.current = { scope: persistenceScope, epoch: queryScope.current.epoch + 1 };
   const queryEpoch = queryScope.current.epoch;
@@ -415,33 +428,11 @@ export function useDeskController({
     enabled: Boolean(focusedLocalSetId),
     renderThumbnail: createGoogleDriveProjectThumbnail,
   });
-  const driveWorkingState = driveWorkingSession.state;
-  const workingLocationStatus = driveWorkingState.phase === 'unlinked' ? null : {
-    phase: driveWorkingState.phase,
-    message: driveWorkingState.message,
-    needsAttention: driveWorkingNeedsAttention(driveWorkingState.phase),
-    onSave: focusedItem?.references.driveFileId && isSignedIn && experience.capabilities.canUseProjectFiles
-      ? () => { void driveWorkingSession.saveNow(); }
-      : undefined,
-    canSave: driveWorkingState.phase === 'clean' || driveWorkingState.phase === 'dirty',
-    onRepair: driveWorkingState.phase === 'recovery-required'
-      ? () => { void driveWorkingSession.repairLink(); }
-      : undefined,
-    reconnectHref: driveWorkingState.needsReconnect
-      ? createGoogleDriveConnectHref(driveWorkingState.receipt?.accountId
-        ? { account: driveWorkingState.receipt.accountId }
-        : { hint: projection.driveConnection?.displayName ?? null })
-      : undefined,
-    onReconcile: shouldOfferGoogleDriveReconciliation(driveWorkingState.phase) && !driveWorkingState.needsReconnect
-      ? () => { void driveWorkingSession.reconcile(); }
-      : undefined,
-    onSaveNewCopy: driveWorkingState.phase === 'trashed'
-      ? () => { void driveWorkingSession.saveNewCopy(); }
-      : undefined,
-    onKeepInBrowser: driveWorkingState.phase === 'trashed'
-      ? () => { void driveWorkingSession.keepInBrowser().then(() => projection.refresh()); }
-      : undefined,
-  };
+  const workingLocationStatus = getDriveSaveStatus(driveWorkingSession, {
+    canUseDrive: Boolean(focusedItem?.references.driveFileId && isSignedIn && experience.capabilities.canUseProjectFiles),
+    connectHint: projection.driveConnection?.displayName ?? null,
+    onKeptInBrowser: () => projection.refresh(),
+  });
   useEffect(() => {
     if (remoteWorkspaceId && !remoteWorkspaceItem) setRemoteWorkspaceId(null);
   }, [remoteWorkspaceId, remoteWorkspaceItem]);
@@ -525,7 +516,7 @@ export function useDeskController({
   const focusedSetTemplatesReady = useMemo(() => {
     if (!focusedLocalSetId || !focusedSet) return false;
     const templateIds = new Set(templates.map((template) => template.id));
-    const backingIds = new Set(templates.filter((template) => template.templateUsage === 'back-preset').map((template) => template.id));
+    const backingIds = new Set(templates.filter(isCardBackTemplate).map((template) => template.id));
     return (focusedSet.templateIds ?? []).every((id) => templateIds.has(id))
       && storedCards.every((card) => {
         const belongsToSet = card.setId ? card.setId === focusedLocalSetId : cardSets[0]?.id === focusedLocalSetId;
@@ -1007,6 +998,13 @@ export function useDeskController({
     }
   }, [focusWorkContext, projection, toast]);
 
+  const downloadSet = useProjectDownload({
+    canUseProjectFiles: experience.capabilities.canUseProjectFiles,
+    setId: focusedLocalSetId,
+    toast,
+    onDownloaded: onSetDownloaded,
+  });
+
   const { actions, detail, actionError, runAction, runWorkAction } = useDeskActionRuntime({
     experience,
     focusedItem,
@@ -1024,6 +1022,7 @@ export function useDeskController({
       renameWork: (item) => {
         if (focusWork(item).kind !== 'cancelled') setRenaming(true);
       },
+      downloadSet,
       duplicateWork,
       deleteWork: setPendingDeleteWork,
       manageLocation: () => {
@@ -1134,6 +1133,9 @@ export function useDeskController({
     deskCamera,
     deskMarquee,
     deskViewPreferences,
+    deskSavedViews,
+    saveDeskView,
+    applyDeskView,
     detail,
     dirtyCloseRequested,
     dirtyCloseToDesk,
@@ -1194,6 +1196,7 @@ export function useDeskController({
     actionError,
     runAction,
     runWorkAction,
+    downloadSet,
     searchRef,
     selectedCard,
     selectedCardIndex,

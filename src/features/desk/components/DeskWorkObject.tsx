@@ -1,14 +1,14 @@
 "use client";
 
 import { useRef, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
-import { Copy, Info, MoreHorizontal, Pencil, Printer, RefreshCcw, Save, Trash2, UploadCloud, WandSparkles } from 'lucide-react';
+import { Info, MoreHorizontal, RefreshCcw } from 'lucide-react';
 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from '@/components/ui/context-menu';
 import { useArtifactFaces, useCaptureArtifactStackOrigins } from '@/features/card-rendering/client';
 import type { ActionDescriptor } from '@/features/app-shell/client/environment';
 import type { CardFace } from '@/domain/cards';
-import type { AccountLibraryItem } from '@/features/storage-management/client';
+import { SetActionMenuItems, type AccountLibraryItem } from '@/features/storage-management/client';
 
 import type { DeskPosition } from '../hooks/useDeskSpatialLayout';
 import { DESK_METADATA_SEPARATOR, getDeskWorkKeyboardIntent, getDeskWorkPresentationMeta, getWorkActions } from '../model/desk';
@@ -95,19 +95,35 @@ export function DeskWorkObject(props: DeskWorkObjectProps) {
     if (open && !props.selected) props.onSelect(props.item);
   };
 
+  const workActions = getWorkActions(props.item, true, props.canSubmit, props.canUseProjectFiles, props.isOwner)
+    .map((action) => (action.id === 'library.save-move' && !props.canUseProjectFiles
+      ? { ...action, label: `${action.label}${DESK_METADATA_SEPARATOR}Creator Pass` }
+      : action));
+  // The tile keeps its own open, lane and dialog handlers (the open transition and
+  // focused tools); every other shared action runs through the Desk runtime.
+  const runTileAction = (action: ActionDescriptor) => {
+    const setId = props.item.references.localSetId;
+    if (action.id === 'library.open' && setId) return openSet();
+    if (action.id === 'library.open' || action.id === 'library.continue') return props.onOpenLane(props.item, 'open');
+    if (action.id === 'library.generate') return props.onOpenLane(props.item, 'generate');
+    if (action.id === 'library.export') return props.onOpenLane(props.item, 'export');
+    if (action.id === 'library.save-move') return props.onOpenLocation(props.item);
+    if (action.id === 'library.send-pipeline' && setId) return props.onOpenPipeline(setId);
+    if (action.id === 'library.duplicate') return props.onDuplicate(props.item);
+    if (action.id === 'library.delete-copy' && setId) return props.onDelete(props.item);
+    props.onRunWorkAction?.(props.item, action);
+  };
+
   const renderMenuItems = (Item: typeof DropdownMenuItem, Separator: typeof DropdownMenuSeparator) => <>
     <div className="max-w-60 whitespace-normal break-words px-2 py-1.5 text-xs font-medium text-muted-foreground" role="presentation">{props.item.name}</div>
-    {props.item.references.localSetId
-      ? <Item className={menuItemClassName} onSelect={selectMenuAction(openSet)}><Pencil aria-hidden="true" />Open Set</Item>
-      : <Item className={menuItemClassName} onSelect={selectMenuAction(() => props.onOpenLane(props.item, 'open'))}><Pencil aria-hidden="true" />Open in Studio</Item>}
-    {props.item.references.localSetId ? <Item className={menuItemClassName} onSelect={selectMenuAction(() => props.onOpenLane(props.item, 'generate'))}><WandSparkles aria-hidden="true" />Generate cards</Item> : null}
-    <Item className={menuItemClassName} disabled={!props.canUseProjectFiles} onSelect={selectMenuAction(() => props.onOpenLocation(props.item))}><Save aria-hidden="true" />Save & move{props.canUseProjectFiles ? '' : `${DESK_METADATA_SEPARATOR}Creator Pass`}</Item>
-    {props.canSubmit && props.item.references.localSetId ? <Item className={menuItemClassName} onSelect={selectMenuAction(() => props.onOpenPipeline(props.item.references.localSetId!))}><UploadCloud aria-hidden="true" />Send to Pipeline</Item> : null}
-    {props.item.references.localSetId ? <Item className={menuItemClassName} onSelect={selectMenuAction(() => props.onDuplicate(props.item))}><Copy aria-hidden="true" />Duplicate</Item> : null}
-    {props.item.references.localSetId ? <Item className={menuItemClassName} onSelect={selectMenuAction(() => props.onOpenLane(props.item, 'export'))}><Printer aria-hidden="true" />Export</Item> : null}
-    <Item className={menuItemClassName} onSelect={selectMenuAction(() => props.onInspect(props.item))}><Info aria-hidden="true" />Details</Item>
-    {props.onRunWorkAction ? getWorkActions(props.item, true, props.canSubmit, props.canUseProjectFiles, props.isOwner).filter(action=>['library.view-source','library.manage-location','library.delete-copy','desk.review-manage','desk.review-updates'].includes(action.id)).map(action=><Item key={action.id} className={menuItemClassName} disabled={action.availability.kind !== 'available'} title={action.availability.kind === 'disabled' ? action.availability.reason : undefined} onSelect={selectMenuAction(()=>{ document.getElementById(`set-info-${props.item.id}`)?.focus({preventScroll:true}); props.onRunWorkAction?.(props.item,action); })}>{action.label}</Item>) : null}
-    {props.item.references.localSetId ? <><Separator /><Item className={`${menuItemClassName} text-destructive focus:text-destructive`} onSelect={selectMenuAction(() => props.onDelete(props.item))}><Trash2 aria-hidden="true" />Trash</Item></> : null}
+    <SetActionMenuItems
+      actions={workActions}
+      Item={Item}
+      Separator={Separator}
+      itemClassName={menuItemClassName}
+      onSelect={(action) => selectMenuAction(() => runTileAction(action))()}
+      beforeDestructive={<Item className={menuItemClassName} onSelect={selectMenuAction(() => props.onInspect(props.item))}><Info aria-hidden="true" />Details</Item>}
+    />
   </>;
 
   return <ContextMenu onOpenChange={selectMenuTarget}><article

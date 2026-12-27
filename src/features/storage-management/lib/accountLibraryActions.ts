@@ -21,6 +21,10 @@ export interface AccountLibraryActionCommands {
   continuePersonal: LibraryCommand;
   openPersonal: LibraryCommand;
   reviewUpdates: LibraryCommand;
+  generate: LibraryCommand;
+  exportSet: LibraryCommand;
+  download: LibraryCommand;
+  rename: LibraryCommand;
   sendPipeline: LibraryCommand;
   saveMove: LibraryCommand;
   duplicate: LibraryCommand;
@@ -44,6 +48,10 @@ const commandFor = (id: ActionDescriptor['id'], commands: AccountLibraryActionCo
     'library.continue': commands.continuePersonal,
     'library.open': commands.openPersonal,
     'library.review-updates': commands.reviewUpdates,
+    'library.generate': commands.generate,
+    'library.export': commands.exportSet,
+    'library.download': commands.download,
+    'library.rename': commands.rename,
     'library.send-pipeline': commands.sendPipeline,
     'library.save-move': commands.saveMove,
     'library.duplicate': commands.duplicate,

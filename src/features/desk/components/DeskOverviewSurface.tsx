@@ -17,7 +17,7 @@ import { SelectionFilterMenu } from '@/components/ui/selection-filter-menu';
 import { EnvironmentBoundaryNotice, type ActionDescriptor } from '@/features/app-shell/client/environment';
 import { CARD_SET_BUILT_IN_TYPES, type CardFace } from '@/domain/cards';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/ui/select';
-import type { AccountLibraryItem, AccountLibraryOrganizationOperation, AccountLibrarySource } from '@/features/storage-management/client';
+import type { AccountLibraryItem, AccountLibraryOrganizationOperation, AccountLibrarySource, SavedView } from '@/features/storage-management/client';
 import type { BoundaryFailureKind } from '@/shared/boundaryFailure';
 import { UpdateAttentionFilter } from '@/features/project/client/ui';
 
@@ -26,7 +26,7 @@ import type { DeskCamera } from '../hooks/useDeskCamera';
 import type { DeskPosition } from '../hooks/useDeskSpatialLayout';
 import { getDeskChromeScale, getDeskLabelScale } from '../model/deskLabelScale';
 import { getDeskSelectionLabel, type DeskOrganizationFacet, type DeskSourceFacet } from '../model/desk';
-import type { DeskSavedView, DeskTagMatch, DeskViewId } from '../hooks/useDeskViewPreferences';
+import type { DeskTagMatch, DeskViewId } from '../hooks/useDeskViewPreferences';
 import type { DeskWorldSize } from '../model/deskSpatialGeometry';
 import { DeskWorkObject } from './DeskWorkObject';
 import { useOverlayObstacle } from '@/shared/overlaySafeZones';
@@ -70,7 +70,7 @@ export interface DeskOverviewSurfaceProps {
   onUpdatesOnlyChange: (value: boolean) => void;
   activeDeskViews: DeskViewId[];
   availableDeskViews: DeskViewId[];
-  savedViews: DeskSavedView[];
+  savedViews: readonly Pick<SavedView, 'id' | 'name'>[];
   activeRestrictionsLabel: string;
   selectedWorkItems: AccountLibraryItem[];
   workGridRef: RefObject<HTMLDivElement | null>;

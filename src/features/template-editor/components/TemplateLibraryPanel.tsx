@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { CardPreview } from '@/features/card-rendering/client';
 import { CardWatermarkOverlay } from '@/features/card-rendering/client';
-import { getTemplateLibraryDescription, getTemplateLibraryLabel } from '@/domain/templates';
+import { getTemplateLibraryDescription, getTemplateLibraryLabel, splitCardBackTemplates } from '@/domain/templates';
 import { cn } from '@/shared/classNames';
 import { WorkspaceSection } from '@/features/template-editor/components/WorkspaceSection';
 import type { TCGCardTemplate, TemplateUsage } from '@/domain/templates';
@@ -95,7 +95,7 @@ export function TemplateLibraryPanel({
 }: TemplateLibraryPanelProps) {
   const [showAllTemplates, setShowAllTemplates] = useState(false);
   const [showAllCardBacks, setShowAllCardBacks] = useState(false);
-  const frontUserTemplates = userTemplates.filter((template) => template.templateUsage !== 'back-preset');
+  const frontUserTemplates = splitCardBackTemplates(userTemplates).fronts;
   const allListedTemplates = [...defaultTemplates, ...frontUserTemplates, ...backFaceTemplates];
   const shouldShowUnsavedCurrentTemplate = Boolean(
     currentTemplateId && !allListedTemplates.some((template) => template.id === currentTemplateId)

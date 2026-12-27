@@ -720,6 +720,20 @@ describe('app store helpers', () => {
     expect(useProjectStore.getState().activeCardSet).toBeNull();
   });
 
+  it('deletes a Set that shares a legacy Template and keeps that Template for the other Set', () => {
+    const shared = { id: 'shared', name: 'Legacy shared', templateSource: 'user' } as never;
+    useProjectStore.setState({
+      cardSets: [{ id: 'set-a', name: 'Alpha', templateIds: ['shared'] }, { id: 'set-b', name: 'Beta', templateIds: ['shared'] }],
+      activeCardSet: { id: 'set-a', name: 'Alpha', templateIds: ['shared'] },
+      storedCards: [],
+      userTemplates: [shared],
+    });
+
+    expect(useProjectStore.getState().deleteCardSet('set-a')).toBe(true);
+    expect(useProjectStore.getState().cardSets.map((set) => set.id)).toEqual(['set-b']);
+    expect(useProjectStore.getState().userTemplates.map((template) => template.id)).toEqual(['shared']);
+  });
+
   it('updates PDF options without resetting other authored output choices', () => {
     useProjectStore.getState().setPdfOptions({ duplexLayout: 'same-page' });
 

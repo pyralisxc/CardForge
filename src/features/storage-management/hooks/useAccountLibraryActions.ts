@@ -11,7 +11,7 @@ import {
   type ActionOperationResult,
 } from '@/features/app-shell/client/environment';
 import { createDeskReturnHref } from '@/features/app-shell/client/navigation';
-import { createSendToPipelineActionDescriptor, type PipelineSubmission } from '@/features/pipeline/client';
+import type { PipelineSubmission } from '@/features/pipeline/client';
 import { createPublishedSetCopy } from '@/features/project/client/published-sets';
 import { useProjectLibraryWorkspace } from '@/features/project/client/libraryWorkspace';
 import { prepareSelectedSet } from '@/features/project/client/workspace';
@@ -63,6 +63,9 @@ interface UseAccountLibraryActionsOptions {
   setEditingSubmission: Dispatch<SetStateAction<PipelineSubmission | null>>;
   setLocationItem: (item: AccountLibraryItem) => void;
   setPendingDeleteItem: Dispatch<SetStateAction<AccountLibraryItem | null>>;
+  /** Opens the Library's rename dialog for a local Set. */
+  renameSet: (item: AccountLibraryItem) => void;
+  downloadSet: (setId: string) => Promise<void>;
 }
 
 export function useAccountLibraryActions({
@@ -89,6 +92,8 @@ export function useAccountLibraryActions({
   setEditingSubmission,
   setLocationItem,
   setPendingDeleteItem,
+  renameSet,
+  downloadSet,
 }: UseAccountLibraryActionsOptions) {
   const { toast } = useToast();
   const mounted = useRef(false);
@@ -111,15 +116,12 @@ export function useAccountLibraryActions({
     installTemplate,
   } = projectWorkspace.actions;
 
-  const personalActions = (item: AccountLibraryItem): ActionDescriptor[] => [
-    ...getAccountLibraryEnvironmentActions(item, {
-      disabledReason: projection.busyItemId !== null ? 'Finish the current Library action first.' : undefined,
-      canUseProjectFiles: experience.capabilities.canUseProjectFiles,
-    }),
-    ...(experience.contributor.canSubmit && item.references.localSetId ? [createSendToPipelineActionDescriptor({
-      id: 'library.send-pipeline', objectKind: 'set', sources: ['browser-local'],
-    })] : []),
-  ];
+  const personalActions = (item: AccountLibraryItem): ActionDescriptor[] => getAccountLibraryEnvironmentActions(item, {
+    place: 'library',
+    disabledReason: projection.busyItemId !== null ? 'Finish the current Library action first.' : undefined,
+    canUseProjectFiles: experience.capabilities.canUseProjectFiles,
+    canContribute: experience.contributor.canSubmit,
+  });
 
   const openDesignTool = (templateId: string, focusReturnId: string, submissionId?: string) => {
     setDesignSource?.(submissionId ? { localTemplateId: templateId, submissionId } : null);
@@ -156,6 +158,15 @@ export function useAccountLibraryActions({
     const returnTo = createCompatibilityReturnTo();
     const captured = openContext.current;
     return { kind: 'navigation', href: await projection.openItem(item, returnTo, () => mounted.current && openContext.current === captured) };
+  };
+
+  /** Generate and Export open in Studio beside the Set on the Desk, as Output already does from the Library. */
+  const openSetStudioTool = (item: AccountLibraryItem, tool: 'generate' | 'output'): ActionOperationResult => {
+    if (!item.references.localSetId) throw new Error('Open this work on the device first.');
+    const prepared = prepareSelectedSet({ ...item, references: { ...item.references, localSetId: item.references.localSetId } });
+    const href = `${createDeskReturnHref(`set:${prepared.setId}`, null, createCompatibilityReturnTo())}&tool=${tool}`;
+    projection.router.push(href);
+    return { kind: 'tool-opened', toolId: tool };
   };
 
   const duplicatePersonalItem = (item: AccountLibraryItem) => {
@@ -267,6 +278,15 @@ export function useAccountLibraryActions({
         return { kind: 'tool-opened', toolId: 'pipeline' };
       },
       saveMove: () => { setLocationItem(requirePersonal()); return { kind: 'tool-opened', toolId: 'locations' }; },
+      generate: () => openSetStudioTool(requirePersonal(), 'generate'),
+      exportSet: () => openSetStudioTool(requirePersonal(), 'output'),
+      download: async () => {
+        const setId = requirePersonal().references.localSetId;
+        if (!setId) throw new Error('Open this Set on the device before downloading it.');
+        await downloadSet(setId);
+        return { kind: 'download', fileName: setId };
+      },
+      rename: () => { renameSet(requirePersonal()); return { kind: 'tool-opened', toolId: 'rename-set' }; },
       duplicate: () => duplicatePersonalItem(requirePersonal()),
       deleteCopy: () => { setPendingDeleteItem(requirePersonal()); return { kind: 'tool-opened', toolId: 'delete-copy-confirmation' }; },
       viewSource: () => {
