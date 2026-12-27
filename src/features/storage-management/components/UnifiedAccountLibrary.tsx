@@ -842,7 +842,8 @@ export function UnifiedAccountLibrary({ persistenceScope, experience, businessId
   const scopeDefinition = scopeDefinitions.find((definition) => definition.id === activeScope)!;
   const personalSavedViews = projection.savedViews.filter((view) => view.scope === 'personal');
   // A view reads as open while My work's filters are exactly the view's.
-  const activeSavedViewId = personalSavedViews.find((view) => isSavedViewApplied(view, {
+  // A view with no filters at all is plain My work, so it never reads as the open one.
+  const activeSavedViewId = personalSavedViews.find((view) => (Boolean(view.query) || view.kinds.length > 0 || Boolean(view.deskViews?.length) || view.sources.length > 0 || view.types.length > 0 || view.tags.length > 0 || view.updatesOnly) && isSavedViewApplied(view, {
     query: projection.query, kinds: projection.kindFilters, sources: projection.sourceFilters, types: projection.typeFilters,
     tags: projection.tagFilters, tagMatch: projection.tagMatch, updatesOnly: projection.updatesOnly,
   }))?.id ?? null;
@@ -986,6 +987,7 @@ export function UnifiedAccountLibrary({ persistenceScope, experience, businessId
             onOpen={(view) => { if (activeScope !== 'personal') chooseScope('personal'); projection.applySavedView(view); }}
             onRename={projection.renameSavedView}
             onRemove={projection.removeSavedView}
+            onRestore={projection.restoreSavedView}
             onTagView={async (tag) => { const saved = await projection.saveTagView(tag); if (saved) { if (activeScope !== 'personal') chooseScope('personal'); projection.applySavedView({ id: '', name: tag, scope: 'personal', sharedType: 'all', kinds: [], sources: [], types: [], tags: [tag], tagMatch: 'any', sort: 'recent', updatesOnly: false }); } return saved; }}
           /> : null}</Fragment>)}
       </nav> : null}

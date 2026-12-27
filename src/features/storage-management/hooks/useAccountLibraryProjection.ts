@@ -42,7 +42,7 @@ import {
 import { matchesMyWorkFilter, type MyWorkFilter } from '../model/myWorkFilter';
 import { useLibrarySavedViews, type LibraryViewState } from './useLibrarySavedViews';
 import { useSavedViews } from './useSavedViews';
-import { deskViewKinds, type SavedView } from '../model/savedViews';
+import { deskViewKinds, uniqueSavedViewName, type SavedView } from '../model/savedViews';
 
 interface StudioDocumentSummary {
   id: string;
@@ -288,9 +288,9 @@ export function useAccountLibraryProjection({
     }
     setSort(view.sort);
   };
-  /** Makes a view from one tag in one step, like a Gmail label. */
+  /** Makes a view from one tag in one step, like a Gmail label. It never takes the name of a view you already have. */
   const saveTagView = (tag: string) => savedViews.save({
-    name: tag, scope: 'personal', sharedType: 'all', kinds: [], sources: [], types: [], tags: [tag], tagMatch: 'any', sort: 'recent', updatesOnly: false,
+    name: uniqueSavedViewName(savedViews.views, tag), scope: 'personal', sharedType: 'all', kinds: [], sources: [], types: [], tags: [tag], tagMatch: 'any', sort: 'recent', updatesOnly: false,
   });
   const resetView = () => {
     viewInteracted.current = true;
@@ -709,11 +709,12 @@ export function useAccountLibraryProjection({
     assertCurrent();
     if (prepared.driveBinding) recordDriveWorkBinding(prepared.driveBinding);
     activateSet(prepared.setId);
+    recordRecentlyOpened(`set:${prepared.setId}`);
     // Existing local work is already represented by the workspace store.
     // A cold provider/folder import can add sources that still need a refresh.
     if (!item.references.localSetId) void refreshLibrarySources();
     return prepared.setId;
-  }, [activateSet, recordDriveWorkBinding, refreshLibrarySources]);
+  }, [activateSet, recordDriveWorkBinding, recordRecentlyOpened, refreshLibrarySources]);
 
   const prepareSetInLibrary = useCallback(async (item: AccountLibraryItem, isCurrent: () => boolean): Promise<string> => {
     setBusyItemId(item.id);
@@ -733,7 +734,6 @@ export function useAccountLibraryProjection({
       }
       if (item.kind === 'set' && (item.references.localSetId || item.references.localFolderWorkId || item.references.driveFileId)) {
         const setId = await prepareSet(item, isCurrent);
-        recordRecentlyOpened(`set:${setId}`);
         return navigate(createDeskReturnHref(`set:${setId}`));
       }
       if (item.references.localTemplateId) {
@@ -751,7 +751,7 @@ export function useAccountLibraryProjection({
     } finally {
       setBusyItemId(null);
     }
-  }, [openTemplateDesign, prepareSet, recordRecentlyOpened, router]);
+  }, [openTemplateDesign, prepareSet, router]);
 
   return {
     items,
@@ -780,6 +780,8 @@ export function useAccountLibraryProjection({
     saveView,
     saveTagView,
     renameSavedView: savedViews.rename,
+    restoreSavedView: savedViews.restore,
+    recordRecentlyOpened,
     removeSavedView: savedViews.remove,
     applySavedView,
     resetView,

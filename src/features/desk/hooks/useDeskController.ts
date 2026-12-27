@@ -788,6 +788,7 @@ export function useDeskController({
         ensureCurrent();
         ensureCurrent();
         setActiveCardSetId(prepared.setId);
+        projection.recordRecentlyOpened(`set:${prepared.setId}`);
         projection.refresh();
         focusWorkContext(`set:${prepared.setId}`, prepared.setId);
         return { kind: 'navigation', href: createDeskReturnHref(`set:${prepared.setId}`) };
@@ -815,6 +816,7 @@ export function useDeskController({
         setInteractionSession((current) => selectCreatorDeskSets(current, [item.id], item.id));
       }
       setActiveCardSetId(prepared.setId);
+      projection.recordRecentlyOpened(`set:${prepared.setId}`);
       focusWorkContext(item.id, prepared.setId);
       return { kind: 'navigation', href: createDeskReturnHref(item.id) };
     }

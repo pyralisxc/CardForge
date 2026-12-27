@@ -153,14 +153,24 @@ const sameFilter = (left: SavedView, right: SavedView) => JSON.stringify({ ...le
  * view with a different filter is kept as "<name> (this browser)".
  * Returns 'limit' instead of trimming when the result would be too long.
  */
-export const importSavedViews = (existing: readonly SavedView[], incoming: readonly SavedView[]): SavedView[] | 'limit' => {
+/** True when this view is already in the list, by id or as the same named filter. */
+export const isSavedViewCarried = (list: readonly SavedView[], view: SavedView): boolean => list.some((current) => (
+  current.id === view.id || (current.scope === view.scope && sameName(current.name, view.name) && sameFilter(current, view))
+));
+
+/**
+ * Adds another list's views without dropping any already here. Adds as many as
+ * fit; the caller keeps its own copy of any that did not, so nothing is lost.
+ */
+export const importSavedViews = (existing: readonly SavedView[], incoming: readonly SavedView[]): SavedView[] => {
   const merged = [...existing];
   for (const view of incoming) {
-    if (merged.some((current) => current.id === view.id || (current.scope === view.scope && sameName(current.name, view.name) && sameFilter(current, view)))) continue;
+    if (merged.length >= SAVED_VIEWS_MAX) break;
+    if (isSavedViewCarried(merged, view)) continue;
     const clash = merged.some((current) => current.scope === view.scope && sameName(current.name, view.name));
     merged.push(clash ? { ...view, name: `${view.name} (this browser)`.slice(0, SAVED_VIEW_NAME_MAX) } : view);
   }
-  return merged.length > SAVED_VIEWS_MAX ? 'limit' : merged;
+  return merged;
 };
 
 export type SavedViewsOperation =
@@ -179,7 +189,7 @@ export const readSavedViewsOperation = (value: unknown): SavedViewsOperation | n
     case 'rename': return typeof item.id === 'string' && typeof item.name === 'string' ? { kind: 'rename', id: item.id, name: item.name } : null;
     case 'remove': return typeof item.id === 'string' ? { kind: 'remove', id: item.id } : null;
     case 'import': {
-      if (!Array.isArray(item.views) || item.views.length > SAVED_VIEWS_MAX) return null;
+      if (!Array.isArray(item.views) || item.views.length > SAVED_VIEWS_MAX * 2) return null;
       const views = item.views.map((entry) => normalizeSavedView(entry, ''));
       return views.every((view): view is SavedView => Boolean(view?.id)) ? { kind: 'import', views } : null;
     }
@@ -226,4 +236,14 @@ export const isSavedViewApplied = (view: SavedView, current: {
   return (view.query ?? '') === current.query && same(kinds, current.kinds) && same(view.sources, current.sources)
     && same(view.types, current.types) && same(view.tags, current.tags) && (view.tags.length < 2 || view.tagMatch === current.tagMatch)
     && view.updatesOnly === current.updatesOnly;
+};
+
+/** A name no view already uses: the name itself, then "Name 2", "Name 3" and so on. */
+export const uniqueSavedViewName = (views: readonly SavedView[], name: string): string => {
+  const base = cleanSavedViewName(name) ?? 'View';
+  if (!views.some((view) => sameName(view.name, base))) return base;
+  for (let index = 2; ; index += 1) {
+    const candidate = `${base} ${index}`.slice(0, SAVED_VIEW_NAME_MAX);
+    if (!views.some((view) => sameName(view.name, candidate))) return candidate;
+  }
 };

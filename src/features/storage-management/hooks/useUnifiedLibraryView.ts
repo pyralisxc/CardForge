@@ -178,7 +178,7 @@ export function useUnifiedLibraryView({
   const itemMap = useMemo(() => new Map([...personalItems, ...publishedItems, ...pipelineItems].map((item) => [item.id, item])), [personalItems, pipelineItems, publishedItems]);
   const activeFailure = revisionPage ? revisionPage.failure : activeScope === 'campaigns' || activeScope === 'trash'
     ? null
-    : isOwnedWorkScope(activeScope)
+    : isOwnedWorkScope(activeScope) || activeScope === 'recent'
       ? projection.failures[0] ?? null
       : activeScope === 'pipeline' && pipelineAccess
         ? shared.pipelineFailure ?? shared.catalogFailure

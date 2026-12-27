@@ -8,6 +8,7 @@ import type { ProjectPersistenceScope } from '@/features/project/client/persiste
 import {
   applySavedViewsOperation,
   cleanSavedViewName,
+  isSavedViewCarried,
   mergeLegacySavedViews,
   readSavedViewsDocument,
   type SavedView,
@@ -81,33 +82,24 @@ const sendAccountOperation = async (ownerId: string, operation: SavedViewsOperat
 );
 
 /**
- * Carries this browser's lists into the account the first time it signs in here.
- * The account-scope list is marked as carried (in this browser) only after the
- * account confirms the write; the guest list follows the guest work into this
- * account and is cleared only when it has not changed since it was read.
- * Nothing is trimmed: a list that would go over the limit stays where it is.
+ * Carries this browser's lists (this account's own and the guest list) into the
+ * account. Each list is marked as carried, in this browser, only once the
+ * account holds every view in it. The browser lists themselves are never
+ * cleared or trimmed, so signing out or running out of room loses nothing; a
+ * list that did not fully fit is tried again next time.
  */
 export const carryBrowserSavedViews = async (scope: ProjectPersistenceScope, ownerId: string): Promise<{ limit: boolean }> => {
   let limit = false;
-  const carried = await readProjectPreferenceSafely<unknown>(`${CARRIED_KEY}:${scope}`);
-  if (carried.kind === 'missing' || (carried.kind === 'available' && carried.value !== ownerId)) {
-    const browser = await loadBrowserSavedViews(scope);
-    if (browser) {
-      const result = browser.views.length ? await sendAccountOperation(ownerId, { kind: 'import', views: browser.views }) : { ok: true as const, views: [] };
-      if (result.ok) await updateProjectPreference<unknown>(`${CARRIED_KEY}:${scope}`, () => ownerId);
-      else if (result.limit) limit = true;
-    }
-  }
-  const guest = await loadBrowserSavedViews('guest');
-  if (guest?.views.length) {
-    const result = await sendAccountOperation(ownerId, { kind: 'import', views: guest.views });
-    if (result.ok) {
-      const read = JSON.stringify(guest.views);
-      await updateProjectPreference<unknown>(`${SAVED_VIEWS_KEY}:guest`, (existing) => {
-        const document = readSavedViewsDocument(existing);
-        return document && JSON.stringify(document.views) === read ? { version: 1, views: [] } satisfies SavedViewsDocument : existing;
-      });
-    } else if (result.limit) limit = true;
+  for (const source of scope === 'guest' ? ['guest' as const] : [scope, 'guest' as const]) {
+    const markerKey = `${CARRIED_KEY}:${source}`;
+    const carried = await readProjectPreferenceSafely<unknown>(markerKey);
+    if (carried.kind === 'unavailable' || (carried.kind === 'available' && carried.value === ownerId)) continue;
+    const browser = await loadBrowserSavedViews(source);
+    if (!browser) continue;
+    const result = browser.views.length ? await sendAccountOperation(ownerId, { kind: 'import', views: browser.views }) : { ok: true as const, views: [] };
+    if (!result.ok) { if (result.limit) limit = true; continue; }
+    if (browser.views.every((view) => isSavedViewCarried(result.views, view))) await updateProjectPreference<unknown>(markerKey, () => ownerId);
+    else limit = true;
   }
   return { limit };
 };
@@ -130,11 +122,14 @@ export function useSavedViews(scope: ProjectPersistenceScope, enabled = true) {
   const [unavailable, setUnavailable] = useState(false);
   const [limitReached, setLimitReached] = useState(false);
   const [refreshEpoch, setRefreshEpoch] = useState(0);
+  const loadedToken = useRef<string | null>(null);
+  // A tag renamed before the list has loaded is applied as soon as it loads, so no view is left on the old name.
+  const pendingTagRenames = useRef<{ token: string; from: string; to: string }[]>([]);
 
   useEffect(() => {
     let cancelled = false;
     setUnavailable(false);
-    if (!enabled) { setReadyKey(null); setViews([]); return () => { cancelled = true; }; }
+    if (!enabled) { setReadyKey(null); setViews([]); loadedToken.current = null; return () => { cancelled = true; }; }
     const load = async (): Promise<SavedView[] | null> => {
       if (!ownerId) return (await loadBrowserSavedViews(scope))?.views ?? null;
       const first = await fetchAccountViews(ownerId);
@@ -144,12 +139,15 @@ export function useSavedViews(scope: ProjectPersistenceScope, enabled = true) {
       const latest = await fetchAccountViews(ownerId);
       return latest.ok ? latest.views : first.views;
     };
+    // A refresh that fails after a good load keeps the list already shown.
+    const fail = () => { if (cancelled || loadedToken.current === token) return; setUnavailable(true); setReadyKey(null); setViews([]); };
     void load().then((loaded) => {
       if (cancelled) return;
-      if (!loaded) { setUnavailable(true); setReadyKey(null); setViews([]); return; }
+      if (!loaded) { fail(); return; }
+      loadedToken.current = token;
       setViews(loaded);
       setReadyKey(token);
-    }).catch(() => { if (!cancelled) { setUnavailable(true); setReadyKey(null); setViews([]); } });
+    }).catch(fail);
     return () => { cancelled = true; };
   }, [enabled, ownerId, refreshEpoch, scope, token]);
 
@@ -201,9 +199,19 @@ export function useSavedViews(scope: ProjectPersistenceScope, enabled = true) {
   }, [change]);
   const remove = useCallback((id: string) => change({ kind: 'remove', id }), [change]);
   const rename = useCallback((id: string, name: string) => change({ kind: 'rename', id, name }), [change]);
-  const renameTag = useCallback((from: string, to: string) => change({ kind: 'rename-tag', from, to }), [change]);
+  const restore = useCallback((view: SavedView) => change({ kind: 'add', view }), [change]);
+  const renameTag = useCallback(async (from: string, to: string) => {
+    if (!ready) { pendingTagRenames.current.push({ token, from, to }); return true; }
+    return change({ kind: 'rename-tag', from, to });
+  }, [change, ready, token]);
+  useEffect(() => {
+    if (!ready) return;
+    const pending = pendingTagRenames.current.filter((entry) => entry.token === token);
+    pendingTagRenames.current = [];
+    void pending.reduce<Promise<unknown>>((previous, entry) => previous.then(() => change({ kind: 'rename-tag', from: entry.from, to: entry.to })), Promise.resolve());
+  }, [change, ready, token]);
 
   return useMemo(() => ({
-    views: ready ? views : [], ready, unavailable, limitReached, save, remove, rename, renameTag,
-  }), [limitReached, ready, remove, rename, renameTag, save, unavailable, views]);
+    views: ready ? views : [], ready, unavailable, limitReached, save, remove, restore, rename, renameTag,
+  }), [limitReached, ready, remove, rename, renameTag, restore, save, unavailable, views]);
 }

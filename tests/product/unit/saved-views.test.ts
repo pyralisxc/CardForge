@@ -63,12 +63,13 @@ describe('saved views follow the account', () => {
     const account = [view({ id: 'a', name: 'Fantasy', tags: ['fantasy'] })];
     const browser = [view({ id: 'a', name: 'Fantasy', tags: ['fantasy'] }), view({ id: 'b', name: 'Fantasy', tags: ['other'] }), view({ id: 'c', name: 'Playtest' })];
     const merged = importSavedViews(account, browser);
-    expect(merged === 'limit' ? merged : merged.map((entry) => [entry.id, entry.name])).toEqual([['a', 'Fantasy'], ['b', 'Fantasy (this browser)'], ['c', 'Playtest']]);
+    expect(merged.map((entry) => [entry.id, entry.name])).toEqual([['a', 'Fantasy'], ['b', 'Fantasy (this browser)'], ['c', 'Playtest']]);
   });
 
   it('refuses a carry-over past the cap instead of trimming', () => {
     const full = Array.from({ length: SAVED_VIEWS_MAX }, (_, index) => view({ id: `v${index}`, name: `View ${index}` }));
-    expect(importSavedViews(full, [view({ id: 'extra', name: 'Extra' })])).toBe('limit');
+    // The account takes what fits and the browser keeps its own copy of the rest.
+    expect(importSavedViews(full, [view({ id: 'extra', name: 'Extra' })])).toHaveLength(SAVED_VIEWS_MAX);
     expect(applySavedViewsOperation(full, { kind: 'add', view: view({ id: 'extra', name: 'Extra' }) })).toBe('limit');
   });
 
