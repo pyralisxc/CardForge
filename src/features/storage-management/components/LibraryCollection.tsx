@@ -118,6 +118,12 @@ const provenanceFor = (item: LibraryViewItem): string | null => {
     ? `from CardForge · revision ${item.published.revision}` : null;
 };
 
+/** A chosen filter stays visible (at 0) after its last item loses it, so it can be seen and cleared. */
+function withChosenFacets(facets: readonly { id: string; label: string; count: number }[], chosen: readonly string[]) {
+  const known = new Set(facets.map((facet) => facet.id));
+  return [...facets, ...chosen.filter((id) => !known.has(id)).map((id) => ({ id, label: id, count: 0 }))];
+}
+
 export function LibraryCollection({
   activeFailure, activeLoading, activeScope, onCampaignDirtyChange, onCampaignCloseBlockedChange, campaignNotice, campaignTargetId, canReview, canSubmit, cardsFor, density,
   heartMetrics, voteMetrics, heartBlocked, heartMetricsFailed, heartMetricsLoading, heartingId, isSignedIn, isSelfVoteBlocked, onDensityChange, onOpenContribution, onSelect, onOpenDetail, onInspect, onPersonalAction,
@@ -176,8 +182,8 @@ export function LibraryCollection({
         {ownedWork ? <>
           <MultiSelectionFilterMenu allLabel="All sources" ariaLabel="Filter Library by source" compactLabel="Source" className={styles.filterSelect} values={projection.sourceFilters} onChange={projection.setSourceFilters} options={LIBRARY_SOURCES.map((source) => ({ value: source, label: `${getAccountLibrarySourceLabel(source)} · ${projection.sourceCounts.get(source) ?? 0}` }))} />
           {activeScope === 'personal' ? <MultiSelectionFilterMenu allLabel="All object kinds" ariaLabel="Filter Library by object kind" compactLabel="Kind" className={styles.filterSelect} values={projection.kindFilters} onChange={projection.setKindFilters} options={ACCOUNT_LIBRARY_KINDS.filter((kind) => kind !== 'asset').map((kind) => ({ value: kind, label: accountLibraryKindLabels[kind] }))} /> : null}
-          {projection.typeFacets.length ? <MultiSelectionFilterMenu allLabel="All Set types" ariaLabel="Filter Library by descriptive type" compactLabel="Type" className={styles.filterSelect} values={projection.typeFilters} onChange={projection.setTypeFilters} options={projection.typeFacets.map((type) => ({ value: type.id, label: `${type.label} · ${type.count}` }))} /> : null}
-          {projection.tagFacets.length ? <MultiSelectionFilterMenu allLabel="All tags" ariaLabel="Filter Library by tag" compactLabel="Tags" className={styles.filterSelect} values={projection.tagFilters} onChange={projection.setTagFilters} options={projection.tagFacets.map((tag) => ({ value: tag.id, label: `${tag.label} · ${tag.count}` }))} /> : null}
+          {projection.typeFacets.length || projection.typeFilters.length ? <MultiSelectionFilterMenu allLabel="All Set types" ariaLabel="Filter Library by descriptive type" compactLabel="Type" className={styles.filterSelect} values={projection.typeFilters} onChange={projection.setTypeFilters} options={withChosenFacets(projection.typeFacets, projection.typeFilters).map((type) => ({ value: type.id, label: `${type.label} · ${type.count}` }))} /> : null}
+          {projection.tagFacets.length || projection.tagFilters.length ? <MultiSelectionFilterMenu allLabel="All tags" ariaLabel="Filter Library by tag" compactLabel="Tags" className={styles.filterSelect} values={projection.tagFilters} onChange={projection.setTagFilters} options={withChosenFacets(projection.tagFacets, projection.tagFilters).map((tag) => ({ value: tag.id, label: `${tag.label} · ${tag.count}` }))} /> : null}
           {projection.tagFilters.length > 1 ? <SelectionFilterMenu allLabel="Any tag" ariaLabel="Choose Library tag matching" compactLabel="Tags" className={styles.filterSelect} value={projection.tagMatch} onChange={(value) => projection.setTagMatch(value === 'all' ? 'all' : 'any')} options={[{ value: 'any', label: 'Any tag' }, { value: 'all', label: 'All tags' }]} /> : null}
         </> : serverFiltered ? null : <SelectionFilterMenu allLabel={activeScope === 'pipeline' ? 'All work' : 'All types'} ariaLabel={activeScope === 'pipeline' ? 'Filter Pipeline' : 'Filter by type'} className={styles.filterSelect} value={sharedType} onChange={onSharedTypeChange} options={sharedTypes.map((value) => ({ value, label: value }))} />}
         {activeScope === 'personal' ? <div className={styles.updatesFilter}><UpdateAttentionFilter active={projection.updatesOnly} onChange={projection.setUpdatesOnly} /></div> : null}
