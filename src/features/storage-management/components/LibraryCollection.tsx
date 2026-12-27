@@ -16,7 +16,7 @@ import { SelectionFilterMenu } from '@/components/ui/selection-filter-menu';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/ui/select';
 import type { CardFace } from '@/domain/cards';
 import { hasCardBacking, type DisplayCard } from '@/domain/rendering';
-import type { TCGCardTemplate } from '@/domain/templates';
+import { getTemplateProvenanceLine, type TCGCardTemplate } from '@/domain/templates';
 import { isContributorPipelineVoteable, type PipelineSubmission } from '@/features/pipeline/client';
 import { PipelineHeartButton } from '@/features/pipeline/client/engagement';
 import type { BoundaryFailureKind } from '@/shared/boundaryFailure';
@@ -107,6 +107,14 @@ interface LibraryCollectionProps {
   isVoteBlocked: (submissionId: string) => boolean;
   onSharedTypeChange: (type: string) => void;
 }
+
+/** "from <creator> · revision N" for shared work, only when both are known. */
+const provenanceFor = (item: LibraryViewItem): string | null => {
+  if (item.scope !== 'published') return null;
+  if (item.published.template) return getTemplateProvenanceLine(item.published.template);
+  return item.published.kind === 'set' && item.sourceLabel === 'CardForge' && typeof item.published.revision === 'number' && item.published.revision >= 1
+    ? `from CardForge · revision ${item.published.revision}` : null;
+};
 
 export function LibraryCollection({
   activeFailure, activeLoading, activeScope, onCampaignDirtyChange, onCampaignCloseBlockedChange, campaignNotice, campaignTargetId, canReview, canSubmit, cardsFor, density,
@@ -234,7 +242,7 @@ export function LibraryCollection({
           const face = faces[item.id] ?? 'front';
           const canFlip = cards.some(hasCardBacking);
           return <article key={item.id} className={styles.objectTile} data-selected={selection.objectId === item.id}>
-            <button id={`library-object-${item.id}`} type="button" className={styles.objectButton} aria-pressed={selection.objectId === item.id} onClick={() => onSelect(item)} onDoubleClick={() => onOpenDetail(item)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); if (selection.objectId === item.id) onOpenDetail(item); else onSelect(item); } }}><span className={styles.visualSlot} data-card-face={face}><LibraryVisual item={item} cards={cards} template={templateFor(item)} face={face} /></span><span className={styles.objectCopy}><span className={styles.objectTopline}><small>{item.kindLabel}</small>{sharedCollectionLabel ? null : <small>{item.statusLabel}</small>}</span><strong>{item.name}</strong>{item.scope === 'personal' && item.personal.kind === 'template' ? <small className={styles.objectOwnership}>{item.personal.details.join(' · ')}</small> : null}{serverFiltered && displayedRevision ? <span>{getPipelineRevisionLabel(displayedRevision)}{pipelineItem?.pipeline.catalogPublication ? ' · Current publication' : ''}</span> : null}{item.scope === 'personal' && item.personal.kind === 'set' ? <span className={styles.locationBadges}>{item.personal.locations.map((location) => <span key={location.source} className={styles.locationBadge}>{getLocationBadgeLabel(location)}</span>)}</span> : <span>{item.sourceLabel}</span>}<p>{item.summary}</p></span></button>
+            <button id={`library-object-${item.id}`} type="button" className={styles.objectButton} aria-pressed={selection.objectId === item.id} onClick={() => onSelect(item)} onDoubleClick={() => onOpenDetail(item)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); if (selection.objectId === item.id) onOpenDetail(item); else onSelect(item); } }}><span className={styles.visualSlot} data-card-face={face}><LibraryVisual item={item} cards={cards} template={templateFor(item)} face={face} /></span><span className={styles.objectCopy}><span className={styles.objectTopline}><small>{item.kindLabel}</small>{sharedCollectionLabel ? null : <small>{item.statusLabel}</small>}</span><strong>{item.name}</strong>{item.scope === 'personal' && item.personal.kind === 'template' ? <small className={styles.objectOwnership}>{item.personal.details.join(' · ')}</small> : null}{provenanceFor(item) ? <small className={styles.objectOwnership}>{provenanceFor(item)}</small> : null}{serverFiltered && displayedRevision ? <span>{getPipelineRevisionLabel(displayedRevision)}{pipelineItem?.pipeline.catalogPublication ? ' · Current publication' : ''}</span> : null}{item.scope === 'personal' && item.personal.kind === 'set' ? <span className={styles.locationBadges}>{item.personal.locations.map((location) => <span key={location.source} className={styles.locationBadge}>{getLocationBadgeLabel(location)}</span>)}</span> : <span>{item.sourceLabel}</span>}<p>{item.summary}</p></span></button>
             <button type="button" className={styles.objectOpen} onClick={() => onOpenDetail(item)} aria-label={`Open ${item.name}`}>Open</button>
             {canFlip ? <button type="button" className={styles.objectFlip} onClick={() => setFaces((current) => ({ ...current, [item.id]: face === 'front' ? 'back' : 'front' }))} aria-label={`Show ${face === 'front' ? 'back' : 'front'} of ${item.name}`} title={`Show ${face === 'front' ? 'back' : 'front'}`}><RefreshCcw aria-hidden="true" /></button> : null}
             {item.scope === 'personal' ? <DropdownMenu><DropdownMenuTrigger asChild><button type="button" className={styles.objectMenu} aria-label={`Actions for ${item.name}`}><MoreHorizontal aria-hidden="true" /></button></DropdownMenuTrigger><DropdownMenuContent align="end">
