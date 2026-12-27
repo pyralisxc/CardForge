@@ -34,9 +34,9 @@ export default async function DownloadsPage() {
             <Link href="/" className="font-semibold text-[var(--public-brass)]">Return home</Link>
             <Link href="/account" className="font-semibold text-[var(--public-brass)]">Open your Desk</Link>
           </nav>
-          <PluginDownloadLinks scope="studio" />
+          <PluginDownloadLinks scope="studio" allowOwnerAdmission={owner} />
           {contributor ? <div className="border-t border-[var(--public-border)] pt-8"><PluginDownloadLinks scope="contributor" /></div> : null}
-          {owner ? <div className="border-t border-[var(--public-border)] pt-8"><PluginDownloadLinks scope="owner" /></div> : null}
+          {owner ? <div className="border-t border-[var(--public-border)] pt-8"><PluginDownloadLinks scope="owner" allowOwnerAdmission /></div> : null}
         </div>
       </section>
     </ConfiguredPublicSiteShell>
