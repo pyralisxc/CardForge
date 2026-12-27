@@ -366,7 +366,9 @@ test.describe('Desk desktop spatial interaction', () => {
     await actionsTrigger.click();
     const menu = page.getByRole('menu');
     await expect(menu).toBeVisible();
-    await expect(menu.getByRole('menuitem')).toHaveCount(8);
+    await expect(menu.getByRole('menuitem')).toHaveCount(10);
+    await expect(menu.getByRole('menuitem', { name: 'Rename' })).toBeVisible();
+    await expect(menu.getByRole('menuitem', { name: 'Download Set' })).toBeVisible();
     await expect(menu.getByRole('menuitem', { name: 'Open Set' })).toBeVisible();
     await expect(menu.getByRole('menuitem', { name: 'Generate cards' })).toBeVisible();
     await expect(menu.getByRole('menuitem', { name: /^Save & move/ })).toBeVisible();
