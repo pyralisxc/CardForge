@@ -48,3 +48,9 @@ export const matchesMyWorkFilter = (item: AccountLibraryItem, filter: MyWorkFilt
   && matchesMyWorkTags(item, filter.tags, filter.tagMatch)
   && matchesMyWorkQuery(item, normalizeMyWorkQuery(filter.query))
 );
+
+/** A chosen filter stays visible (at 0) after its last item loses it, so it can be seen and cleared. */
+export function withChosenFacets<Id extends string>(facets: readonly { id: Id; label: string; count: number }[], chosen: readonly Id[]): { id: Id; label: string; count: number }[] {
+  const known = new Set<string>(facets.map((facet) => facet.id));
+  return [...facets, ...[...new Set(chosen)].filter((id) => !known.has(id)).map((id) => ({ id, label: id, count: 0 }))];
+}

@@ -17,7 +17,7 @@ import { SelectionFilterMenu } from '@/components/ui/selection-filter-menu';
 import { EnvironmentBoundaryNotice, type ActionDescriptor } from '@/features/app-shell/client/environment';
 import { CARD_SET_BUILT_IN_TYPES, type CardFace } from '@/domain/cards';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/ui/select';
-import type { AccountLibraryItem, AccountLibraryOrganizationOperation, AccountLibrarySource, SavedView } from '@/features/storage-management/client';
+import { withChosenFacets, type AccountLibraryItem, type AccountLibraryOrganizationOperation, type AccountLibrarySource, type SavedView } from '@/features/storage-management/client';
 import type { BoundaryFailureKind } from '@/shared/boundaryFailure';
 import { UpdateAttentionFilter } from '@/features/project/client/ui';
 
@@ -232,9 +232,9 @@ export function DeskOverviewSurface(props: DeskOverviewSurfaceProps) {
       value: view,
       label: view === 'my-work' ? 'My work' : view === 'campaigns' ? 'Campaigns' : 'My published',
     }))} />
-    {props.sourceFacets.length ? <MultiSelectionFilterMenu allLabel="All sources" ariaLabel="Filter Desk by source" compactLabel="Source" className={styles.sourceSelect} values={props.sourceFilters} onChange={props.onSourceFiltersChange} options={props.sourceFacets.map((facet) => ({ value: facet.id, label: `${facet.label} · ${facet.count}` }))} /> : null}
-    {props.typeFacets.length ? <MultiSelectionFilterMenu allLabel="All types" ariaLabel="Filter Desk by type" compactLabel="Type" className={styles.sourceSelect} values={props.typeFilters} onChange={props.onTypeFiltersChange} options={props.typeFacets.map((facet) => ({ value: facet.id, label: `${facet.label} · ${facet.count}` }))} /> : null}
-    {props.tagFacets.length ? <MultiSelectionFilterMenu allLabel="All tags" ariaLabel="Filter Desk by tag" compactLabel="Tags" className={styles.sourceSelect} values={props.tagFilters} onChange={props.onTagFiltersChange} options={props.tagFacets.map((facet) => ({ value: facet.id, label: `${facet.label} · ${facet.count}` }))} /> : null}
+    {props.sourceFacets.length || props.sourceFilters.length ? <MultiSelectionFilterMenu allLabel="All sources" ariaLabel="Filter Desk by source" compactLabel="Source" className={styles.sourceSelect} values={props.sourceFilters} onChange={props.onSourceFiltersChange} options={withChosenFacets(props.sourceFacets, props.sourceFilters).map((facet) => ({ value: facet.id, label: `${facet.label} · ${facet.count}` }))} /> : null}
+    {props.typeFacets.length || props.typeFilters.length ? <MultiSelectionFilterMenu allLabel="All types" ariaLabel="Filter Desk by type" compactLabel="Type" className={styles.sourceSelect} values={props.typeFilters} onChange={props.onTypeFiltersChange} options={withChosenFacets(props.typeFacets, props.typeFilters).map((facet) => ({ value: facet.id, label: `${facet.label} · ${facet.count}` }))} /> : null}
+    {props.tagFacets.length || props.tagFilters.length ? <MultiSelectionFilterMenu allLabel="All tags" ariaLabel="Filter Desk by tag" compactLabel="Tags" className={styles.sourceSelect} values={props.tagFilters} onChange={props.onTagFiltersChange} options={withChosenFacets(props.tagFacets, props.tagFilters).map((facet) => ({ value: facet.id, label: `${facet.label} · ${facet.count}` }))} /> : null}
     {props.tagFilters.length > 1 ? <SelectionFilterMenu allLabel="Any tag" ariaLabel="Choose tag matching" compactLabel="Tags" value={props.tagMatch} onChange={(value) => props.onTagMatchChange(value === 'all' ? 'all' : 'any')} options={[{ value: 'any', label: 'Any tag' }, { value: 'all', label: 'All tags' }]} /> : null}
     {props.savedViews.length ? <SelectionFilterMenu allLabel="Saved views" ariaLabel="Apply a saved Desk view" compactLabel="Saved" value="all" onChange={(value) => { if (value !== 'all') props.onApplySavedView(value); }} options={props.savedViews.map((view) => ({ value: view.id, label: view.name }))} /> : null}
     <span className="sr-only" aria-live="polite">{props.activeRestrictionsLabel}{props.updatesOnly ? ' · Updates to review' : ''}</span>
