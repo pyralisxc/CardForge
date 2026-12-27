@@ -39,7 +39,8 @@ export function createDeskAccountStatuses({
             ? 'Drive connected'
             : 'Not connected',
       detail: `${projection.sourceCounts.get('google-drive') ?? 0} connected work item${(projection.sourceCounts.get('google-drive') ?? 0) === 1 ? '' : 's'}`,
-      href: '/account?section=library&tool=locations',
+      // Linking accounts lives in Profile > Connected accounts.
+      href: '/account?section=profile&utility=storage',
       action: 'Manage',
     },
     ...(securityStatus ? [securityStatus] : []),

@@ -495,9 +495,9 @@ export const refreshGoogleAccessToken = async (row: GoogleDriveConnectionRow): P
 };
 
 const accountNotLinked = () => new ProjectStorageProviderError(
-  'That Google account is no longer linked to CardForge. Link it again in Locations → Google Drive; nothing in Drive changed.',
+  'That Google account is no longer linked to CardForge. Link it again in Profile → Connected accounts; nothing in Drive changed.',
   409,
-  { kind: 'conflict', code: 'google_drive_account_not_linked', nextAction: 'Link the Google account again in Locations → Google Drive.' },
+  { kind: 'conflict', code: 'google_drive_account_not_linked', nextAction: 'Link the Google account again in Profile → Connected accounts.' },
 );
 
 export const requireConnection = async (

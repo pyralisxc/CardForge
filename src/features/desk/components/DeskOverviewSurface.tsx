@@ -55,7 +55,7 @@ export interface DeskOverviewSurfaceProps {
   isLoading: boolean;
   preparationStatus: { name: string; operation: 'add' | 'remove' | 'open'; phase: 'preparing' | 'ready' | 'error'; message?: string } | null;
   onDismissPreparationStatus: () => void;
-  failure: { message: string; kind: BoundaryFailureKind; nextAction?: string; retryable: boolean } | null;
+  failure: { id?: string; message: string; kind: BoundaryFailureKind; nextAction?: string; retryable: boolean } | null;
   sourceStatuses: readonly { id: string; label: string; phase: string; failure: { message: string } | null }[];
   showGrid: boolean;
   snapToGrid: boolean;
@@ -312,7 +312,7 @@ export function DeskOverviewSurface(props: DeskOverviewSurfaceProps) {
     {props.failure ? <EnvironmentBoundaryNotice
       title={props.failure.kind === 'authentication' ? 'A source needs sign-in' : props.failure.kind === 'authorization' ? 'Permission is required for a source' : props.failure.kind === 'not_found' ? 'A source is no longer available' : 'Some sources are unavailable'}
       message={`${props.failure.message}${props.failure.nextAction ? ` ${props.failure.nextAction}` : ''}${props.failure.kind === 'unavailable' ? ' Previously loaded same-account work remains visible.' : ' Protected results from that source were removed.'}`}
-      settingsHref="/account?section=library&tool=locations"
+      settingsHref={props.failure.id === 'google-drive' ? '/account?section=profile&utility=storage' : '/account?section=library&tool=locations'}
       actionLabel={props.failure.retryable ? 'Retry' : undefined}
       onAction={props.failure.retryable ? props.onRetry : undefined}
     /> : null}

@@ -38,7 +38,7 @@ const describeProviderError = (error: string): { status: 'cancelled' | 'error'; 
 );
 
 const accountRedirect = (status: 'connected' | 'cancelled' | 'error', returnTo: string | undefined, message?: string, linkedAccountId?: string | null) => {
-  const url = new URL(getSafeLocalReturnPath(returnTo, '/account?section=library&tool=locations'), getPublicAppUrl());
+  const url = new URL(getSafeLocalReturnPath(returnTo, '/account?section=profile&utility=storage'), getPublicAppUrl());
   url.searchParams.set('storage', `google-drive-${status}`);
   // Names the Google account just linked, so the follow-up asks about that one when several are linked.
   if (linkedAccountId) url.searchParams.set('driveAccount', linkedAccountId);
@@ -107,7 +107,7 @@ export async function GET(request: Request) {
       retry.searchParams.set('consent', '1');
       if (loginHint) retry.searchParams.set('hint', loginHint);
       else if (addingAccount) retry.searchParams.set('add', '1');
-      retry.searchParams.set('returnTo', getSafeLocalReturnPath(returnTo, '/account?section=library&tool=locations'));
+      retry.searchParams.set('returnTo', getSafeLocalReturnPath(returnTo, '/account?section=profile&utility=storage'));
       return NextResponse.redirect(retry);
     }
     if (error instanceof ProjectStorageProviderError && error.code === 'google_drive_scope_missing') {

@@ -33,7 +33,6 @@ export interface LibraryStorageConnectionsToolProps {
   workspaceStorage: ReactNode;
   /** Older callers still pass connected artwork here; it now lives under Uploads in the Library. */
   connectedAssets?: ReactNode;
-  googleDriveProjects: ReactNode;
   localProjectFolder: ReactNode;
 }
 
@@ -66,7 +65,6 @@ function StorageToolDetail({ location, onClose }: { location: StorageToolLocatio
 export function LibraryStorageConnectionsTool({
   workspaceStorage,
   connectedAssets,
-  googleDriveProjects,
   localProjectFolder,
 }: LibraryStorageConnectionsToolProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -114,9 +112,9 @@ export function LibraryStorageConnectionsTool({
       status: 'Provider-owned', tone: 'neutral', value: 'Google Drive', icon: HardDrive,
       actionSources: [{ id: 'storage:google-drive-projects', label: 'Google Drive', source: 'google-drive', currentRevisionAvailable: true }],
       meta: [['Ownership', 'Your Google Drive'], ['Permission', 'Explicit per-file drive.file access']],
-      content: <><StorageLocationContents source="google-drive" />{googleDriveProjects}{connectedAssets ? <details className="mt-4"><summary className="cursor-pointer font-medium">Connected artwork and fonts</summary>{connectedAssets}</details> : <p className="mt-4 text-sm text-[var(--cf-text-muted)]">Connected artwork and fonts are under <Link className="underline" href="/account?section=library&scope=uploads">Uploads in the Library</Link>.</p>}</>,
+      content: <><StorageLocationContents source="google-drive" /><p className="mt-4 text-sm text-[var(--cf-text-muted)]">To link Google Drive, choose its Sets folder or back up your workspace, open <Link className="underline" href="/account?section=profile&utility=storage">Profile &gt; Connected accounts</Link>.</p>{connectedAssets ? <details className="mt-4"><summary className="cursor-pointer font-medium">Connected artwork and fonts</summary>{connectedAssets}</details> : <p className="mt-4 text-sm text-[var(--cf-text-muted)]">Connected artwork and fonts are under <Link className="underline" href="/account?section=library&scope=uploads">Uploads in the Library</Link>.</p>}</>,
     },
-  ], [connectedAssets, googleDriveProjects, localProjectFolder, workspaceStorage]);
+  ], [connectedAssets, localProjectFolder, workspaceStorage]);
 
   const selected = locations.find((location) => location.id === selectedId) ?? null;
   const closeDetail = () => {
@@ -128,13 +126,13 @@ export function LibraryStorageConnectionsTool({
   return (
     <section
       ref={containerRef}
-      aria-label="Storage and connections"
+      aria-label="Where your Sets are saved"
       data-storage-connections-scroll
       className="min-h-full min-w-0 p-4 pb-[calc(env(safe-area-inset-bottom)+6rem)] [&_a]:min-h-11 [&_button]:min-h-11 md:pb-4"
     >
       {mobileDetail && selected ? <StorageToolDetail location={selected} onClose={closeDetail} /> : <div className={`grid min-w-0 gap-5 ${mobileDetail ? '' : 'grid-cols-[minmax(16rem,0.72fr)_minmax(0,1.28fr)]'}`}>
         <div className="min-w-0">
-          <EnvironmentSectionHeading id="storage-location-list-heading" title="Locations" meta={`${locations.length} locations`} />
+          <EnvironmentSectionHeading id="storage-location-list-heading" title="Where Sets are saved" meta={`${locations.length} locations`} />
           {locations.map((location) => <CompactSettingRow key={location.id} item={location} selected={selectedId === location.id} showSummary={false} onOpen={() => setSelectedId(location.id)} />)}
         </div>
         {!mobileDetail ? <aside className="min-w-0 border-l border-[var(--cf-border-subtle)] pl-5" aria-live="polite">

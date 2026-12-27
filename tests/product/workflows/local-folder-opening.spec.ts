@@ -82,15 +82,15 @@ test('@golden two Sets share a folder and reopen by the selected file', async ({
   }, { secondName, renamedFile });
   await page.evaluate(() => sessionStorage.setItem('folder-proof-permission', 'prompt'));
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await page.getByTitle('Open Locations & connections').click();
-  const locations = page.getByRole('region', { name: 'Locations & connections', exact: true });
+  await page.getByTitle('Open Locations', { exact: true }).click();
+  const locations = page.getByRole('region', { name: 'Locations', exact: true });
   await locations.getByRole('button', { name: /Local folders/ }).click();
   await expect(locations.getByText('Reconnect this folder to see its contents.')).toBeVisible();
   await locations.getByRole('button', { name: 'Reconnect two-set-folder', exact: true }).click();
   await expect(locations.getByRole('button', { name: `Open ${firstName}` })).toBeVisible();
   await locations.getByRole('button', { name: `Open ${firstName}` }).click();
   await expect(page.locator('[data-desk-artifact-stage]')).toBeVisible();
-  await page.getByTitle('Open Locations & connections').click();
+  await page.getByTitle('Open Locations', { exact: true }).click();
   await locations.getByRole('button', { name: /Local folders/ }).click();
   await locations.getByRole('button', { name: `Open ${renamedFile}` }).click();
   const choice = page.getByRole('alertdialog', { name: 'Reconnect this Set?' });
@@ -109,7 +109,7 @@ test('@golden two Sets share a folder and reopen by the selected file', async ({
   expect(after[secondName]).toBeUndefined();
   expect(hydrateCardForgeProjectSnapshot(await decodeCardForgeProjectPackage(new Uint8Array(after[renamedFile]!))).cardSets[0]!.name).toBe('Updated folder Set');
   expect(after['project.cardforge']).toEqual(backupBytes);
-  await page.getByTitle('Open Locations & connections').click();
+  await page.getByTitle('Open Locations', { exact: true }).click();
   await locations.getByRole('button', { name: /Local folders/ }).click();
   await locations.getByRole('button', { name: `Open ${renamedFile}` }).click();
   await expect(page.getByRole('region', { name: 'Updated folder Set', exact: true })).toBeVisible();
@@ -122,7 +122,7 @@ test('@golden two Sets share a folder and reopen by the selected file', async ({
     await output.write(bytes); await output.close();
   }, { renamedFile });
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await page.getByTitle('Open Locations & connections').click();
+  await page.getByTitle('Open Locations', { exact: true }).click();
   await locations.getByRole('button', { name: /Local folders/ }).click();
   await locations.getByRole('button', { name: 'Open Independent copy.cardforge' }).click();
   await expect.poll(async () => (await remainingSets()).length).toBe(beforeCopy.length + 1);
@@ -137,7 +137,7 @@ test('@golden two Sets share a folder and reopen by the selected file', async ({
     await output.write(bytes); await output.close();
     await directory.removeEntry(renamedFile);
   }, { renamedFile });
-  await page.getByTitle('Open Locations & connections').click();
+  await page.getByTitle('Open Locations', { exact: true }).click();
   await locations.getByRole('button', { name: /Local folders/ }).click();
   await locations.getByRole('button', { name: 'Open Orphaned independent copy.cardforge' }).click();
   await expect(choice).toBeVisible();
@@ -317,7 +317,7 @@ for (const surface of ['desk', 'library', 'library-edit'] as const) {
         await expect(page.locator('[data-artifact-edit-workspace]')).toBeVisible();
       }
     }
-    await expect(page.getByRole('region', { name: 'Locations & connections', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Locations', exact: true })).toHaveCount(0);
     await page.goto('/account', { waitUntil: 'domcontentloaded' });
     await expect(page.getByRole('button', { name: /^Select 100 Card Scale Set\./ })).toBeVisible();
     await expect(page.getByRole('button', { name: /^Select Saved folder Set\./ })).toHaveCount(1);
@@ -330,8 +330,8 @@ for (const surface of ['desk', 'library', 'library-edit'] as const) {
       await page.getByRole('button', { name: 'Save to folder folder-opening-fixture', exact: true }).click();
       await expect(page.getByText('Saved to folder-opening-fixture.', { exact: true })).toBeVisible();
       await expect(page.locator('[data-set-spatial-stage]')).toBeVisible();
-      await page.getByTitle('Open Locations & connections').click();
-      const locations = page.getByRole('region', { name: 'Locations & connections', exact: true });
+      await page.getByTitle('Open Locations', { exact: true }).click();
+      const locations = page.getByRole('region', { name: 'Locations', exact: true });
       await locations.getByRole('button', { name: /Browser storage/ }).click();
       await locations.getByRole('button', { name: 'Move Saved folder Set', exact: true }).click();
       const move = page.getByRole('dialog', { name: 'Move Saved folder Set' });
@@ -386,7 +386,7 @@ test('@golden two folders retain a reviewed Set across move and recovery', async
   await page.goto('/account', { waitUntil: 'domcontentloaded' }); await openScaleSet(page, 100); await page.getByRole('button', { name: 'Updates for 100 Card Scale Set' }).click();
   const updates = page.getByRole('dialog', { name: 'Updates · 100 Card Scale Set' }); await expect(updates.getByRole('button', { name: 'Review Update' })).toBeVisible({ timeout: 30000 }); await updates.getByRole('button', { name: 'Review Update' }).click();
   await page.getByRole('button', { name: 'Record choices' }).click(); await expect(page.getByText('Review decisions recorded', { exact: true })).toBeVisible();
-  await expect(updates).toBeVisible(); await page.keyboard.press('Escape'); await expect(updates).toHaveCount(0); await page.getByTitle('Open Locations & connections').click(); const locations = page.getByRole('region', { name: 'Locations & connections' }); await locations.getByRole('button', { name: /Local folders/ }).click();
+  await expect(updates).toBeVisible(); await page.keyboard.press('Escape'); await expect(updates).toHaveCount(0); await page.getByTitle('Open Locations', { exact: true }).click(); const locations = page.getByRole('region', { name: 'Locations' }); await locations.getByRole('button', { name: /Local folders/ }).click();
   await page.evaluate(() => sessionStorage.setItem('choose-folder', 'A')); await locations.getByRole('button', { name: 'Add folder' }).click(); await expect(locations.getByRole('button', { name: 'A · Default' })).toBeVisible();
   await page.evaluate(() => sessionStorage.setItem('choose-folder', 'B')); await locations.getByRole('button', { name: 'Add folder' }).click(); await expect(locations.getByRole('button', { name: 'B', exact: true })).toBeVisible(); await locations.getByRole('button', { name: 'Disconnect B' }).click(); await expect(locations.getByRole('button', { name: 'B · Disconnected' })).toBeVisible(); await expect(locations.getByRole('button', { name: 'A · Default' })).toBeVisible(); await locations.getByRole('button', { name: 'Reconnect B' }).click(); await expect(locations.getByRole('button', { name: 'B', exact: true })).toBeVisible(); await expect(locations.getByRole('button', { name: 'A · Default' })).toBeVisible();
   await page.locator('[data-desk-context-rail]').getByRole('button', { name: 'Done', exact: true }).click(); await expect(locations).toHaveCount(0); if (await page.locator('[data-desk="overview"]').isVisible()) await openScaleSet(page, 100); await page.getByRole('button', { name: 'Save & move', exact: true }).click(); const dialog = page.getByRole('dialog', { name: /Save & move/ });
@@ -400,7 +400,7 @@ test('@golden two folders retain a reviewed Set across move and recovery', async
   await expect.poll(async () => Boolean((await readWork())?.updateReviews?.length)).toBe(true); const beforeMove = await readWork();
   await page.getByRole('button', { name: 'Save & move', exact: true }).click(); const movedialog = page.getByRole('dialog', { name: /Save & move/ }); const a = movedialog.getByText('A', { exact: true }).locator('../..'); await a.getByRole('button', { name: 'Move here' }).click(); await expect(movedialog).toHaveCount(0, { timeout: 30000 });
   expect(Object.keys(await files('B'))).toHaveLength(0); const af = await files('A'); expect(Object.keys(af)).toHaveLength(1); const snap = await decodeCardForgeProjectPackage(new Uint8Array(Object.values(af)[0]!)); const set = hydrateCardForgeProjectSnapshot(snap).cardSets[0]!; expect(set.name).toBe('Folder continuity Set'); expect(set.updateReviews?.[0]?.decisions.some(d => d.decision === 'defer')).toBe(true);
-  await page.getByTitle('Open Locations & connections').click(); await locations.getByRole('button', { name: /Local folders/ }).click(); await expect(locations.getByRole('button', { name: 'A · Default' })).toBeVisible(); await page.locator('[data-desk-context-rail]').getByRole('button', { name: 'Done', exact: true }).click(); await expect(locations).toHaveCount(0);
+  await page.getByTitle('Open Locations', { exact: true }).click(); await locations.getByRole('button', { name: /Local folders/ }).click(); await expect(locations.getByRole('button', { name: 'A · Default' })).toBeVisible(); await page.locator('[data-desk-context-rail]').getByRole('button', { name: 'Done', exact: true }).click(); await expect(locations).toHaveCount(0);
   if (await page.locator('[data-desk="overview"]').isVisible()) { const target = page.getByRole('button', { name: /^(Select|Selected) Folder continuity Set/ }); await target.click(); await target.press('Enter'); }
   await page.getByRole('button', { name: 'More Set actions' }).click(); await page.getByRole('menuitem', { name: 'Trash', exact: true }).click(); const trashA = page.getByRole('alertdialog'); await trashA.getByRole('checkbox', { name: /Browser storage:/ }).check(); await trashA.getByRole('button', { name: 'Delete selected copies' }).click(); await expect(trashA).toHaveCount(0);
   await page.goto('/account?section=library&scope=personal', { waitUntil: 'domcontentloaded' });
@@ -410,7 +410,7 @@ test('@golden two folders retain a reviewed Set across move and recovery', async
   await page.getByRole('button', { name: 'Save & move', exact: true }).click(); const failureDialog = page.getByRole('dialog', { name: /Save & move/ }); const bAgain = failureDialog.getByText('B', { exact: true }).locator('../..'); await bAgain.getByRole('button', { name: 'Move here' }).click(); await expect(failureDialog.getByText('Folder move needs review')).toBeVisible({ timeout: 30000 }); await expect(failureDialog).toContainText('B'); await expect(failureDialog).toContainText('A'); expect(Object.keys(await files('A'))).toHaveLength(1); expect(Object.keys(await files('B'))).toHaveLength(1);
   const readBinding = () => page.evaluate(async () => { const db = await new Promise<IDBDatabase>((resolve) => { const r = indexedDB.open('cardforge-browser-storage'); r.onsuccess = () => resolve(r.result) }); const vals = await Promise.all(['guest', 'local'].map(scope => new Promise<{ folderName: string; pendingMove?: { folderName: string } } | undefined>((resolve) => { const r = db.transaction('key-value').objectStore('key-value').get(`project-assets:${scope}:local-work-folder-binding:scale-set-100`); r.onsuccess = () => resolve(r.result as { folderName: string; pendingMove?: { folderName: string } } | undefined) }))); db.close(); return vals.find(v => v?.pendingMove) ?? vals.find(v => v?.folderName) ?? null }); const pending = await readBinding(); expect(pending?.folderName).toBe('B'); expect(pending?.pendingMove?.folderName).toBe('A');
   await failureDialog.getByRole('button', { name: 'Keep both' }).click(); await expect(failureDialog.getByText('Folder move needs review')).toHaveCount(0); const afterKeep = await readBinding(); expect(afterKeep?.folderName).toBe('B'); expect(afterKeep?.pendingMove).toBeUndefined(); expect(Object.keys(await files('A'))).toHaveLength(1); expect(Object.keys(await files('B'))).toHaveLength(1); const keptA = await files('A'); const keptB = await files('B'); const copyRow = failureDialog.getByText('A', { exact: true }).locator('../..'); await copyRow.getByRole('button', { name: 'Copy here' }).click(); await expect(failureDialog).toHaveCount(0); const copiedA = await files('A'); expect(Object.keys(copiedA)).toHaveLength(2); expect(copiedA[Object.keys(keptA)[0]!]).toEqual(Object.values(keptA)[0]); expect(await files('B')).toEqual(keptB); const newName = Object.keys(copiedA).find(name => !Object.hasOwn(keptA, name))!; const copy = hydrateCardForgeProjectSnapshot(await decodeCardForgeProjectPackage(new Uint8Array(copiedA[newName]!))).cardSets[0]!; const linked = hydrateCardForgeProjectSnapshot(await decodeCardForgeProjectPackage(new Uint8Array(Object.values(keptB)[0]!))).cardSets[0]!; expect(copy.id).not.toBe(linked.id); const afterCopy = await readBinding(); expect(afterCopy?.folderName).toBe('B');
-  await page.getByTitle('Open Locations & connections').click();
+  await page.getByTitle('Open Locations', { exact: true }).click();
   await locations.getByRole('button', { name: /Local folders/ }).click();
   await locations.getByRole('button', { name: 'A · Default' }).click();
   const copiedRow = locations.locator('div').filter({ hasText: newName }).filter({ has: page.getByRole('button', { name: /^Delete / }) }).last();
@@ -423,8 +423,8 @@ test('@golden two folders retain a reviewed Set across move and recovery', async
   expect(await files('A')).toEqual(keptA);
   expect(await files('B')).toEqual(keptB);
   await page.locator('[data-desk-context-rail]').getByRole('button', { name: 'Done', exact: true }).click();
-  await page.getByTitle('Open Locations & connections').click();
-  const locationsTool = page.getByRole('region', { name: 'Locations & connections', exact: true });
+  await page.getByTitle('Open Locations', { exact: true }).click();
+  const locationsTool = page.getByRole('region', { name: 'Locations', exact: true });
   // Locations reopens on the last location (Local folders); step back to the list to reach Browser storage.
   await locationsTool.getByRole('button', { name: 'Close Local folders', exact: true }).click();
   await locationsTool.getByRole('button', { name: /Browser storage/ }).click();

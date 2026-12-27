@@ -10,9 +10,9 @@ import { StorageLocationProvider } from './StorageLocationContents';
 type Projection = ComponentProps<typeof StorageLocationProvider>['projection'];
 
 /**
- * The one "Locations & connections" tool. Desk, Library and Profile each own
+ * The one "Locations" tool (where each Set is saved). Linking accounts lives in Profile > Connected accounts. Desk and Library each own
  * when it opens and closes; this owns what it looks like, what it is called,
- * and how its location context and fallback behave, so the three zones cannot
+ * and how its location context and fallback behave, so the two zones cannot
  * drift apart.
  */
 export function StorageLocationsTool({
@@ -51,7 +51,7 @@ export function StorageLocationsTool({
       railOwned
       id={id}
       eyebrow={eyebrow}
-      title="Locations & connections"
+      title="Locations"
       summary="See where your Sets are saved and manage their locations. Changes affect only the named location."
       closeLabel={closeLabel}
       onClose={onClose}

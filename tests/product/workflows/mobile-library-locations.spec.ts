@@ -56,7 +56,7 @@ test.describe('mobile Library location tools', () => {
       db.close();
     }, bytes);
     await page.goto('/account?section=library&tool=locations', { waitUntil: 'domcontentloaded' });
-    const locations = page.getByRole('region', { name: 'Locations & connections', exact: true });
+    const locations = page.getByRole('region', { name: 'Locations', exact: true });
     await locations.getByRole('button', { name: /Local folders/ }).click();
     await locations.getByRole('button', { name: 'secondary-folder', exact: true }).click();
     await locations.getByRole('button', { name: 'Reconnect secondary-folder', exact: true }).click();
@@ -108,7 +108,7 @@ test.describe('mobile Library location tools', () => {
     await expect(conflict).toHaveCount(0);
     await page.keyboard.press('Escape');
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.getByTitle('Open Locations & connections').click();
+    await page.getByTitle('Open Locations', { exact: true }).click();
     await page.getByRole('button', { name: /Local folders/ }).click();
     await expect(page.getByText('Default for new saves: primary-folder', { exact: true })).toBeVisible();
   });
@@ -204,14 +204,14 @@ test.describe('mobile Library location tools', () => {
     await page.evaluate(() => { sessionStorage.setItem('partial-folder-read', 'prompt'); sessionStorage.setItem('partial-folder-readwrite', 'prompt'); });
     await page.reload({ waitUntil: 'domcontentloaded' });
     await expect(page.locator('[id="library-object-local-folder-work:scale-set-100"]')).toBeVisible();
-    await page.getByTitle('Open Locations & connections').click();
-    const locations = page.getByRole('region', { name: 'Locations & connections', exact: true });
+    await page.getByTitle('Open Locations', { exact: true }).click();
+    const locations = page.getByRole('region', { name: 'Locations', exact: true });
     await locations.getByRole('button', { name: /Local folders/ }).click();
     await locations.getByRole('button', { name: 'Reconnect partial-copy-folder', exact: true }).click();
     await expect(locations.getByText('Default for new saves: partial-copy-folder', { exact: true })).toBeVisible();
     await expect(locations.getByRole('region', { name: 'Local project folder contents' })).toContainText('100 Card Scale Set');
     await locations.getByRole('button', { name: 'Disconnect partial-copy-folder', exact: true }).click();
-    await page.getByRole('button', { name: 'Close locations and connections' }).click();
+    await page.getByRole('button', { name: 'Close locations' }).click();
     await page.getByRole('button', { name: 'Actions for 100 Card Scale Set', exact: true }).click();
     await page.getByRole('menuitem', { name: 'Trash', exact: true }).click();
     const folderTrash = page.getByRole('alertdialog');
@@ -221,7 +221,7 @@ test.describe('mobile Library location tools', () => {
     await folderTrash.getByLabel(/Local folder:/).check();
     await folderTrash.getByRole('button', { name: 'Delete selected copies', exact: true }).click();
     await expect(notices.getByText(/Local-folder file needs review/)).toContainText('could not confirm whether the folder file was removed', { timeout: 3000 });
-    await page.getByTitle('Open Locations & connections').click();
+    await page.getByTitle('Open Locations', { exact: true }).click();
     await locations.getByRole('button', { name: /Local folders/ }).click();
     await locations.getByRole('button', { name: 'Open partial.cardforge', exact: true }).click();
     await expect(page.getByRole('region', { name: '100 Card Scale Set', exact: true })).toBeVisible({ timeout: 45_000 });
@@ -308,27 +308,36 @@ test.describe('mobile Library location tools', () => {
     await expect(optIn).toBeChecked();
   });
 
-  for (const surface of ['Desk', 'Library', 'Profile'] as const) for (const width of [320, 390, 1440]) test(`@golden ${surface} Locations names device work and targets its Delete action at ${width}px`, async ({ page }, testInfo) => {
+  for (const surface of ['Desk', 'Library', 'Profile'] as const) for (const width of [320, 390, 1440]) test(`@golden ${surface} ${surface === 'Profile' ? 'Connected accounts keeps its place' : 'Locations names device work and targets its Delete action'} at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 844 });
     await seedGuestScaleWorkspace(page, 100, { additionalSets: 1, cardLimit: 0 });
     await page.goto(surface === 'Desk' ? '/account' : surface === 'Profile' ? '/account?section=profile' : '/account?section=library&tool=locations', { waitUntil: 'domcontentloaded', timeout: 120_000 });
-    if (surface === 'Desk') await page.getByTitle('Open Locations & connections').click();
+    if (surface === 'Desk') await page.getByTitle('Open Locations', { exact: true }).click();
     let profileScroll = 0;
     if (surface === 'Profile') {
       await page.waitForLoadState('networkidle');
-      const opener = page.getByRole('button', { name: /Storage & connections/ });
+      const opener = page.getByRole('button', { name: /Connected accounts/ });
       await opener.scrollIntoViewIfNeeded();
       await opener.evaluate(element => element.addEventListener('click', () => { (window as typeof window & { profileOpenScroll?: number }).profileOpenScroll = document.querySelector('[data-profile-scroll], [data-scene-viewport]')?.scrollTop ?? 0; }, { capture: true, once: true }));
       await opener.click();
       profileScroll = await page.evaluate(() => (window as typeof window & { profileOpenScroll?: number }).profileOpenScroll ?? 0);
-      await expect(page.getByRole('region', { name: 'Locations & connections', exact: true })).toBeVisible();
+      const connections = page.getByRole('region', { name: 'Connected accounts', exact: true });
+      await expect(connections).toBeVisible();
       expect(await page.evaluate(() => new URLSearchParams(location.search).get('utility'))).toBe('storage');
       await page.goBack();
       await expect(opener).toBeFocused();
       await page.goForward();
-      await expect(page.getByRole('region', { name: 'Locations & connections', exact: true })).toBeVisible();
+      await expect(connections).toBeVisible();
+      // Profile links accounts only; where each Set is saved lives in Library > Locations.
+      await expect(connections.getByRole('button', { name: /Browser storage/ })).toHaveCount(0);
+      await expect(connections.getByRole('link', { name: 'Locations in the Library', exact: true })).toHaveAttribute('href', '/account?section=library&tool=locations');
+      await page.getByRole('button', { name: 'Close profile tool' }).click();
+      await expect(opener).toBeFocused();
+      await expect(page).toHaveURL(/section=profile/);
+      await expect.poll(() => page.evaluate(() => document.querySelector('[data-profile-scroll], [data-scene-viewport]')?.scrollTop ?? 0)).toBeCloseTo(profileScroll, 0);
+      return;
     }
-    const tool = page.getByRole('region', { name: 'Locations & connections', exact: true });
+    const tool = page.getByRole('region', { name: 'Locations', exact: true });
     if (width < 768) {
       const account = page.getByRole('button', { name: 'Account and notifications', exact: true });
       await expect(account).toBeInViewport();
@@ -352,12 +361,6 @@ test.describe('mobile Library location tools', () => {
     await expect(confirm).toContainText('permanently deleted');
     await confirm.getByRole('button', { name: 'Cancel' }).click();
     await expect(row).toBeVisible();
-    if (surface === 'Profile') {
-      await page.getByRole('button', { name: 'Close profile tool' }).click();
-      await expect(page.getByRole('button', { name: /Storage & connections/ })).toBeFocused();
-      await expect(page).toHaveURL(/section=profile/);
-      await expect.poll(() => page.evaluate(() => document.querySelector('[data-profile-scroll], [data-scene-viewport]')?.scrollTop ?? 0)).toBeCloseTo(profileScroll, 0);
-    }
   });
 
   test('@golden gives Locations the compact Task viewport while keeping its controls scrollable', async ({ page }) => {
@@ -365,7 +368,7 @@ test.describe('mobile Library location tools', () => {
     await page.setViewportSize({ width: 320, height: 640 });
     await page.goto('/account?section=library&tool=locations', { waitUntil: 'domcontentloaded', timeout: 120_000 });
 
-    const tool = page.getByRole('region', { name: 'Locations & connections', exact: true });
+    const tool = page.getByRole('region', { name: 'Locations', exact: true });
     await expect(tool).toBeVisible();
     await expect(page.locator('[aria-label="CardForge Library"] > [data-presentation-mode]')).toHaveAttribute('data-presentation-mode', 'task');
 
@@ -398,7 +401,7 @@ test.describe('mobile Library location tools', () => {
       );
     }).toBe(true);
 
-    const storage = tool.getByRole('region', { name: 'Storage and connections', exact: true });
+    const storage = tool.getByRole('region', { name: 'Where your Sets are saved', exact: true });
     const deviceLocation = storage.getByRole('button', { name: /Browser storage/ });
     await expectTouchTarget(deviceLocation);
     await deviceLocation.tap();
@@ -429,9 +432,10 @@ test.describe('mobile Library location tools', () => {
     await driveLocation.tap();
 
     await expect(tool.getByRole('heading', { name: 'Google Drive', exact: true })).toBeVisible();
-    const signIn = tool.getByRole('link', { name: 'Sign in to connect', exact: true });
-    await expectTouchTarget(signIn);
-    await signIn.click({ trial: true });
+    // Linking Drive lives in Profile > Connected accounts; Locations points there.
+    const connectedAccounts = tool.getByRole('link', { name: 'Profile > Connected accounts', exact: true });
+    await connectedAccounts.scrollIntoViewIfNeeded();
+    await expect(connectedAccounts).toHaveAttribute('href', '/account?section=profile&utility=storage');
 
     await test.info().attach('mobile-library-locations', {
       body: await page.screenshot(),
@@ -507,10 +511,10 @@ test.describe('mobile Library location tools', () => {
     await expect(status.getByText('Private creator desk', { exact: true })).toBeHidden();
     expect(await status.locator(':scope > div:first-child > *').evaluateAll((items) => items.every((item) => item.scrollWidth <= item.clientWidth + 1))).toBe(true);
 
-    const storageStatus = page.getByTitle('Open Locations & connections');
+    const storageStatus = page.getByTitle('Open Locations', { exact: true });
     await expectTouchTarget(storageStatus);
     await storageStatus.tap();
-    const locations = page.getByRole('region', { name: 'Locations & connections', exact: true });
+    const locations = page.getByRole('region', { name: 'Locations', exact: true });
     await expect(locations).toBeVisible();
     await page.getByRole('button', { name: 'Done', exact: true }).tap();
     await expect(locations).toBeHidden();
@@ -522,12 +526,12 @@ test.describe('mobile Library location tools', () => {
     // Quick Actions is one compact item in that rail rather than a sibling bar.
     await expect(status).toBeVisible();
     await expect(statusItems.getByRole('button', { name: 'Quick actions', exact: true })).toBeVisible();
-    await expect(statusItems.getByTitle('Open Locations & connections')).toBeVisible();
+    await expect(statusItems.getByTitle('Open Locations', { exact: true })).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Creative context', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Back to Desk', exact: true })).toBeVisible();
     const setSearch = page.getByRole('button', { name: 'Search cards in this Set', exact: true });
     expect(Math.abs((await setSearch.boundingBox())!.x - deskSearchX)).toBeLessThanOrEqual(1);
-    for (const control of [statusItems.getByRole('button', { name: 'This browser · Saved', exact: true }), statusItems.getByTitle('Open Locations & connections')]) {
+    for (const control of [statusItems.getByRole('button', { name: 'This browser · Saved', exact: true }), statusItems.getByTitle('Open Locations', { exact: true })]) {
       // The rail scrolls horizontally and its items fit differently per font; each must be reachable.
       await control.scrollIntoViewIfNeeded();
       await expect(control).toBeInViewport();

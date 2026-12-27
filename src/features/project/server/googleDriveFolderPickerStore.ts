@@ -67,7 +67,7 @@ const getPickerConnection = async (ownerUserId: string, accountId: string | null
   const row = wanted ? rows.find((candidate) => candidate.external_account_id === wanted) : rows[0];
   if (!row) {
     if (wanted) {
-      throw new ProjectStorageProviderError('That Google account is no longer linked to CardForge. Link it again in Locations → Google Drive.', 409, {
+      throw new ProjectStorageProviderError('That Google account is no longer linked to CardForge. Link it again in Profile → Connected accounts.', 409, {
         kind: 'conflict',
         code: 'google_drive_account_not_linked',
       });

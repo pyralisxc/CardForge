@@ -868,7 +868,7 @@ export function UnifiedAccountLibrary({ persistenceScope, experience, businessId
   };
   const toolCloseLabels: Record<LibraryToolId, string> = {
     'review-manage': 'Close Pipeline tool', 'pipeline-operations': 'Close Pipeline tool', 'revise-existing': 'Close Pipeline tool',
-    locations: 'Close locations and connections', contribute: 'Close contribution tool', 'edit-contribution': 'Close submission editor',
+    locations: 'Close locations', contribute: 'Close contribution tool', 'edit-contribution': 'Close submission editor',
     design: 'Close Design', 'card-edit': 'Close card editor',
   };
   return <>
@@ -940,7 +940,7 @@ export function UnifiedAccountLibrary({ persistenceScope, experience, businessId
     focusReturnId={selection.focusReturnId ?? undefined}
     surfaceRef={surfaceRef}
     statusContent={<>
-      <EnvironmentStatus label="Storage" icon={HardDrive} tone={projection.failures.length ? 'warning' : 'success'} onClick={openLocations} title="Open Locations & connections" />
+      <EnvironmentStatus label="Storage" icon={HardDrive} tone={projection.failures.length ? 'warning' : 'success'} onClick={openLocations} title="Open Locations" />
       <EnvironmentStatus label={`${scopeDefinition.label} · ${activeStatus.kind === 'ready' && activeScope !== 'campaigns' ? 'Ready' : activeStatus.label}`} tone={activeStatus.kind === 'unavailable' || activeStatus.kind === 'partial' ? 'warning' : activeStatus.kind === 'ready' ? 'success' : 'neutral'} />
     </>}
     footerContent={activeTool ? <span>{activeTool === 'locations' ? 'Nothing moves between locations automatically' : activeTool === 'edit-contribution' ? 'Only your current Pipeline submission details will change' : activeTool === 'design' ? 'Design changes stay with the selected local Template' : activeTool === 'card-edit' ? 'Card changes update this local working copy' : 'Submission preserves the selected source until you confirm'}</span> : currentRecord ? <span>{currentRecord.title} selected</span> : <span>Work stays in its named location until you move it.</span>}
@@ -1109,7 +1109,7 @@ export function UnifiedAccountLibrary({ persistenceScope, experience, businessId
         <StorageLocationsTool
           id="library-locations-title"
           eyebrow="Library tool"
-          closeLabel="Close locations and connections"
+          closeLabel="Close locations"
           onClose={() => runAction(actions[0]!)}
           closeControlRef={toolCloseControl}
           presentation={activeToolSession?.presentation}

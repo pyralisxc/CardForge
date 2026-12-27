@@ -122,7 +122,7 @@ Keep one familiar frame across destinations, put contextual commands beside the 
 ### Profile, Contributor and Owner
 
 - [ ] Account entry: sign-in/sign-up, verification/recovery where offered, sign-out, return and guest-work adoption or explicit recovery.
-- [ ] Profile overview and saving preferences; Storage & connections; Email & identity; Sign-in & security; Plan, billing & usage.
+- [ ] Profile overview and saving preferences; Connected accounts; Email & identity; Sign-in & security; Plan, billing & usage.
 - [ ] Access and provider screens: upgrade, checkout, success/cancel return, billing portal, assisted-work usage and unavailable states.
 - [ ] AI draft handoff: exact draft, open/apply in Studio, resume, expiry and recovery where offered.
 - [ ] Contributor: enrollment/access and permission messaging; eligible Set/Template/media submission and receipt.

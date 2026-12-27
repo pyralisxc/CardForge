@@ -441,7 +441,7 @@ for (const width of [320, 390, 1440]) test(`prepared ZIP remains clearly identif
   const previous = status.getByRole('button', { name: 'Download previous ZIP', exact: true });
   await previous.focus();
   await expect(previous).toBeInViewport();
-  const locations = page.getByTitle('Open Locations & connections');
+  const locations = page.getByTitle('Open Locations', { exact: true });
   await locations.focus();
   await expect(locations).toBeInViewport();
   await openOutput();

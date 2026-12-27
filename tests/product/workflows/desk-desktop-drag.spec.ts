@@ -328,7 +328,7 @@ test.describe('Desk desktop spatial interaction', () => {
     const storage = page.getByRole('button', { name: /Storage/ }).first();
     await expect(storage).toBeVisible();
     await storage.click();
-    await expect(page.getByRole('region', { name: 'Storage and connections' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Where your Sets are saved' })).toBeVisible();
     await expect(page).toHaveURL(/\/account(?:\?|$)/);
     await page.getByRole('button', { name: 'Done', exact: true }).click();
   });
@@ -366,7 +366,9 @@ test.describe('Desk desktop spatial interaction', () => {
     await actionsTrigger.click();
     const menu = page.getByRole('menu');
     await expect(menu).toBeVisible();
-    await expect(menu.getByRole('menuitem')).toHaveCount(8);
+    await expect(menu.getByRole('menuitem')).toHaveCount(10);
+    await expect(menu.getByRole('menuitem', { name: 'Rename' })).toBeVisible();
+    await expect(menu.getByRole('menuitem', { name: 'Download Set' })).toBeVisible();
     await expect(menu.getByRole('menuitem', { name: 'Open Set' })).toBeVisible();
     await expect(menu.getByRole('menuitem', { name: 'Generate cards' })).toBeVisible();
     await expect(menu.getByRole('menuitem', { name: /^Save & move/ })).toBeVisible();

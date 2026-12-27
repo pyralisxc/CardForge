@@ -87,7 +87,7 @@ export const saveNewSetToDefaultLocation = async ({
       ? connections?.find((item) => item.accountId === preference.driveAccountId) ?? null
       : connections?.[0] ?? driveConnection ?? null);
     if (!isDriveReady(connection)) {
-      return { saved: false, reason: 'drive-unavailable', message: 'Google Drive needs attention in Locations before new Sets can save there.' };
+      return { saved: false, reason: 'drive-unavailable', message: 'Google Drive needs attention in Profile → Connected accounts before new Sets can save there.' };
     }
     try {
       await saveCardSetToGoogleDrive({ setId, name, asNew: true, renderThumbnail, accountId: connection?.accountId ?? null });

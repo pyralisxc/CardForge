@@ -115,7 +115,7 @@ export const chooseGoogleDriveFolderForSets = async (accountId: DriveAccount = n
   try {
     return { folder, existingAdded: await authorizeExistingGoogleDriveProjects(folder.id, accountId) };
   } catch {
-    // The folder is chosen either way; "Add existing projects" in Locations can finish this.
+    // The folder is chosen either way; "Add existing projects" in Profile → Connected accounts can finish this.
     return { folder, existingAdded: null };
   }
 };

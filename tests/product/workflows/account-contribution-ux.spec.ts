@@ -23,7 +23,7 @@ test.describe('account contribution surfaces', () => {
 
   test('translates retired pseudo-surfaces and Studio destination links', async ({ page }) => {
     await page.goto('/account?section=storage', { waitUntil: 'domcontentloaded', timeout: READY_TIMEOUT });
-    await expect(page.getByRole('heading', { name: 'Locations & connections' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Locations' })).toBeVisible();
 
     await page.goto('/account?section=billing', { waitUntil: 'domcontentloaded', timeout: READY_TIMEOUT });
     await expect(page.getByRole('heading', { name: 'Manage access, billing, and usage' })).toBeVisible();

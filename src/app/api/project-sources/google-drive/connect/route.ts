@@ -24,7 +24,7 @@ export async function GET(request: Request) {
     const ownerFingerprint = createHash('sha256').update(ownerUserId).digest('base64url');
     const returnTo = getSafeLocalReturnPath(
       params.get('returnTo') ?? undefined,
-      '/account?section=library&tool=locations',
+      '/account?section=profile&utility=storage',
     );
     const forceConsent = params.get('consent') === '1';
     // "Add another Google account" asks Google to show its account chooser with no hint.

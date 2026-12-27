@@ -73,7 +73,7 @@ function SignedInGoogleDriveSaveOffer({ driveLinked, driveNeedsReconnect, linked
             setBusy('create');
             void createGoogleDriveProjectFolder(GOOGLE_DRIVE_ROOT_FOLDER_NAME)
               .then(() => finish(`“${GOOGLE_DRIVE_ROOT_FOLDER_NAME}” folder ready in My Drive`))
-              .catch((error: unknown) => toast({ title: 'Drive folder was not made', description: error instanceof Error ? error.message : 'Try again from Locations.', variant: 'destructive' }))
+              .catch((error: unknown) => toast({ title: 'Drive folder was not made', description: error instanceof Error ? error.message : 'Try again from Profile → Connected accounts.', variant: 'destructive' }))
               .finally(() => setBusy(null));
           }}>{busy === 'create' ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}Make a CardForge folder</Button>
           <Button type="button" size="sm" variant="outline" disabled={busy !== null} onClick={() => {
@@ -85,7 +85,7 @@ function SignedInGoogleDriveSaveOffer({ driveLinked, driveNeedsReconnect, linked
                 const added = chosen.existingAdded ? ` with ${chosen.existingAdded} existing Set${chosen.existingAdded === 1 ? '' : 's'}` : '';
                 finish(`Sets will go in “${chosen.folder.name}”${added}`);
               })
-              .catch((error: unknown) => toast({ title: 'Drive folder was not chosen', description: error instanceof Error ? error.message : 'Try again from Locations.', variant: 'destructive' }))
+              .catch((error: unknown) => toast({ title: 'Drive folder was not chosen', description: error instanceof Error ? error.message : 'Try again from Profile → Connected accounts.', variant: 'destructive' }))
               .finally(() => { setBusy(null); onPickingChange?.(false); });
           }}>{busy === 'choose' ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}Choose a folder</Button>
         </div>
