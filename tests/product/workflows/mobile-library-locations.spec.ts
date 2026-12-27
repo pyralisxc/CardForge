@@ -432,9 +432,10 @@ test.describe('mobile Library location tools', () => {
     await driveLocation.tap();
 
     await expect(tool.getByRole('heading', { name: 'Google Drive', exact: true })).toBeVisible();
-    const signIn = tool.getByRole('link', { name: 'Sign in to connect', exact: true });
-    await expectTouchTarget(signIn);
-    await signIn.click({ trial: true });
+    // Linking Drive lives in Profile > Connected accounts; Locations points there.
+    const connectedAccounts = tool.getByRole('link', { name: 'Profile > Connected accounts', exact: true });
+    await connectedAccounts.scrollIntoViewIfNeeded();
+    await expect(connectedAccounts).toHaveAttribute('href', '/account?section=profile&utility=storage');
 
     await test.info().attach('mobile-library-locations', {
       body: await page.screenshot(),

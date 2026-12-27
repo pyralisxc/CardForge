@@ -330,7 +330,7 @@ function AccountProfileContent({
       surfaceRef={surfaceRef}
       statusContent={(
         <>
-          <EnvironmentStatus label="Connections" icon={HardDrive} onClick={() => openUtility('storage')} title="Open connected accounts" />
+          <EnvironmentStatus label="Connections" compactLabel="Accounts" icon={HardDrive} onClick={() => openUtility('storage')} title="Open connected accounts" />
           <span className="hidden md:contents">
             <EnvironmentStatus
               label={snapshot.identityLabel}
@@ -353,7 +353,7 @@ function AccountProfileContent({
         <EnvironmentSurfaceHeader
           eyebrow="Profile"
           title={isSignedIn ? accountName : 'Your CardForge profile'}
-          body="See where your Sets are saved, manage your account and plan, and choose your preferences."
+          body="Link your accounts, manage your sign-in and plan, and choose your preferences."
         />
         <AccountProfileSnapshot
           accountLabel={snapshot.accountLabel}
