@@ -3,12 +3,14 @@
 import { useMemo } from 'react';
 import { formatContentTaxonomyTag, getSemanticRoleLabel } from '@/features/pipeline/client';
 
-import { getLibraryScopeStatus, type LibraryScope } from '../model/libraryScopes';
+import { getLibraryScopeStatus, isOwnedWorkScope, type LibraryScope } from '../model/libraryScopes';
+import { belongsInMyWork, isLibraryUpload } from '../model/libraryPlaces';
+import { matchesMyWorkFilter } from '../model/myWorkFilter';
 import { accountLibraryKindLabels } from '../components/AccountLibraryItemRow';
 import { getPersonalLibraryStatus, type LibraryViewItem } from '../components/LibraryObjectPresentation';
 import { useAccountLibraryProjection } from './useAccountLibraryProjection';
 import { useLibrarySharedProjection } from './useLibrarySharedProjection';
-import type { AccountLibraryItem } from '../model/accountLibrary';
+import { getLocationBadgeLabel, type AccountLibraryItem } from '../model/accountLibrary';
 
 /** Search/filter metadata without rewriting the creator-authored description. */
 const semanticFacetLabels = (item: LibraryViewItem): string[] => {
@@ -62,8 +64,8 @@ const personalViewItem = (item: AccountLibraryItem): LibraryViewItem => {
   return {
     id: item.id, scope: 'personal', name: item.name, kindLabel: item.localResource
       ? item.localResource.kind.charAt(0).toUpperCase() + item.localResource.kind.slice(1)
-      : accountLibraryKindLabels[item.kind].replace(/s$/u, ''),
-    sourceLabel: item.locations.map((location) => location.label).join(' + '), statusLabel: status.label,
+      : item.designOf ? 'Design' : accountLibraryKindLabels[item.kind].replace(/s$/u, ''),
+    sourceLabel: item.locations.map(getLocationBadgeLabel).join(' + '), statusLabel: status.label,
     summary: [item.details.join(' · ') || 'Ready to inspect.', item.organization.type ? `Type: ${item.organization.type}` : null, item.organization.tags.length ? `Tags: ${item.organization.tags.join(' · ')}` : null].filter(Boolean).join(' · '),
     updatedAt: item.updatedAt ?? item.expiresAt, sizeBytes: item.sizeBytes, previewUrl: null, fontFamily: null, personal: item,
   };
@@ -109,20 +111,25 @@ export function useUnifiedLibraryView({
     ];
   }, [pipelineItems, publishedItems]);
   const scopeItems = useMemo(() => activeScope === 'personal'
-    ? personalItems
+    ? personalItems.filter((item) => item.scope === 'personal' && belongsInMyWork(item.personal, projection.query))
+    : activeScope === 'uploads'
+      // Uploads keeps its own list: My work's kind and update filters never hide artwork or fonts.
+      ? projection.items.filter((item) => isLibraryUpload(item) && matchesMyWorkFilter(item, {
+        query: projection.query, sources: projection.sourceFilters, types: projection.typeFilters, tags: projection.tagFilters, tagMatch: projection.tagMatch,
+      })).map(personalViewItem)
     : activeScope === 'published'
       ? contributorPublishedItems
-      : activeScope === 'campaigns'
+      : activeScope === 'campaigns' || activeScope === 'trash'
         ? []
         : pipelineAccess
           ? revisionItems ? pipelineItems : contributorPipelineItems
           : publishedItems,
-  [activeScope, contributorPipelineItems, contributorPublishedItems, personalItems, pipelineAccess, publishedItems, revisionItems, pipelineItems]);
+  [activeScope, contributorPipelineItems, contributorPublishedItems, personalItems, pipelineAccess, projection.items, projection.query, projection.sourceFilters, projection.tagFilters, projection.tagMatch, projection.typeFilters, publishedItems, revisionItems, pipelineItems]);
   const normalizedQuery = projection.query.trim().toLocaleLowerCase();
   const viewItems = useMemo(() => revisionItems ? pipelineItems : scopeItems.filter((item) => {
-    if (item.scope === 'personal' && projection.updatesOnly && !updateSetIds.has(item.personal.references.localSetId ?? '')) return false;
+    if (item.scope === 'personal' && activeScope === 'personal' && projection.updatesOnly && !updateSetIds.has(item.personal.references.localSetId ?? '')) return false;
     if (item.scope === 'personal') return true; // Personal search is owned by the projection.
-    if (activeScope !== 'personal' && sharedType !== 'all' && item.kindLabel !== sharedType && item.statusLabel !== sharedType && !semanticFacetLabels(item).includes(sharedType)) return false;
+    if (!isOwnedWorkScope(activeScope) && sharedType !== 'all' && item.kindLabel !== sharedType && item.statusLabel !== sharedType && !semanticFacetLabels(item).includes(sharedType)) return false;
     const tags = item.scope === 'published'
       ? [
           ...item.published.specialtyTags, ...item.published.useCaseTags,
@@ -144,12 +151,12 @@ export function useUnifiedLibraryView({
       ...searchTags, ...searchTags.map(formatContentTaxonomyTag), ...semanticFacetLabels(item),
     ].join(' ').toLocaleLowerCase().includes(normalizedQuery);
   }).toSorted((left, right) => {
-    if (activeScope === 'personal' && projection.sort === 'updates') {
+    if (isOwnedWorkScope(activeScope) && projection.sort === 'updates') {
       const attention = Number(right.scope === 'personal' && updateSetIds.has(right.personal.references.localSetId ?? ''))
         - Number(left.scope === 'personal' && updateSetIds.has(left.personal.references.localSetId ?? ''));
       if (attention) return attention;
     }
-    if (activeScope !== 'personal' && projection.sort !== 'name') {
+    if (!isOwnedWorkScope(activeScope) && projection.sort !== 'name') {
       const featured = compareFeatured(left, right);
       if (featured) return featured;
     }
@@ -166,24 +173,27 @@ export function useUnifiedLibraryView({
     ...semanticFacetLabels(item),
   ]))].toSorted(), [activeScope, scopeItems]);
   const itemMap = useMemo(() => new Map([...personalItems, ...publishedItems, ...pipelineItems].map((item) => [item.id, item])), [personalItems, pipelineItems, publishedItems]);
-  const activeFailure = revisionPage ? revisionPage.failure : activeScope === 'campaigns'
+  const activeFailure = revisionPage ? revisionPage.failure : activeScope === 'campaigns' || activeScope === 'trash'
     ? null
-    : activeScope === 'personal'
+    : isOwnedWorkScope(activeScope)
       ? projection.failures[0] ?? null
       : activeScope === 'pipeline' && pipelineAccess
         ? shared.pipelineFailure ?? shared.catalogFailure
         : shared.catalogFailure;
-  const activeLoading = revisionPage ? revisionPage.loading : activeScope === 'campaigns'
+  const activeLoading = revisionPage ? revisionPage.loading : activeScope === 'campaigns' || activeScope === 'trash'
     ? false
-    : activeScope === 'personal'
+    : isOwnedWorkScope(activeScope)
       ? projection.isLoading
       : activeScope === 'pipeline' && pipelineAccess
         ? shared.pipelineLoading || shared.catalogLoading
           || (!shared.program && !shared.pipelineFailure)
           || (!shared.catalog && !shared.catalogFailure)
         : shared.catalogLoading || (!shared.catalog && !shared.catalogFailure);
-  const unfilteredScopeItemCount = revisionPage ? revisionPage.total : activeScope === 'personal' ? projection.items.length : scopeItems.length;
-  const activeStatus = activeScope === 'campaigns'
+  const unfilteredScopeItemCount = revisionPage ? revisionPage.total
+    : activeScope === 'personal' ? projection.items.filter((item) => belongsInMyWork(item, '')).length
+      : activeScope === 'uploads' ? projection.items.filter(isLibraryUpload).length
+        : scopeItems.length;
+  const activeStatus = activeScope === 'campaigns' || activeScope === 'trash'
     ? { kind: 'ready' as const, label: 'Workspace' }
     : getLibraryScopeStatus({ loading: activeLoading, itemCount: unfilteredScopeItemCount, failure: activeFailure?.message ?? null });
 

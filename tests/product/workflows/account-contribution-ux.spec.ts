@@ -37,12 +37,12 @@ test.describe('account contribution surfaces', () => {
   test('keeps contribution work inside the responsive Library environment', async ({ page }) => {
     await page.goto('/account?section=library&scope=pipeline', { waitUntil: 'domcontentloaded', timeout: READY_TIMEOUT });
 
-    await expect(page.getByRole('navigation', { name: 'Library scopes' })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Library places' })).toBeVisible();
     await expect(page.getByText('Contributor', { exact: true })).toHaveCount(0);
 
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(page.getByRole('navigation', { name: 'CardForge zones' })).toBeVisible();
-    await expect(page.getByRole('navigation', { name: 'Library scopes' })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Library places' })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await expectNoWcagViolations(page);
   });

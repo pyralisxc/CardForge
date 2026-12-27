@@ -205,12 +205,17 @@ export default async function AccountPage({
           canUseProjectFiles={entitlement.capabilities.canUseProjectFiles}
           signInReturnTo={activeSection === 'profile' ? '/account?section=profile&utility=storage' : '/account?section=library&tool=locations'}
         />}
-        connectedAssets={<ConnectedPersonalLibraryPanel
-          embedded
-          isSignedIn={entitlement.isSignedIn}
-          canUseConnectedStorage={entitlement.capabilities.canUseProjectFiles}
-          signInReturnTo={activeSection === 'profile' ? '/account?section=profile&utility=storage' : '/account?section=library&tool=locations'}
-        />}
+      />
+    </SiteContentProvider>
+  );
+
+  const uploadsPanel = (
+    <SiteContentProvider key="library-uploads-copy" content={accountContent}>
+      <ConnectedPersonalLibraryPanel
+        embedded
+        isSignedIn={entitlement.isSignedIn}
+        canUseConnectedStorage={entitlement.capabilities.canUseProjectFiles}
+        signInReturnTo="/account?section=library&scope=uploads"
       />
     </SiteContentProvider>
   );
@@ -255,6 +260,7 @@ export default async function AccountPage({
                     : undefined}
                 initialTool={params.tool === 'locations' || storageStatus !== null || params.section === 'storage' ? 'locations' : null}
                 storageConnections={storageConnections}
+                uploadsPanel={uploadsPanel}
               />
             ) : (
               <AccountDeskBoundary initialAuthConfigured={authConfigured}>

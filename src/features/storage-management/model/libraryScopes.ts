@@ -1,4 +1,5 @@
-export type LibraryScope = 'personal' | 'published' | 'pipeline' | 'campaigns';
+/** Places down the side of the Library. Ids stay stable for links; labels follow the glossary. */
+export type LibraryScope = 'personal' | 'published' | 'pipeline' | 'uploads' | 'campaigns' | 'trash';
 export type LibraryDensity = 'gallery' | 'list' | 'expanded';
 
 export interface LibraryScopeDefinition {
@@ -22,21 +23,27 @@ export interface LibraryScopeStatus {
 const LIBRARY_SCOPE_DEFINITIONS: readonly LibraryScopeDefinition[] = [
   {
     id: 'personal',
-    label: 'Personal',
-    description: 'Your Sets, projects, connected files, and temporary work.',
-    owner: 'You and your providers',
+    label: 'My work',
+    description: 'Your Sets, reusable Templates and drafts, wherever they are saved.',
+    owner: 'Everything you own',
   },
   {
     id: 'pipeline',
-    label: 'Pipeline',
-    description: 'Templates, Sets, artwork, and other shared work available to your account.',
-    owner: 'CardForge Pipeline',
+    label: 'Shared',
+    description: 'Templates, Sets, artwork and other work people published that you can start from.',
+    owner: 'From the Pipeline',
   },
   {
     id: 'published',
     label: 'Published',
-    description: 'Your contributions currently published through the CardForge Pipeline.',
+    description: 'Your own work that is published through the Pipeline.',
     owner: 'Your published work',
+  },
+  {
+    id: 'uploads',
+    label: 'Uploads',
+    description: 'Artwork and fonts you added, ready to use in any Set.',
+    owner: 'Artwork and fonts',
   },
   {
     id: 'campaigns',
@@ -44,7 +51,16 @@ const LIBRARY_SCOPE_DEFINITIONS: readonly LibraryScopeDefinition[] = [
     description: 'Campaign packages, coordinated variants, and reusable campaign media available to your granted role.',
     owner: 'Marketing workspace',
   },
+  {
+    id: 'trash',
+    label: 'Trash',
+    description: 'Things you can still restore.',
+    owner: 'Recoverable for a while',
+  },
 ];
+
+/** My work and Uploads are both views of the work you own. */
+export const isOwnedWorkScope = (scope: LibraryScope): boolean => scope === 'personal' || scope === 'uploads';
 
 export const getLibraryScopeDefinitions = (
   viewer: LibraryScopeViewer,

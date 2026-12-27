@@ -171,6 +171,9 @@ describe('browser project package materialization', () => {
     expect(result.setName).toBe('Editable Published Copy');
     expect(state.storedCards[0]?.uniqueId).not.toBe(source.storedCards[0]?.uniqueId);
     expect(state.storedCards[0]?.setId).toBe(result.setId);
+    // The starter's Design lives only inside the new Set; no loose copy is left in My work.
+    expect(state.userTemplates.map((template) => template.id)).toEqual([state.storedCards[0]?.templateId]);
+    expect(state.cardSets.find((set) => set.id === result.setId)?.templateIds).toEqual([state.storedCards[0]?.templateId]);
     expect(snapshot.manifest.projectRevision).toMatch(/^[a-f0-9]{64}$/u);
     expect((await createCardForgeProjectPackageBlob(snapshot)).size).toBe(packageBlob.size);
   });

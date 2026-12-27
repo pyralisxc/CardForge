@@ -6,7 +6,8 @@ import { Check, ChevronRight, FolderOpen, Layers3, PackagePlus, Pencil, PenTool,
 import { Button } from '@/components/ui/button';
 import { CardPreview, CardWatermarkOverlay, shouldShowVisibleCardWatermark } from '@/features/card-rendering/client';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { getTemplateReferenceSets, useProjectStore } from '@/features/project/client/workspace';
 import { BulkGenerator } from '@/features/card-generator/components/BulkGenerator';
 import { SelectionFieldEditor } from '@/features/card-generator/components/SelectionFieldEditor';
 import type { CardSet } from '@/domain/cards';
@@ -16,7 +17,7 @@ import {
   resolveTemplateCardFormat,
   type TemplateCardFormatSource,
 } from '@/domain/card-formats';
-import type { TCGCardTemplate } from '@/domain/templates';
+import { groupDesignsBySet, type TCGCardTemplate } from '@/domain/templates';
 import type { DisplayCard } from '@/domain/rendering';
 import { trackCardForgeEvent } from '@/features/analytics/client';
 import { PipelineSourceHeart } from '@/features/pipeline/client/engagement';
@@ -115,6 +116,18 @@ export function GenerationWorkspace(props: GenerationWorkspaceProps) {
     setGenerationStage('data');
     setSelectionDataMode(false);
   }, [activeCardSet.id, hasSelectionScope]);
+  // This Set's Designs first, other Sets' under their names, then reusable Templates.
+  const cardSets = useProjectStore((state) => state.cardSets);
+  const storedCards = useProjectStore((state) => state.storedCards);
+  const storeTemplates = useProjectStore((state) => state.userTemplates);
+  const designOwners = useMemo(() => getTemplateReferenceSets({ cardSets, storedCards, userTemplates: storeTemplates }), [cardSets, storeTemplates, storedCards]);
+  const renderDesignOptions = (options: readonly TCGCardTemplate[]) => {
+    const option = (template: TCGCardTemplate) => <SelectItem key={template.id || template.name} value={template.id || template.name}>{template.name || template.id} · {getTemplateCardMeasurement(template, 'mm').label}</SelectItem>;
+    const setNames = new Map(cardSets.map((set) => [set.id, set.id === activeCardSet.id ? `this Set` : set.name]));
+    const { groups, reusable } = groupDesignsBySet(options, designOwners, setNames, null);
+    const ordered = groups.toSorted((left, right) => Number(right.setId === activeCardSet.id) - Number(left.setId === activeCardSet.id));
+    return <>{ordered.map((group) => <SelectGroup key={group.setId}><SelectLabel>Design in {group.setName}</SelectLabel>{group.templates.map(option)}</SelectGroup>)}{reusable.length && ordered.length ? <SelectGroup><SelectLabel>Templates</SelectLabel>{reusable.map(option)}</SelectGroup> : reusable.map(option)}</>;
+  };
 
   const requestMatchingBack = useCallback(() => {
     if (!selectedTemplate) return;
@@ -144,8 +157,8 @@ export function GenerationWorkspace(props: GenerationWorkspaceProps) {
       {generationStage === 'setup' ? <section data-workflow-step="setup" tabIndex={-1} aria-labelledby="generator-setup-heading" className="outline-none">
         <div className="mb-4 flex items-center gap-2"><Layers3 className="h-5 w-5 text-primary" /><div><h2 id="generator-setup-heading" className="text-base font-semibold">Generate into {activeCardSet.name}</h2><p className="text-xs text-muted-foreground">This Set came from Desk. Choose the front and back designs for the next cards.</p></div></div>
         <div className={styles.setupGrid}>
-          <div><Label htmlFor="deck-front-template">Template</Label><Select value={generatorSelectedTemplateId ?? undefined} onValueChange={(value) => onTemplateSelectionChange(value)} disabled={templates.length === 0}><SelectTrigger id="deck-front-template"><SelectValue placeholder="Choose a Template" /></SelectTrigger><SelectContent>{templates.map((template) => <SelectItem key={template.id || template.name} value={template.id || template.name}>{template.name || template.id} · {getTemplateCardMeasurement(template, 'mm').label}</SelectItem>)}</SelectContent></Select>{selectedTemplate?.templateSource === 'default' ? <PipelineSourceHeart registryAssetId={selectedTemplate.id ?? undefined} template={selectedTemplate} name={selectedTemplate.name} className="mt-1.5" /> : null}</div>
-          <div><Label htmlFor="deck-backing-template">Card back</Label><Select value={generatorSelectedBackingTemplateId || '_none_'} onValueChange={(value) => { onBackingTemplateSelectionChange(value === '_none_' ? null : value); trackCardForgeEvent('card_back_selected', { format_id: selectedFormat?.formatId ?? 'custom', has_matching_back: value !== '_none_' }); }}><SelectTrigger id="deck-backing-template"><SelectValue placeholder="Choose card back" /></SelectTrigger><SelectContent><SelectItem value="_none_">No card back</SelectItem>{compatibleBackTemplates.map((template) => <SelectItem key={template.id || template.name} value={template.id || template.name}>{template.name || template.id} · {getTemplateCardMeasurement(template, 'mm').label}</SelectItem>)}</SelectContent></Select>{selectedBackingTemplate?.templateSource === 'default' ? <PipelineSourceHeart registryAssetId={selectedBackingTemplate.id ?? undefined} template={selectedBackingTemplate} name={selectedBackingTemplate.name} className="mt-1.5" /> : null}
+          <div><Label htmlFor="deck-front-template">Template</Label><Select value={generatorSelectedTemplateId ?? undefined} onValueChange={(value) => onTemplateSelectionChange(value)} disabled={templates.length === 0}><SelectTrigger id="deck-front-template"><SelectValue placeholder="Choose a Template" /></SelectTrigger><SelectContent>{renderDesignOptions(templates)}</SelectContent></Select>{selectedTemplate?.templateSource === 'default' ? <PipelineSourceHeart registryAssetId={selectedTemplate.id ?? undefined} template={selectedTemplate} name={selectedTemplate.name} className="mt-1.5" /> : null}</div>
+          <div><Label htmlFor="deck-backing-template">Card back</Label><Select value={generatorSelectedBackingTemplateId || '_none_'} onValueChange={(value) => { onBackingTemplateSelectionChange(value === '_none_' ? null : value); trackCardForgeEvent('card_back_selected', { format_id: selectedFormat?.formatId ?? 'custom', has_matching_back: value !== '_none_' }); }}><SelectTrigger id="deck-backing-template"><SelectValue placeholder="Choose card back" /></SelectTrigger><SelectContent><SelectItem value="_none_">No card back</SelectItem>{renderDesignOptions(compatibleBackTemplates)}</SelectContent></Select>{selectedBackingTemplate?.templateSource === 'default' ? <PipelineSourceHeart registryAssetId={selectedBackingTemplate.id ?? undefined} template={selectedBackingTemplate} name={selectedBackingTemplate.name} className="mt-1.5" /> : null}
             {selectedTemplate && compatibleBackTemplates.length > 0 ? <div className="mt-2 grid gap-2">{selectedBackingTemplate?.id ? <Button type="button" size="sm" variant="outline" className="w-full justify-start" onClick={() => onEditSelectedBack(selectedBackingTemplate.id!)}><Pencil className="mr-2 h-4 w-4" /> Edit selected back</Button> : null}<Button type="button" size="sm" variant="outline" className="w-full justify-start" onClick={requestMatchingBack}><Plus className="mr-2 h-4 w-4" /> Create matching back</Button><Button type="button" size="sm" variant="ghost" className="w-full justify-start" onClick={onManageCardBacks}><FolderOpen className="mr-2 h-4 w-4" /> Manage card backs</Button></div> : null}
             {selectedTemplate && compatibleBackTemplates.length === 0 ? <div className="mt-2 space-y-2 rounded-md border border-amber-500/35 bg-amber-500/10 p-3 text-xs"><p className="font-medium text-foreground">No matching card back yet</p><p className="leading-5 text-muted-foreground">This design uses {selectedFormat ? `${selectedFormat.widthMm} × ${selectedFormat.heightMm} mm` : 'a custom size'}. Create a matching back now, or continue without one.</p><Button type="button" size="sm" variant="outline" className="w-full" onClick={requestMatchingBack}>Create matching card back</Button></div> : null}
           </div>

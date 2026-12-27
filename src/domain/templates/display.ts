@@ -25,3 +25,16 @@ export const getTemplateDisplayName = (template: Pick<TCGCardTemplate, 'id' | 'n
   const name = template.name || template.id || 'Untitled template';
   return `${name} (${getTemplateLibraryDescription(template)})`;
 };
+
+/**
+ * "from <creator> · revision N" for a Design or Template that came from the
+ * Pipeline, only when both the creator and the revision are known.
+ */
+export const getTemplateProvenanceLine = (
+  template?: Pick<TCGCardTemplate, 'templateLibrarySource' | 'templateContributorName' | 'templateRevision'> | null,
+): string | null => {
+  const creator = template?.templateContributorName?.trim();
+  const revision = template?.templateRevision;
+  if (template?.templateLibrarySource !== 'pipeline' || !creator || typeof revision !== 'number' || !Number.isInteger(revision) || revision < 1) return null;
+  return `from ${creator} · revision ${revision}`;
+};

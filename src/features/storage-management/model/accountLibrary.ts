@@ -88,6 +88,8 @@ export interface AccountLibraryItem {
   references: AccountLibraryReferences;
   localResource?: LocalLibraryResource;
   organization: AccountLibraryOrganization;
+  /** A Set's Design lives inside its Set; it shows loose only in search results. */
+  designOf?: { setId: string; setName: string };
 }
 
 export const getAccountLibraryWorkPreview = (
@@ -149,7 +151,7 @@ interface LocalSetInput {
 interface LocalTemplateInput {
   id: string;
   name: string;
-  ownership?: { kind: 'set'; setName: string } | { kind: 'shared' } | { kind: 'unavailable' };
+  ownership?: { kind: 'set'; setId: string; setName: string } | { kind: 'shared' } | { kind: 'unavailable' };
 }
 
 interface DriveProjectInput {
@@ -315,9 +317,9 @@ export const buildAccountLibraryItems = ({
       kind: 'template',
       name: template.name,
       locations: [{ source: 'device', status: 'available', label: 'Browser storage' }],
-      details: template.ownership?.kind === 'set' ? ['Set Template', `Owned by ${template.ownership.setName}`]
+      details: template.ownership?.kind === 'set' ? [`In ${template.ownership.setName}`]
         : template.ownership?.kind === 'shared' ? ['Personal Template', 'Referenced by multiple Sets · review ownership']
-          : template.ownership?.kind === 'unavailable' ? ['Set Template', 'Owner Set unavailable']
+          : template.ownership?.kind === 'unavailable' ? ['Its Set is unavailable']
             : ['Reusable personal Template', 'Reusable in Studio'],
       sizeBytes: null,
       revision: null,
@@ -326,6 +328,7 @@ export const buildAccountLibraryItems = ({
       webViewLink: null,
       references: { localTemplateId: template.id },
       organization: organization('resource', 'working', 'Template'),
+      ...(template.ownership?.kind === 'set' ? { designOf: { setId: template.ownership.setId, setName: template.ownership.setName } } : {}),
     });
   }
 
@@ -491,6 +494,16 @@ export const applyAccountLibraryPrivateOrganization = (
     },
   };
 });
+
+/** The Location badge on a Set, in the glossary's words. */
+export const getLocationBadgeLabel = (location: Pick<AccountLibraryLocation, 'source' | 'label'>): string => {
+  switch (location.source) {
+    case 'device': return 'This device';
+    case 'google-drive': return 'Google Drive';
+    case 'local-folder': return 'Folder on this computer';
+    default: return location.label;
+  }
+};
 
 export const getAccountLibrarySourceLabel = (source: AccountLibrarySource): string => {
   switch (source) {

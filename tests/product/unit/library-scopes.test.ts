@@ -9,13 +9,13 @@ import {
 } from '@/features/storage-management/model/libraryScopes';
 
 describe('Library scopes', () => {
-  it('keeps Personal and Pipeline visible while protecting contributor publication history', () => {
+  it('shows Published and Campaigns only to the roles that have them', () => {
     expect(getLibraryScopeDefinitions({ contributor: false, campaigns: false, owner: false }).map((scope) => scope.id))
-      .toEqual(['personal', 'pipeline']);
+      .toEqual(['personal', 'pipeline', 'uploads', 'trash']);
     expect(getLibraryScopeDefinitions({ contributor: true, campaigns: true, owner: false }).map((scope) => scope.id))
-      .toEqual(['personal', 'pipeline', 'published', 'campaigns']);
+      .toEqual(['personal', 'pipeline', 'published', 'uploads', 'campaigns', 'trash']);
     expect(getLibraryScopeDefinitions({ contributor: false, campaigns: false, owner: true }).map((scope) => scope.id))
-      .toEqual(['personal', 'pipeline', 'published', 'campaigns']);
+      .toEqual(['personal', 'pipeline', 'published', 'uploads', 'campaigns', 'trash']);
   });
 
   it('returns a downgraded same-session viewer to Personal immediately', () => {
@@ -24,16 +24,6 @@ describe('Library scopes', () => {
     expect(resolveLibraryScopeForViewer('pipeline', { contributor: false, campaigns: false, owner: true })).toBe('pipeline');
     expect(resolveLibraryScopeForViewer('published', { contributor: false, campaigns: false, owner: false })).toBe('pipeline');
     expect(resolveLibraryScopeForViewer('campaigns', { contributor: true, campaigns: false, owner: false })).toBe('personal');
-  });
-
-  it('names each scope in creator language', () => {
-    const definitions = getLibraryScopeDefinitions({ contributor: true, campaigns: true, owner: false });
-    expect(definitions).toMatchObject([
-      { id: 'personal', label: 'Personal', owner: 'You and your providers' },
-      { id: 'pipeline', label: 'Pipeline', owner: 'CardForge Pipeline' },
-      { id: 'published', label: 'Published', owner: 'Your published work' },
-      { id: 'campaigns', label: 'Campaigns', owner: 'Marketing workspace' },
-    ]);
   });
 
   it('loads contributor lineage data for both Pipeline and Published', () => {

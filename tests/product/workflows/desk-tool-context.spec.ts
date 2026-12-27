@@ -1018,7 +1018,7 @@ test('@golden shared Actions follows Desk, Library, Design and Profile', async (
   await trigger.click();
   await expect(menu).toContainText('Library actions');
   await menu.getByRole('button', { name: 'Search', exact: true }).click();
-  await expect(page.getByRole('searchbox', { name: /Search personal/i })).toBeFocused();
+  await expect(page.getByRole('searchbox', { name: /Search my work/i })).toBeFocused();
   await page.getByRole('button', { name: 'Open Set in Library', exact: true }).click();
   await page.getByRole('button', { name: /Design Template Scale Fixture Template/ }).click();
   await trigger.click();
@@ -1058,7 +1058,7 @@ test('@golden Desk and Library save and reset their own search views', async ({ 
     const original = IDBObjectStore.prototype.put;
     (window as typeof window & { restoreViewPut?: () => void }).restoreViewPut = () => { IDBObjectStore.prototype.put = original; };
     IDBObjectStore.prototype.put = function (value, key) {
-      if (typeof key === 'string' && key.startsWith('project-preferences:desk-view-preferences:')) throw new DOMException('Simulated write failure', 'QuotaExceededError');
+      if (typeof key === 'string' && key.startsWith('project-preferences:saved-views:')) throw new DOMException('Simulated write failure', 'QuotaExceededError');
       return original.call(this, value, key);
     };
   });
@@ -1073,7 +1073,7 @@ test('@golden Desk and Library save and reset their own search views', async ({ 
   await page.getByRole('menuitemcheckbox', { name: 'Desk filters only' }).click();
   await expect(deskSearch).toHaveValue('Other search');
   await page.goto('/account?section=library&scope=personal', { waitUntil: 'networkidle' });
-  const librarySearch = page.getByRole('searchbox', { name: 'Search personal' });
+  const librarySearch = page.getByRole('searchbox', { name: 'Search my work' });
   await librarySearch.fill('100 Card Scale Set');
   const libraryUpdates = page.getByRole('button', { name: 'Filter by Update review' });
   await libraryUpdates.click();
@@ -1083,7 +1083,7 @@ test('@golden Desk and Library save and reset their own search views', async ({ 
     const original = IDBObjectStore.prototype.put;
     (window as typeof window & { restoreViewPut?: () => void }).restoreViewPut = () => { IDBObjectStore.prototype.put = original; };
     IDBObjectStore.prototype.put = function (value, key) {
-      if (typeof key === 'string' && key.startsWith('project-preferences:library-views:')) throw new DOMException('Simulated write failure', 'QuotaExceededError');
+      if (typeof key === 'string' && key.startsWith('project-preferences:saved-views:')) throw new DOMException('Simulated write failure', 'QuotaExceededError');
       return original.call(this, value, key);
     };
   });
@@ -1122,9 +1122,9 @@ test('@golden Desk and Library save and reset their own search views', async ({ 
   await expect(libraryUpdates).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Save view', exact: true }).click();
   await page.getByLabel('Name this Library view').fill('My Library search');
-  await page.getByRole('button', { name: /^Pipeline\s/ }).click();
+  await page.getByRole('button', { name: /^Shared\s/ }).click();
   await expect(page.getByLabel('Name this Library view')).toHaveCount(0);
-  await page.getByRole('button', { name: /^Personal\s/ }).click();
+  await page.getByRole('button', { name: /^My work\s/ }).click();
   await page.getByRole('button', { name: 'Apply a saved Library view' }).click();
   await page.getByRole('menuitemcheckbox', { name: 'My Library search' }).click();
   await expect(librarySearch).toHaveValue('100 Card Scale Set');
@@ -1135,7 +1135,7 @@ test('@golden Desk search remains usable when view preferences cannot be read', 
   await page.addInitScript(() => {
     const original = IDBObjectStore.prototype.get;
     IDBObjectStore.prototype.get = function (key) {
-      if (typeof key === 'string' && key.startsWith('project-preferences:desk-view-preferences:')) throw new DOMException('Simulated read failure', 'UnknownError');
+      if (typeof key === 'string' && key.startsWith('project-preferences:saved-views:')) throw new DOMException('Simulated read failure', 'UnknownError');
       return original.call(this, key);
     };
   });

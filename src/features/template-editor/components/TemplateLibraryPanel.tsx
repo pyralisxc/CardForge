@@ -1,14 +1,15 @@
 "use client";
 import { PipelineSourceHeart } from '@/features/pipeline/client/engagement';
 
-import { useState, type ChangeEvent, type RefObject } from 'react';
+import { useMemo, useState, type ChangeEvent, type RefObject } from 'react';
 import { Copy, FolderDown, FolderUp, Layers, Lock, Plus, Trash2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { getTemplateReferenceSets, useProjectStore } from '@/features/project/client/workspace';
 import { CardPreview } from '@/features/card-rendering/client';
 import { CardWatermarkOverlay } from '@/features/card-rendering/client';
-import { getTemplateLibraryDescription, getTemplateLibraryLabel, splitCardBackTemplates } from '@/domain/templates';
+import { getTemplateLibraryDescription, getTemplateLibraryLabel, groupDesignsBySet, splitCardBackTemplates } from '@/domain/templates';
 import { cn } from '@/shared/classNames';
 import { WorkspaceSection } from '@/features/template-editor/components/WorkspaceSection';
 import type { TCGCardTemplate, TemplateUsage } from '@/domain/templates';
@@ -95,7 +96,17 @@ export function TemplateLibraryPanel({
 }: TemplateLibraryPanelProps) {
   const [showAllTemplates, setShowAllTemplates] = useState(false);
   const [showAllCardBacks, setShowAllCardBacks] = useState(false);
-  const frontUserTemplates = splitCardBackTemplates(userTemplates).fronts;
+  const frontUserTemplates = useMemo(() => splitCardBackTemplates(userTemplates).fronts, [userTemplates]);
+  const cardSets = useProjectStore((state) => state.cardSets);
+  const storedCards = useProjectStore((state) => state.storedCards);
+  const storeTemplates = useProjectStore((state) => state.userTemplates);
+  const designGroups = useMemo(() => groupDesignsBySet(
+    [...frontUserTemplates, ...backFaceTemplates.filter((template) => template.templateSource !== 'default')],
+    getTemplateReferenceSets({ cardSets, storedCards, userTemplates: storeTemplates }),
+    new Map(cardSets.map((set) => [set.id, set.name])),
+    currentTemplateId,
+  ), [backFaceTemplates, cardSets, currentTemplateId, frontUserTemplates, storeTemplates, storedCards]);
+  const groupedIds = new Set(designGroups.groups.flatMap((group) => group.templates.map((template) => template.id)));
   const allListedTemplates = [...defaultTemplates, ...frontUserTemplates, ...backFaceTemplates];
   const shouldShowUnsavedCurrentTemplate = Boolean(
     currentTemplateId && !allListedTemplates.some((template) => template.id === currentTemplateId)
@@ -125,11 +136,19 @@ export function TemplateLibraryPanel({
             {defaultTemplates.map((template) => (
               <SelectItem key={template.id!} value={template.id!}>{getTemplateLibraryLabel(template)} / {template.name}</SelectItem>
             ))}
-            {frontUserTemplates.map((template) => (
+            {frontUserTemplates.filter((template) => !groupedIds.has(template.id)).map((template) => (
               <SelectItem key={template.id!} value={template.id!}>{getTemplateLibraryLabel(template)} / {template.name}</SelectItem>
             ))}
-            {backFaceTemplates.map((template) => (
+            {backFaceTemplates.filter((template) => !groupedIds.has(template.id)).map((template) => (
               <SelectItem key={template.id!} value={template.id!}>{getTemplateLibraryLabel(template)} / {template.name}</SelectItem>
+            ))}
+            {designGroups.groups.map((group) => (
+              <SelectGroup key={group.setId}>
+                <SelectLabel>Design in {group.setName}</SelectLabel>
+                {group.templates.map((template) => (
+                  <SelectItem key={template.id!} value={template.id!}>{template.templateUsage === 'back-preset' ? 'Card back' : 'Front'} / {template.name}</SelectItem>
+                ))}
+              </SelectGroup>
             ))}
           </SelectContent>
         </Select>

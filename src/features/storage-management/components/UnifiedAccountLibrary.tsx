@@ -58,6 +58,8 @@ import {
 import { useLibraryRevisionQueue } from '../hooks/useLibraryRevisionQueue';
 import { LibraryRevisionQueueControls } from './LibraryRevisionQueueControls';
 import { SharedPipelineTrashCollection } from './SharedPipelineTrashCollection';
+import { AssistantDraftLibrary } from './AssistantDraftLibrary';
+import { LibraryTrashPlace } from './LibraryTrashPlace';
 import { LibraryCollection } from './LibraryCollection';
 import { SetTrashDialog } from './SetTrashDialog';
 import { RenameSetDialog } from './RenameSetDialog';
@@ -125,13 +127,16 @@ interface UnifiedAccountLibraryProps {
   initialTool?: 'locations' | null;
   initialCampaignNotice?: { kind: 'success' | 'error'; message: string };
   storageConnections?: ReactNode;
+  /** Connected artwork and fonts, managed under Uploads. */
+  uploadsPanel?: ReactNode;
 }
 
-export function UnifiedAccountLibrary({ persistenceScope, experience, businessIdentity, initialReturnContextKey = null, initialTool = null, initialCampaignNotice, storageConnections }: UnifiedAccountLibraryProps) {
+export function UnifiedAccountLibrary({ persistenceScope, experience, businessIdentity, initialReturnContextKey = null, initialTool = null, initialCampaignNotice, storageConnections, uploadsPanel }: UnifiedAccountLibraryProps) {
   const toolCloseControl = useRef<(() => void) | null>(null);
   const isSignedIn = experience.signedIn;
   const pipelineAccess = experience.contributor.canSubmit || experience.contributor.canReview || experience.contributor.canPublish;
   const projection = useAccountLibraryProjection({ persistenceScope, isSignedIn, manageLibraryView: true });
+  const libraryRouter = projection.router;
   const guideLink = useGuideZoneLink(persistenceScope);
   const { toast } = useToast();
   const workspaceUpdates = useWorkspaceUpdates();
@@ -147,7 +152,7 @@ export function UnifiedAccountLibrary({ persistenceScope, experience, businessId
   const activeScope = resolveLibraryScopeForViewer(scope, { contributor: pipelineAccess, campaigns: campaignAccess, owner: experience.owner });
   const shared = useLibrarySharedProjection({ pipelineEnabled: pipelineAccess, activeScope });
   const { catalog: reviewCatalog, acceptProgram: acceptReviewProgram } = shared;
-  const [sharedTrashMode, setSharedTrashMode] = useState(false);
+  const sharedTrashMode = activeScope === 'trash';
   const [sharedTrashRefreshEpoch, setSharedTrashRefreshEpoch] = useState(0);
 
 
@@ -316,7 +321,7 @@ export function UnifiedAccountLibrary({ persistenceScope, experience, businessId
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const requestedScope = params.get('scope');
-    if (requestedScope === 'published' || requestedScope === 'pipeline' || requestedScope === 'campaigns') setScope(requestedScope);
+    if (requestedScope === 'published' || requestedScope === 'pipeline' || requestedScope === 'uploads' || requestedScope === 'campaigns' || requestedScope === 'trash') setScope(requestedScope);
     const tool = params.get('tool');
     const reviewSubmission = params.get('reviewSubmission'); const reviewLineage = params.get('reviewLineage');
     const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -395,7 +400,7 @@ export function UnifiedAccountLibrary({ persistenceScope, experience, businessId
       if (setOpenContext.current !== context) { setRequestedReviewNotice(null); return; }
       if (engagement.voteIssue) throw new Error(engagement.voteIssue);
       if (engagement.trashedAt) {
-        setTrashReviewNotice(target); setSharedTrashMode(true); setRequestedReviewNotice(null); return;
+        setTrashReviewNotice(target); setScope('trash'); libraryRouter.replace('/account?section=library&scope=trash'); setRequestedReviewNotice(null); return;
       }
       // Notices can arrive after the Library's last load. Re-read its authorized
       // projection before interpreting absence as a lifecycle change.
@@ -418,7 +423,7 @@ export function UnifiedAccountLibrary({ persistenceScope, experience, businessId
           if (!current || persistenceScope !== getProjectPersistenceScope()) return;
           if (setOpenContext.current !== context) { setRequestedReviewNotice(null); return; }
           if (sharedTrash.items.some(row => row.id === target.submissionId && row.lineageId === target.lineageId)) {
-            setTrashReviewNotice(target); setSharedTrashMode(true); setRequestedReviewNotice(null); return;
+            setTrashReviewNotice(target); setScope('trash'); libraryRouter.replace('/account?section=library&scope=trash'); setRequestedReviewNotice(null); return;
           }
           if (!sharedTrash.items.length || page * sharedTrash.pageSize >= sharedTrash.total) break;
         }
@@ -436,7 +441,7 @@ export function UnifiedAccountLibrary({ persistenceScope, experience, businessId
       toast({ title: 'Revision unavailable', description: denied ? 'This exact Pipeline revision is no longer available for review.' : 'The exact Pipeline revision could not be confirmed. Try the notice again.', variant: 'destructive' });
     });
     return () => { current = false; };
-  }, [requestedReviewNotice, activeScope, activeTool, activeLoading, reviewCatalog, acceptReviewProgram, experience.contributor.canReview, persistenceScope, pipelineNoticeReady, pipelineNoticeError, acknowledgePipelineNotice, toast]);
+  }, [requestedReviewNotice, activeScope, activeTool, activeLoading, reviewCatalog, acceptReviewProgram, experience.contributor.canReview, persistenceScope, pipelineNoticeReady, pipelineNoticeError, acknowledgePipelineNotice, toast, libraryRouter]);
   cardEditContext.current = { scope: persistenceScope, itemId: currentItem?.id ?? '' };
   setOpenContext.current = JSON.stringify([persistenceScope, activeScope, activeTool, openedSetId ? `set:${openedSetId}` : selection.objectId]);
   if (setPreparationContext.current.key !== setOpenContext.current || setPreparationContext.current.selection !== selection) {
@@ -593,7 +598,7 @@ export function UnifiedAccountLibrary({ persistenceScope, experience, businessId
   };
   const chooseScope = (nextScope: LibraryScope) => {
     setPreparationContext.current = { ...setPreparationContext.current };
-    setScope(nextScope); setOpenedSet(null); setSharedType('all'); setSelection(closeEnvironmentDetail); setToolStack([]);
+    setScope(nextScope); setOpenedSet(null); setSharedType('all'); setSelection(closeEnvironmentDetail); setToolStack([]); setTrashReviewNotice(null);
     projection.router.replace(`/account?section=library&scope=${nextScope}`);
   };
   const openContributionTool = ({ setId = null }: { setId?: string | null } = {}) => {
@@ -918,10 +923,10 @@ export function UnifiedAccountLibrary({ persistenceScope, experience, businessId
       dismiss: id => pipelineNotices.acknowledge(id, 'dismissed'),
       open: target => {
         if (toolDirty || toolCloseBlocked || campaignExitReason) { toast({ title: 'Finish the current changes first', description: 'Save or close the open tool before reviewing a Pipeline revision.' }); return false; }
-        setToolStack([]); setTrashReviewNotice(null); setSharedTrashMode(false); setRevisionMode(false); setScope('pipeline'); setRequestedReviewNotice(target); return true;
+        setToolStack([]); setTrashReviewNotice(null); setRevisionMode(false); setScope('pipeline'); projection.router.replace('/account?section=library&scope=pipeline'); setRequestedReviewNotice(target); return true;
       },
     } : undefined}
-    search={activeTool || openedSetId ? undefined : <EnvironmentSearch id="library-global-search" label={`Search ${activeScope}`} value={projection.query} onChange={projection.setQuery} inputRef={searchRef} />}
+    search={activeTool || openedSetId || activeScope === 'trash' ? undefined : <EnvironmentSearch id="library-global-search" label={`Search ${scopeDefinition.label.toLocaleLowerCase()}`} value={projection.query} onChange={projection.setQuery} inputRef={searchRef} />}
     focusReturnId={selection.focusReturnId ?? undefined}
     surfaceRef={surfaceRef}
     statusContent={<>
@@ -932,7 +937,7 @@ export function UnifiedAccountLibrary({ persistenceScope, experience, businessId
     onCommand={() => { if (openedSetId) document.getElementById('library-card-search')?.focus(); else searchRef.current?.focus(); }}
     onAction={runAction} onCloseDetail={closeDetail}
   >
-    <div className={styles.library} data-library-surface data-density={density} data-tool-open={Boolean(activeTool)}>
+    <div className={styles.library} data-library-surface data-density={density} data-tool-open={Boolean(activeTool)} data-places-nav={!openedSetId && !activeTool}>
       <h1 className="sr-only">Library</h1>
       {heartAttempt ? <div role="status"><p>{heartAttempt.message}</p><button type="button" disabled={Boolean(heartingId)} onClick={async () => {
         if (heartInFlight.current) return;
@@ -960,7 +965,7 @@ export function UnifiedAccountLibrary({ persistenceScope, experience, businessId
         } catch { setVoteAttempt({ ...voteAttempt, readConfirmed: false, message: voteAttempt.outcome === 'committed' ? 'Vote committed. Exact engagement is unavailable; read it before another vote.' : 'Exact engagement is unavailable. The vote remains unconfirmed; do not repeat it.' }); }
         finally { voteInFlight.current = false; setVotingId(null); }
       }}>Read exact vote engagement</button>{voteAttempt.readConfirmed ? <button type="button" disabled={Boolean(votingId)} onClick={() => setVoteAttempt(null)}>Allow a new explicit vote</button> : null}</div> : null}
-      {!openedSetId && !activeTool ? <nav className={styles.scopeTabs} aria-label="Library scopes">
+      {!openedSetId && !activeTool ? <nav className={styles.scopeTabs} aria-label="Library places">
         {scopeDefinitions.map((definition) => <button key={definition.id} type="button" aria-current={activeScope === definition.id ? 'page' : undefined} disabled={Boolean(activeTool)} onClick={() => chooseScope(definition.id)}><span>{definition.label}</span><small>{definition.owner}</small></button>)}
       </nav> : null}
       {experience.owner && activeScope === 'pipeline' ? <button id="library-pipeline-operations" type="button" disabled={Boolean(activeTool)} className="border px-3 py-2 text-sm" onClick={() => {
@@ -972,15 +977,10 @@ export function UnifiedAccountLibrary({ persistenceScope, experience, businessId
       {activeScope === 'pipeline' && experience.owner && isSignedIn ? <LibraryRevisionQueueControls disabled={Boolean(activeTool)} revisions={revisionsEnabled} queue={revisionQueue} onModeChange={value => { setRevisionMode(value); setSelection(closeEnvironmentDetail); }} /> : null}
       <NewSetDialog renderPublishedSetHeart={(set, className) => set.submissionId ? <PipelineHeartToggle submissionId={set.submissionId} name={set.name} className={className} /> : null} createOpen={setStarters.createOpen} onCreateOpenChange={setStarters.setCreateOpen} onCreateWork={createSet} onSetFileOpened={focusCreatedSet} onCreatePublishedSet={set => { void setStarters.createFromPublishedSet(set); }} onRetryPublishedSets={setStarters.openCreateMenu} publishedSets={setStarters.publishedSets} publishedSetsLoading={setStarters.publishedSetsLoading} publishedSetsFailure={setStarters.publishedSetsFailure} creatingPublishedSetId={setStarters.creatingPublishedSetId} />
       {campaignExitReason ? <p role="status" className="px-3 py-2 text-sm text-[var(--cf-warning)]">{campaignExitReason}</p> : null}
-      {activeScope === 'pipeline' && isSignedIn ? <div className="flex flex-wrap items-center gap-2 px-3 py-2" aria-label="Shared Pipeline discovery">
-        <button type="button" disabled={Boolean(activeTool)} aria-pressed={sharedTrashMode} className="border border-[var(--cf-border)] px-3 py-2 text-sm" onClick={() => { setTrashReviewNotice(null); setSharedTrashMode(value => !value); setSelection(closeEnvironmentDetail); }}>
-          {sharedTrashMode ? 'Return to Pipeline' : 'Browse shared Trash'}
-        </button>
-      </div> : null}
       {openedSetId ? <section ref={setWorkspaceRef} tabIndex={-1} inert={Boolean(activeTool)} aria-label={selectedLocalSet ? `Set ${selectedLocalSet.name}` : 'Opening Set'} className="min-h-0 min-w-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4">
         {selectedLocalSet ? <><h2 className="font-serif text-2xl">{selectedLocalSet.name}</h2>{setContents}</> : activeLoading ? <p role="status">Preparing this Set…</p> : <p role="alert">This Set is unavailable in this browser workspace. Return to Library and check its location before opening it again.</p>}
-      </section> : activeScope === 'pipeline' && isSignedIn && sharedTrashMode ? <SharedPipelineTrashCollection refreshEpoch={sharedTrashRefreshEpoch} noticeTarget={trashReviewNotice} onNoticeOpened={acknowledgePipelineNotice} onBrowseAll={() => setTrashReviewNotice(null)} actorScope={JSON.stringify([persistenceScope, isSignedIn, experience.owner, experience.contributor.active])} onOpenAuthorizedRevision={experience.owner ? async item => {
-        if (activeTool || !sharedTrashMode || activeScope !== 'pipeline' || !experience.owner || !isSignedIn) return;
+      </section> : activeScope === 'trash' ? <LibraryTrashPlace isSignedIn={isSignedIn} sharedTrash={isSignedIn ? <SharedPipelineTrashCollection refreshEpoch={sharedTrashRefreshEpoch} noticeTarget={trashReviewNotice} onNoticeOpened={acknowledgePipelineNotice} onBrowseAll={() => setTrashReviewNotice(null)} actorScope={JSON.stringify([persistenceScope, isSignedIn, experience.owner, experience.contributor.active])} onOpenAuthorizedRevision={experience.owner ? async item => {
+        if (activeTool || !sharedTrashMode || !experience.owner || !isSignedIn) return;
         const requestId = ++sharedTrashRequestEpoch.current;
         const context = sharedTrashSessionKey;
         try {
@@ -997,7 +997,7 @@ export function UnifiedAccountLibrary({ persistenceScope, experience, businessId
           if (requestId !== sharedTrashRequestEpoch.current || sharedTrashContext.current !== context) return;
           toast({ title: 'Exact revision unavailable', description: error instanceof Error ? error.message : 'Refresh Library.', variant: 'destructive' });
         }
-      } : undefined} /> : <LibraryCollection
+      } : undefined} /> : null} drafts={isSignedIn ? <AssistantDraftLibrary isSignedIn refreshVersion={sharedTrashRefreshEpoch} view="trash" /> : null} /> : <>{activeScope === 'uploads' && uploadsPanel ? <details className={styles.uploadsPanel}><summary className="cursor-pointer py-1 text-sm font-medium">Add or remove connected artwork and fonts</summary><section aria-label="Connected artwork and fonts">{uploadsPanel}</section></details> : null}<LibraryCollection
         scrollRef={collectionRef}
         onInspect={inspectItem}
         onCampaignDirtyChange={setCampaignDirty}
@@ -1047,7 +1047,7 @@ export function UnifiedAccountLibrary({ persistenceScope, experience, businessId
         unfilteredScopeItemCount={unfilteredScopeItemCount}
         viewItems={viewItems}
         isVoteBlocked={isVoteBlocked}
-      />}
+      /></>}
       {(activeTool === 'review-manage' || activeTool === 'pipeline-operations' || activeTool === 'revise-existing') ? (
         <EnvironmentToolLayer railOwned closeControlRef={toolCloseControl} id="library-pipeline-context" eyebrow="Library Pipeline tool"
           title={activeTool === 'pipeline-operations' ? 'Pipeline operations' : activeTool === 'revise-existing' ? 'Revise existing' : 'Review & manage'}

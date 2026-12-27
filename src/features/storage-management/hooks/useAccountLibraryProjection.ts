@@ -589,7 +589,7 @@ export function useAccountLibraryProjection({
       const ids = template.templateSource === 'default' ? [] : [...(owners ?? [])];
       const setName = ids.length === 1 ? setNames.get(ids[0]!) : undefined;
       const ownership = ids.length > 1 ? { kind: 'shared' as const }
-        : ids.length === 1 ? setName ? { kind: 'set' as const, setName } : { kind: 'unavailable' as const }
+        : ids.length === 1 ? setName ? { kind: 'set' as const, setId: ids[0]!, setName } : { kind: 'unavailable' as const }
           : undefined;
       return [{ id: template.id, name: template.name, ownership }];
     }),

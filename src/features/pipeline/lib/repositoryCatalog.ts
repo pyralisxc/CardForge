@@ -28,7 +28,6 @@ const sortTemplates = (templates: TCGCardTemplate[]): TCGCardTemplate[] =>
 export const mapRegistryRowsToTemplateLibrary = async (
   rows: RegistryContentAssetRow[],
 ): Promise<TCGCardTemplate[]> => {
-  const contributorName = getPipelineContributorName();
   const templates = await Promise.all(rows.map(async (row) => {
     const template = await readRegistryContentAsset<TCGCardTemplate>(
       row,
@@ -39,7 +38,10 @@ export const mapRegistryRowsToTemplateLibrary = async (
     const metadata = row.metadata && typeof row.metadata === 'object' && !Array.isArray(row.metadata)
       ? row.metadata as Record<string, unknown>
       : {};
-    const revisionNumber = Number(metadata.revisionNumber);
+    const revisionNumber = typeof metadata.revisionNumber === 'number' || typeof metadata.revisionNumber === 'string' ? Number(metadata.revisionNumber) : Number.NaN;
+    // Never invent a creator: official rows are CardForge's own, a contributor's
+    // row names its creator only when the Template carries that name.
+    const creator = template.templateContributorName || (row.library_source === 'contributor' ? undefined : 'CardForge');
     return {
       ...hydratePipelineTemplateAssetReferences(template),
       id: row.asset_id,
@@ -48,10 +50,10 @@ export const mapRegistryRowsToTemplateLibrary = async (
       templateLibrarySource: 'pipeline' as const,
       templateAccessTier: row.access_tier,
       templateRegistryStatus: row.status,
-      templateContributorName: template.templateContributorName || contributorName,
+      ...(creator ? { templateContributorName: creator } : {}),
       templateLineageId: row.lineage_id || template.templateLineageId || row.asset_id,
       templateOrder: row.studio_sort_order ?? template.templateOrder,
-      templateRevision: Number.isInteger(revisionNumber) && revisionNumber >= 0 ? revisionNumber : 0,
+      ...(Number.isInteger(revisionNumber) && revisionNumber >= 0 ? { templateRevision: revisionNumber } : {}),
       templateRevisionId: typeof metadata.revisionId === 'string' ? metadata.revisionId : template.templateRevisionId,
       templateParentRevisionId: typeof metadata.parentRevisionId === 'string' ? metadata.parentRevisionId : template.templateParentRevisionId,
     } satisfies TCGCardTemplate;
