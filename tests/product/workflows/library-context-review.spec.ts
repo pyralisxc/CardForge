@@ -888,8 +888,8 @@ for (const width of [320, 390, 800, 1440]) test(`@golden Single shared rails and
 for (const width of [390, 1440]) test(`@golden Library uses the existing New Set flow without duplicate search or permanent Refresh at ${width}px`, async ({ page }) => {
   await page.setViewportSize({ width, height: 757 });
   const evidence = await mount(page, '?campaignActual=1');
-  if (width < 640) await page.getByRole('button', { name: 'Search My work', exact: true }).click();
-  await expect(page.getByRole('searchbox', { name: 'Search My work' })).toHaveCount(1);
+  if (width < 640) await page.getByRole('button', { name: 'Search my work', exact: true }).click();
+  await expect(page.getByRole('searchbox', { name: 'Search my work' })).toHaveCount(1);
   if (width < 640) await page.keyboard.press('Escape');
   await expect(page.getByRole('textbox', { name: 'Search Library', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /Refresh/ })).toHaveCount(0);

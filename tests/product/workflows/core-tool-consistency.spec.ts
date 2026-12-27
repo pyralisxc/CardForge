@@ -130,8 +130,8 @@ for (const width of [1440, 390, 320]) test(`Library opens a Set as main work and
   await page.setViewportSize({ width, height: width < 768 ? 844 : 900 });
   await seedGuestScaleWorkspace(page, 100, { cardLimit: 2, exportSample: true });
   await page.goto('/account?section=library', { waitUntil: 'domcontentloaded', timeout: 120_000 });
-  if (width < 768) await page.getByRole('button', { name: 'Search My work' }).click();
-  const search = page.getByRole('searchbox', { name: /Search My work/i });
+  if (width < 768) await page.getByRole('button', { name: 'Search my work' }).click();
+  const search = page.getByRole('searchbox', { name: /Search my work/i });
   await search.fill('100 Card Scale Set');
   const tile = page.locator('[id^="library-object-set:"]').filter({ hasText: '100 Card Scale Set' });
   await tile.click();
@@ -246,7 +246,7 @@ for (const width of [1440, 390, 320]) test(`Library opens a Set as main work and
   await page.getByRole('button', { name: 'Back to Library', exact: true }).click();
   await expect(tile).toBeVisible();
   await expect(tile).toBeFocused();
-  if (width < 768) await page.getByRole('button', { name: 'Search My work' }).click();
+  if (width < 768) await page.getByRole('button', { name: 'Search my work' }).click();
   await expect(search).toHaveValue('100 Card Scale Set');
 });
 
@@ -381,8 +381,8 @@ test('Library keeps a Set\'s Design inside its Set and finds it by search', asyn
   await expect(rows.filter({ hasText: 'In 100 Card Scale Set' })).toHaveCount(0);
   // Search still finds the Design and says which Set it is in.
   const width = page.viewportSize()?.width ?? 1440;
-  if (width < 768) await page.getByRole('button', { name: 'Search My work' }).click();
-  await page.getByRole('searchbox', { name: /Search My work/i }).fill('Scale Fixture Template');
+  if (width < 768) await page.getByRole('button', { name: 'Search my work' }).click();
+  await page.getByRole('searchbox', { name: /Search my work/i }).fill('Scale Fixture Template');
   await expect(rows.filter({ hasText: 'In 100 Card Scale Set' }).first()).toBeVisible();
 });
 

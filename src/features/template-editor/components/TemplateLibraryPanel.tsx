@@ -96,7 +96,7 @@ export function TemplateLibraryPanel({
 }: TemplateLibraryPanelProps) {
   const [showAllTemplates, setShowAllTemplates] = useState(false);
   const [showAllCardBacks, setShowAllCardBacks] = useState(false);
-  const frontUserTemplates = splitCardBackTemplates(userTemplates).fronts;
+  const frontUserTemplates = useMemo(() => splitCardBackTemplates(userTemplates).fronts, [userTemplates]);
   const cardSets = useProjectStore((state) => state.cardSets);
   const storedCards = useProjectStore((state) => state.storedCards);
   const storeTemplates = useProjectStore((state) => state.userTemplates);

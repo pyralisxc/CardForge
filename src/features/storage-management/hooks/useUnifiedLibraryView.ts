@@ -5,6 +5,7 @@ import { formatContentTaxonomyTag, getSemanticRoleLabel } from '@/features/pipel
 
 import { getLibraryScopeStatus, isOwnedWorkScope, type LibraryScope } from '../model/libraryScopes';
 import { belongsInMyWork, isLibraryUpload } from '../model/libraryPlaces';
+import { matchesMyWorkFilter } from '../model/myWorkFilter';
 import { accountLibraryKindLabels } from '../components/AccountLibraryItemRow';
 import { getPersonalLibraryStatus, type LibraryViewItem } from '../components/LibraryObjectPresentation';
 import { useAccountLibraryProjection } from './useAccountLibraryProjection';
@@ -112,7 +113,10 @@ export function useUnifiedLibraryView({
   const scopeItems = useMemo(() => activeScope === 'personal'
     ? personalItems.filter((item) => item.scope === 'personal' && belongsInMyWork(item.personal, projection.query))
     : activeScope === 'uploads'
-      ? personalItems.filter((item) => item.scope === 'personal' && isLibraryUpload(item.personal))
+      // Uploads keeps its own list: My work's kind and update filters never hide artwork or fonts.
+      ? projection.items.filter((item) => isLibraryUpload(item) && matchesMyWorkFilter(item, {
+        query: projection.query, sources: projection.sourceFilters, types: projection.typeFilters, tags: projection.tagFilters, tagMatch: projection.tagMatch,
+      })).map(personalViewItem)
     : activeScope === 'published'
       ? contributorPublishedItems
       : activeScope === 'campaigns' || activeScope === 'trash'
@@ -120,10 +124,10 @@ export function useUnifiedLibraryView({
         : pipelineAccess
           ? revisionItems ? pipelineItems : contributorPipelineItems
           : publishedItems,
-  [activeScope, contributorPipelineItems, contributorPublishedItems, personalItems, pipelineAccess, projection.query, publishedItems, revisionItems, pipelineItems]);
+  [activeScope, contributorPipelineItems, contributorPublishedItems, personalItems, pipelineAccess, projection.items, projection.query, projection.sourceFilters, projection.tagFilters, projection.tagMatch, projection.typeFilters, publishedItems, revisionItems, pipelineItems]);
   const normalizedQuery = projection.query.trim().toLocaleLowerCase();
   const viewItems = useMemo(() => revisionItems ? pipelineItems : scopeItems.filter((item) => {
-    if (item.scope === 'personal' && projection.updatesOnly && !updateSetIds.has(item.personal.references.localSetId ?? '')) return false;
+    if (item.scope === 'personal' && activeScope === 'personal' && projection.updatesOnly && !updateSetIds.has(item.personal.references.localSetId ?? '')) return false;
     if (item.scope === 'personal') return true; // Personal search is owned by the projection.
     if (!isOwnedWorkScope(activeScope) && sharedType !== 'all' && item.kindLabel !== sharedType && item.statusLabel !== sharedType && !semanticFacetLabels(item).includes(sharedType)) return false;
     const tags = item.scope === 'published'

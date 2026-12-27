@@ -164,7 +164,9 @@ export function LibraryCollection({
   };
   const ownedWork = isOwnedWorkScope(activeScope);
   const savesViews = activeScope === 'personal' || activeScope === 'published' || activeScope === 'pipeline';
-  const activeFilters = ownedWork
+  const activeFilters = activeScope === 'uploads'
+    ? projection.sourceFilters.length + projection.typeFilters.length + projection.tagFilters.length
+    : ownedWork
     ? projection.sourceFilters.length + projection.kindFilters.length + projection.typeFilters.length + projection.tagFilters.length + Number(projection.updatesOnly)
     : Number(sharedType !== 'all');
   const filterControls = <>
@@ -185,8 +187,8 @@ export function LibraryCollection({
             <Button type="button" size="sm" variant="ghost" disabled={savingView} onClick={() => { setNamingScope(null); setViewName(''); setSaveFailed(false); }}>Cancel</Button>
             {saveFailed ? <span role="alert">Could not save this view. Try again.</span> : null}
           </> : <Button type="button" size="sm" variant="ghost" onClick={() => { setIncludeSearch(true); setViewName(''); setNamingScope(activeScope); }}>Save view</Button>}
-          <Button type="button" size="sm" variant="ghost" onClick={() => { projection.resetView(); onSharedTypeChange('all'); }}>Reset</Button>
         </> : null}
+        {!serverFiltered ? <Button type="button" size="sm" variant="ghost" onClick={() => { projection.resetView(); onSharedTypeChange('all'); }}>Reset</Button> : null}
   </>;
   // A collection label shared by every shared tile (for example Starter Library) reads once
   // in the heading instead of repeating on each tile.
@@ -242,7 +244,7 @@ export function LibraryCollection({
           const face = faces[item.id] ?? 'front';
           const canFlip = cards.some(hasCardBacking);
           return <article key={item.id} className={styles.objectTile} data-selected={selection.objectId === item.id}>
-            <button id={`library-object-${item.id}`} type="button" className={styles.objectButton} aria-pressed={selection.objectId === item.id} onClick={() => onSelect(item)} onDoubleClick={() => onOpenDetail(item)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); if (selection.objectId === item.id) onOpenDetail(item); else onSelect(item); } }}><span className={styles.visualSlot} data-card-face={face}><LibraryVisual item={item} cards={cards} template={templateFor(item)} face={face} /></span><span className={styles.objectCopy}><span className={styles.objectTopline}><small>{item.kindLabel}</small>{sharedCollectionLabel ? null : <small>{item.statusLabel}</small>}</span><strong>{item.name}</strong>{item.scope === 'personal' && item.personal.kind === 'template' ? <small className={styles.objectOwnership}>{item.personal.details.join(' · ')}</small> : null}{provenanceFor(item) ? <small className={styles.objectOwnership}>{provenanceFor(item)}</small> : null}{serverFiltered && displayedRevision ? <span>{getPipelineRevisionLabel(displayedRevision)}{pipelineItem?.pipeline.catalogPublication ? ' · Current publication' : ''}</span> : null}{item.scope === 'personal' && item.personal.kind === 'set' ? <span className={styles.locationBadges}>{item.personal.locations.map((location) => <span key={location.source} className={styles.locationBadge}>{getLocationBadgeLabel(location)}</span>)}</span> : <span>{item.sourceLabel}</span>}<p>{item.summary}</p></span></button>
+            <button id={`library-object-${item.id}`} type="button" className={styles.objectButton} aria-pressed={selection.objectId === item.id} onClick={() => onSelect(item)} onDoubleClick={() => onOpenDetail(item)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); if (selection.objectId === item.id) onOpenDetail(item); else onSelect(item); } }}><span className={styles.visualSlot} data-card-face={face}><LibraryVisual item={item} cards={cards} template={templateFor(item)} face={face} /></span><span className={styles.objectCopy}><span className={styles.objectTopline}><small>{item.kindLabel}</small>{sharedCollectionLabel ? null : <small>{item.statusLabel}</small>}</span><strong>{item.name}</strong>{item.scope === 'personal' && item.personal.kind === 'template' ? <small className={styles.objectOwnership}>{item.personal.details.join(' · ')}</small> : null}{provenanceFor(item) ? <small className={styles.objectOwnership}>{provenanceFor(item)}</small> : null}{serverFiltered && displayedRevision ? <span>{getPipelineRevisionLabel(displayedRevision)}{pipelineItem?.pipeline.catalogPublication ? ' · Current publication' : ''}</span> : null}{item.scope === 'personal' && item.personal.kind === 'set' ? <span className={styles.locationBadges}>{item.personal.locations.map((location, index) => <span key={`${location.source}-${index}`} className={styles.locationBadge}>{getLocationBadgeLabel(location)}</span>)}</span> : <span>{item.sourceLabel}</span>}<p>{item.summary}</p></span></button>
             <button type="button" className={styles.objectOpen} onClick={() => onOpenDetail(item)} aria-label={`Open ${item.name}`}>Open</button>
             {canFlip ? <button type="button" className={styles.objectFlip} onClick={() => setFaces((current) => ({ ...current, [item.id]: face === 'front' ? 'back' : 'front' }))} aria-label={`Show ${face === 'front' ? 'back' : 'front'} of ${item.name}`} title={`Show ${face === 'front' ? 'back' : 'front'}`}><RefreshCcw aria-hidden="true" /></button> : null}
             {item.scope === 'personal' ? <DropdownMenu><DropdownMenuTrigger asChild><button type="button" className={styles.objectMenu} aria-label={`Actions for ${item.name}`}><MoreHorizontal aria-hidden="true" /></button></DropdownMenuTrigger><DropdownMenuContent align="end">

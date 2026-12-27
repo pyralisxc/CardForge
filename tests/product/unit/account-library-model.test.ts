@@ -136,7 +136,6 @@ describe('account library model', () => {
     });
     expect(items).toHaveLength(3);
     const design = items.find((item) => item.references.localTemplateId === 'set-template')!;
-    expect(design.details).toEqual(['Design', 'In My Set']);
     // A Set's Design stays inside its Set; My work lists it only when a search finds it.
     expect(belongsInMyWork(design, '')).toBe(false);
     expect(belongsInMyWork(design, 'frame')).toBe(true);

@@ -1018,7 +1018,7 @@ test('@golden shared Actions follows Desk, Library, Design and Profile', async (
   await trigger.click();
   await expect(menu).toContainText('Library actions');
   await menu.getByRole('button', { name: 'Search', exact: true }).click();
-  await expect(page.getByRole('searchbox', { name: /Search My work/i })).toBeFocused();
+  await expect(page.getByRole('searchbox', { name: /Search my work/i })).toBeFocused();
   await page.getByRole('button', { name: 'Open Set in Library', exact: true }).click();
   await page.getByRole('button', { name: /Design Template Scale Fixture Template/ }).click();
   await trigger.click();
@@ -1073,7 +1073,7 @@ test('@golden Desk and Library save and reset their own search views', async ({ 
   await page.getByRole('menuitemcheckbox', { name: 'Desk filters only' }).click();
   await expect(deskSearch).toHaveValue('Other search');
   await page.goto('/account?section=library&scope=personal', { waitUntil: 'networkidle' });
-  const librarySearch = page.getByRole('searchbox', { name: 'Search My work' });
+  const librarySearch = page.getByRole('searchbox', { name: 'Search my work' });
   await librarySearch.fill('100 Card Scale Set');
   const libraryUpdates = page.getByRole('button', { name: 'Filter by Update review' });
   await libraryUpdates.click();

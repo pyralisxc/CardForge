@@ -161,6 +161,9 @@
 .libraryCardEditor :global([aria-label="Card field inspector"] header) { padding-right: 3.25rem; }
 
 /* Places down the side on wide screens; a single scrolling row on smaller ones. */
+@media (max-width: 1023px) {
+  .scopeTabs small { display: none; }
+}
 @media (min-width: 1024px) {
   .library[data-places-nav="true"] { padding-left: 12rem; }
   .library[data-places-nav="true"] > .scopeTabs { position: absolute; top: 0; bottom: 0; left: 0; display: flex; width: 11.25rem; flex-direction: column; overflow-y: auto; border-block: 0; border-right: 1px solid var(--cf-border-subtle); }

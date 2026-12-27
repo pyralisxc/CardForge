@@ -1,5 +1,6 @@
 "use client";
 
+import Link from 'next/link';
 import {
   cloneElement,
   isValidElement,
@@ -113,7 +114,7 @@ export function LibraryStorageConnectionsTool({
       status: 'Provider-owned', tone: 'neutral', value: 'Google Drive', icon: HardDrive,
       actionSources: [{ id: 'storage:google-drive-projects', label: 'Google Drive', source: 'google-drive', currentRevisionAvailable: true }],
       meta: [['Ownership', 'Your Google Drive'], ['Permission', 'Explicit per-file drive.file access']],
-      content: <><StorageLocationContents source="google-drive" />{googleDriveProjects}{connectedAssets ? <details className="mt-4"><summary className="cursor-pointer font-medium">Connected artwork and fonts</summary>{connectedAssets}</details> : <p className="mt-4 text-sm text-[var(--cf-text-muted)]">Connected artwork and fonts are under Uploads in the Library.</p>}</>,
+      content: <><StorageLocationContents source="google-drive" />{googleDriveProjects}{connectedAssets ? <details className="mt-4"><summary className="cursor-pointer font-medium">Connected artwork and fonts</summary>{connectedAssets}</details> : <p className="mt-4 text-sm text-[var(--cf-text-muted)]">Connected artwork and fonts are under <Link className="underline" href="/account?section=library&scope=uploads">Uploads in the Library</Link>.</p>}</>,
     },
   ], [connectedAssets, googleDriveProjects, localProjectFolder, workspaceStorage]);
 

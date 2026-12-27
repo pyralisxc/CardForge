@@ -317,9 +317,9 @@ export const buildAccountLibraryItems = ({
       kind: 'template',
       name: template.name,
       locations: [{ source: 'device', status: 'available', label: 'Browser storage' }],
-      details: template.ownership?.kind === 'set' ? ['Design', `In ${template.ownership.setName}`]
+      details: template.ownership?.kind === 'set' ? [`In ${template.ownership.setName}`]
         : template.ownership?.kind === 'shared' ? ['Personal Template', 'Referenced by multiple Sets · review ownership']
-          : template.ownership?.kind === 'unavailable' ? ['Design', 'Its Set is unavailable']
+          : template.ownership?.kind === 'unavailable' ? ['Its Set is unavailable']
             : ['Reusable personal Template', 'Reusable in Studio'],
       sizeBytes: null,
       revision: null,
