@@ -1,6 +1,5 @@
 import type { StoredDisplayCard } from '@/domain/cards';
 import type { ActionDescriptor, EnvironmentDetailRecord } from '@/features/app-shell/client/environment';
-import { createSendToPipelineActionDescriptor } from '@/features/pipeline/client';
 import {
   getAccountLibraryActionSources,
   getAccountLibraryEnvironmentActions,
@@ -216,6 +215,7 @@ export const zoneAction = (
   result,
 });
 
+/** Desk menus show the one shared list of Set actions, plus the Owner's Desk review tool. */
 export const getWorkActions = (
   item: AccountLibraryItem,
   canDelete: boolean,
@@ -223,67 +223,34 @@ export const getWorkActions = (
   canUseProjectFiles = false,
   isOwner = false,
 ): ActionDescriptor[] => {
-  const sources = getAccountLibraryActionSources(item).map((source) => source.source);
-  const localSet = Boolean(item.references.localSetId);
-  const locationActions = getAccountLibraryEnvironmentActions(item, { canUseProjectFiles, manageLocationResult: 'tool-opened' }).filter(action => ['library.view-source', 'library.manage-location', 'library.delete-copy'].includes(action.id));
-  const openAutomation: ActionDescriptor['automation'] = item.references.driveFileId
-    ? { kind: 'published-mcp', tools: ['find_in_library', 'open_work'] }
-    : { kind: 'human-only', owner: 'cardforge' };
-  return [
-    {
-      id: 'desk.open-set', label: localSet ? 'Open Set' : item.references.localFolderWorkId ? 'Open saved Set' : item.references.campaignId ? 'Open campaign workspace' : item.references.pipelineLineageId ? 'Open published work' : item.kind === 'working-draft' ? 'Continue in Studio' : 'Open in Studio', ownerFeature: item.references.campaignId ? 'marketing-content' : item.references.pipelineLineageId ? 'pipeline' : item.kind === 'working-draft' ? 'studio-documents' : 'project',
-      supportedObjectKinds: [item.kind], supportedSources: sources, revisionPolicy: 'none', requiredPermission: localSet || item.references.localFolderWorkId ? 'guest' : 'member',
-      scope: 'object', hierarchy: 'primary', availability: { kind: 'available' }, commitment: item.references.driveFileId ? 'permission' : 'none',
-      automation: openAutomation, result: item.references.campaignId || item.references.pipelineLineageId ? 'tool-opened' : 'navigation',
-    },
-    {
-      id: 'desk.generate-set', label: 'Generate cards', ownerFeature: 'card-generator',
-      supportedObjectKinds: ['set'], supportedSources: sources, revisionPolicy: 'none', requiredPermission: localSet ? 'guest' : 'member',
-      scope: 'object', hierarchy: 'supporting', availability: localSet ? { kind: 'available' } : { kind: 'disabled', reason: 'Open this work on the device before generating cards.' }, commitment: 'none',
-      automation: { kind: 'human-only', owner: 'cardforge' }, result: 'tool-opened',
-    },
-    {
-      id: 'desk.export-set', label: 'Export', ownerFeature: 'card-generator',
-      supportedObjectKinds: ['set'], supportedSources: sources, revisionPolicy: 'none', requiredPermission: localSet ? 'guest' : 'member',
-      scope: 'object', hierarchy: 'overflow', availability: localSet ? { kind: 'available' } : { kind: 'disabled', reason: 'Open this work on the device before exporting it.' }, commitment: 'none',
-      automation: { kind: 'human-only', owner: 'cardforge' }, result: 'tool-opened',
-    },
-    {
-      id: 'desk.save-move-set', label: 'Save & move', ownerFeature: 'storage-management',
-      supportedObjectKinds: ['set'], supportedSources: sources, revisionPolicy: 'none', requiredPermission: localSet || item.references.localFolderWorkId || item.references.localFolder ? 'guest' : 'member',
-      scope: 'object', hierarchy: 'supporting', availability: canUseProjectFiles
-        ? { kind: 'available' }
-        : { kind: 'disabled', reason: 'Portable Set files are temporarily unavailable for this account.' }, commitment: 'none',
-      automation: { kind: 'human-only', owner: 'cardforge' }, result: 'tool-opened',
-    },
-    ...(localSet && canContribute ? [createSendToPipelineActionDescriptor({
-      id: 'desk.send-pipeline', objectKind: 'set', sources,
-    })] : []),
-    ...(localSet ? [{
-      id: 'desk.review-updates' as const, label: 'Review updates', ownerFeature: 'project' as const,
-      supportedObjectKinds: ['set'], supportedSources: sources, revisionPolicy: 'none' as const, requiredPermission: 'guest' as const,
-      scope: 'object' as const, hierarchy: 'overflow' as const, availability: { kind: 'available' as const }, commitment: 'none' as const,
-      automation: { kind: 'human-only' as const, owner: 'cardforge' as const }, result: 'tool-opened' as const,
-    }, {
-      id: 'desk.rename-set' as const, label: 'Rename', ownerFeature: 'project' as const,
-      supportedObjectKinds: ['set'], supportedSources: sources, revisionPolicy: 'none' as const, requiredPermission: 'guest' as const,
-      scope: 'object' as const, hierarchy: 'overflow' as const, availability: { kind: 'available' as const }, commitment: 'none' as const,
-      automation: { kind: 'human-only' as const, owner: 'cardforge' as const }, result: 'tool-opened' as const,
-    }, {
-      id: 'desk.duplicate-set' as const, label: 'Duplicate', ownerFeature: 'project' as const,
-      supportedObjectKinds: ['set'], supportedSources: sources, revisionPolicy: 'none' as const, requiredPermission: 'guest' as const,
-      scope: 'object' as const, hierarchy: 'overflow' as const, availability: { kind: 'available' as const }, commitment: 'none' as const,
-      automation: { kind: 'human-only' as const, owner: 'cardforge' as const }, result: 'mutation' as const,
-    }, {
-      id: 'desk.delete-set' as const, label: 'Trash', ownerFeature: 'storage-management' as const,
-      supportedObjectKinds: ['set'], supportedSources: sources, revisionPolicy: item.references.driveFileId ? 'conflict-safe' as const : 'none' as const, requiredPermission: 'guest' as const,
-      scope: 'object' as const, hierarchy: 'overflow' as const,
-      availability: canDelete ? { kind: 'available' as const } : { kind: 'disabled' as const, reason: 'This Set cannot be deleted right now.' },
-      commitment: 'destructive' as const, automation: { kind: 'human-only' as const, owner: 'cardforge' as const }, result: 'tool-opened' as const,
-    }] : []),
-    ...(isOwner && item.references.pipelineLineageId ? [{ id: 'desk.review-manage' as const, label: 'Review & manage', ownerFeature: 'pipeline' as const, supportedObjectKinds: [item.kind], supportedSources: sources, revisionPolicy: 'none' as const, requiredPermission: 'owner' as const, scope: 'object' as const, hierarchy: 'supporting' as const, availability: item.references.pipelineReviewTarget ? {kind:'available' as const} : {kind:'disabled' as const,reason:'Exact publication evidence is unavailable. Refresh Desk before reviewing; no latest revision is substituted.'}, commitment:'none' as const,automation:{kind:'human-only' as const,owner:'cardforge' as const},result:'tool-opened' as const }] : []),
-    ...locationActions.filter(action => !localSet || action.id !== 'library.delete-copy'),
-  ];
+  const shared = getAccountLibraryEnvironmentActions(item, { place: 'desk', canUseProjectFiles, canContribute, manageLocationResult: 'tool-opened' })
+    .map((action): ActionDescriptor => (action.id === 'library.delete-copy' && !canDelete
+      ? { ...action, availability: { kind: 'disabled', reason: 'This Set cannot be deleted right now.' } }
+      : action));
+  // The Desk has always offered Save & move on every tile; the Library offers it for Sets only.
+  if (!shared.some((action) => action.id === 'library.save-move')) {
+    const openIndex = shared.findIndex((action) => action.id === 'library.open' || action.id === 'library.continue');
+    const saveMove: ActionDescriptor = {
+      id: 'library.save-move', label: 'Save & move', ownerFeature: 'storage-management',
+      supportedObjectKinds: [item.kind], supportedSources: getAccountLibraryActionSources(item).map((source) => source.source),
+      revisionPolicy: 'none', requiredPermission: 'member', scope: 'object', hierarchy: 'supporting',
+      availability: canUseProjectFiles ? { kind: 'available' } : { kind: 'disabled', reason: 'Portable Set files are temporarily unavailable for this account.' },
+      commitment: 'none', automation: { kind: 'human-only', owner: 'cardforge' }, result: 'tool-opened',
+    };
+    shared.splice(openIndex + 1, 0, saveMove);
+  }
+  if (!isOwner || !item.references.pipelineLineageId) return shared;
+  const reviewManage: ActionDescriptor = {
+    id: 'desk.review-manage', label: 'Review & manage', ownerFeature: 'pipeline',
+    supportedObjectKinds: [item.kind], supportedSources: getAccountLibraryActionSources(item).map((source) => source.source),
+    revisionPolicy: 'none', requiredPermission: 'owner', scope: 'object', hierarchy: 'supporting',
+    availability: item.references.pipelineReviewTarget
+      ? { kind: 'available' }
+      : { kind: 'disabled', reason: 'Exact publication evidence is unavailable. Refresh Desk before reviewing; no latest revision is substituted.' },
+    commitment: 'none', automation: { kind: 'human-only', owner: 'cardforge' }, result: 'tool-opened',
+  };
+  const trashIndex = shared.findIndex((action) => action.id === 'library.delete-copy');
+  return trashIndex < 0 ? [...shared, reviewManage] : [...shared.slice(0, trashIndex), reviewManage, ...shared.slice(trashIndex)];
 };
 
 export const matchesSourceFilter = (item: AccountLibraryItem, filter: DeskSourceFilter): boolean => {
@@ -293,24 +260,6 @@ export const matchesSourceFilter = (item: AccountLibraryItem, filter: DeskSource
   if (filter === 'temporary') return sources.includes('assistant-draft');
   if (filter === 'connected') return sources.includes('google-drive') || sources.includes('local-folder');
   return sources.includes(filter);
-};
-
-export const matchesDeskSourceFilters = (item: AccountLibraryItem, filters: readonly AccountLibrarySource[]): boolean => (
-  filters.length === 0 || filters.some((filter) => item.locations.some((location) => location.source === filter))
-);
-
-export const matchesDeskTypeFilters = (item: AccountLibraryItem, filters: readonly string[]): boolean => (
-  filters.length === 0 || (item.organization.type !== null && filters.includes(item.organization.type))
-);
-
-export const matchesDeskTagFilters = (
-  item: AccountLibraryItem,
-  filters: readonly string[],
-  match: 'any' | 'all',
-): boolean => {
-  if (filters.length === 0) return true;
-  const tags = new Set(item.organization.tags);
-  return match === 'all' ? filters.every((tag) => tags.has(tag)) : filters.some((tag) => tags.has(tag));
 };
 
 export const matchesDeskViews = (item: AccountLibraryItem, viewIds: readonly string[]): boolean => {

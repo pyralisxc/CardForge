@@ -7,6 +7,7 @@ import type { DisplayCard } from '@/domain/rendering';
 import { compatibleDuplexTemplateTrim } from '@/domain/rendering';
 import { useProjectLibraryWorkspace } from '@/features/project/client/libraryWorkspace';
 import { openTemplateTestSet } from '@/features/project/client/workspace';
+import { isCardBackTemplate } from '@/domain/templates';
 
 /** Opens a saved Template through the normal Set and Export lifecycle. */
 export function TemplateTestOutput({ card, face, label, disabled = false, onOpened }: {
@@ -17,7 +18,7 @@ export function TemplateTestOutput({ card, face, label, disabled = false, onOpen
   onOpened: (setId: string) => void;
 }) {
   const { templates } = useProjectLibraryWorkspace();
-  const fronts = templates.filter(template => Boolean(template.id) && template.templateUsage !== 'back-preset' && compatibleDuplexTemplateTrim(template, card.template));
+  const fronts = templates.filter(template => Boolean(template.id) && !isCardBackTemplate(template) && compatibleDuplexTemplateTrim(template, card.template));
   const [frontId, setFrontId] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');

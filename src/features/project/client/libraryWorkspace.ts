@@ -44,6 +44,7 @@ export function useProjectLibraryWorkspace() {
   const setStudioView = useProjectStore((state) => state.setStudioView);
   const createCardSet = useProjectStore((state) => state.createCardSet);
   const duplicateCardSet = useProjectStore((state) => state.duplicateCardSet);
+  const renameCardSet = useProjectStore((state) => state.renameCardSet);
   const cloneTemplate = useProjectStore((state) => state.cloneTemplate);
   const deleteCardSet = useProjectStore((state) => state.deleteCardSet);
   const addOrUpdateTemplate = useProjectStore((state) => state.addOrUpdateTemplate);
@@ -84,6 +85,7 @@ export function useProjectLibraryWorkspace() {
       activateSet: setActiveCardSetId,
       openTemplateDesign,
       duplicateSet: duplicateCardSet,
+      renameSet: renameCardSet,
       duplicateTemplate: cloneTemplate,
       deleteSet: deleteCardSet,
       installTemplate: addOrUpdateTemplate,

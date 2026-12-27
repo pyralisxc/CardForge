@@ -113,6 +113,7 @@ describe('action runtime', () => {
     const commands: AccountLibraryActionCommands = {
       closeLocations: unavailable, closeTool: unavailable, continuePersonal: unavailable,
       openPersonal: open, reviewUpdates, sendPipeline: unavailable, saveMove: unavailable, duplicate: unavailable,
+      generate: unavailable, exportSet: unavailable, download: unavailable, rename: unavailable,
       deleteCopy: unavailable, viewSource: unavailable, manageLocation: unavailable,
       usePublished: unavailable, copyPublishedTemplate: unavailable, editPipeline: unavailable,
       testPipeline: unavailable, withdrawPipeline: unavailable, retirePipeline: unavailable, refresh: unavailable,

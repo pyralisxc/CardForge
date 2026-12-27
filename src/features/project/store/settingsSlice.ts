@@ -6,7 +6,7 @@ import { areTemplateFormatsCompatible } from '@/domain/card-formats';
 import { PAPER_SIZES } from '@/domain/rendering';
 import { createPersonalTemplateFork, reconstructMinimalTemplateObject } from '@/domain/templates';
 
-import { getCardSetTemplateIds, getTemplateOwnerSetId, inheritCompletedSetUpdateReviews, prepareSetTemplateAcquisition, SetTemplateOwnershipError } from '../model/setTemplateOwnership';
+import { getCardSetTemplateIds, getTemplateOwnerSetId, getTemplatesOwnedOnlyBySet, isTemplateOwnedOnlyBySet, inheritCompletedSetUpdateReviews, prepareSetTemplateAcquisition, SetTemplateOwnershipError } from '../model/setTemplateOwnership';
 import { resolveGeneratorFrontTemplateId, selectAllTemplates } from './selectors';
 import type { ProjectState, SettingsSlice } from './types';
 import { normalizeStudioView } from './workspaceDefaults';
@@ -117,7 +117,7 @@ export const createSettingsSlice: StateCreator<ProjectState, [], [], SettingsSli
     ));
     const templateIds = new Set(getCardSetTemplateIds(current, id));
     const sourceTemplates = [...templateIds].map((templateId) => current.userTemplates.find((template) => (
-      template.id === templateId && getTemplateOwnerSetId(current, templateId) === id
+      template.id === templateId && isTemplateOwnedOnlyBySet(current, templateId, id)
     )));
     if (sourceTemplates.some((template) => !template)) return null;
     const copiedTemplates = sourceTemplates.map((template) => {
@@ -184,7 +184,7 @@ export const createSettingsSlice: StateCreator<ProjectState, [], [], SettingsSli
     const current = get();
     if (!current.cardSets.some((candidate) => candidate.id === id)) return false;
     set((state) => {
-      const ownedTemplateIds = new Set(getCardSetTemplateIds(state, id).filter((templateId) => getTemplateOwnerSetId(state, templateId) === id));
+      const ownedTemplateIds = new Set(getTemplatesOwnedOnlyBySet(state, id));
       const userTemplates = state.userTemplates.filter((template) => !template.id || !ownedTemplateIds.has(template.id));
       const templates = selectAllTemplates({ ...state, userTemplates });
       const generatorSelectedTemplateId = resolveGeneratorFrontTemplateId(templates, state.generatorSelectedTemplateId);
@@ -292,7 +292,7 @@ export const createSettingsSlice: StateCreator<ProjectState, [], [], SettingsSli
     const target = state.cardSets.find((candidate) => candidate.id === setId);
     if (!target?.templateIds?.includes(templateId)) return false;
     set((current) => {
-      const owned = getTemplateOwnerSetId(current, templateId) === setId;
+      const owned = isTemplateOwnedOnlyBySet(current, templateId, setId);
       const cardSets = current.cardSets.map((candidate) => candidate.id === setId
         ? {
           ...candidate,

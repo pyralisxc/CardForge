@@ -34,6 +34,10 @@ const unpack = (value: unknown): LibraryPreferences => {
   return value;
 };
 
+/**
+ * The Library's current filter state for this account scope. Saved views moved to the one
+ * list shared with the Desk (useSavedViews); `saved` entries here are read only to carry them over.
+ */
 export function useLibrarySavedViews(scope: ProjectPersistenceScope, enabled: boolean) {
   const key = `library-views:v1:${scope}`;
   const scopeEpoch = useRef({ scope, epoch: 0 });
@@ -52,25 +56,6 @@ export function useLibrarySavedViews(scope: ProjectPersistenceScope, enabled: bo
     });
     return () => { cancelled = true; };
   }, [enabled, key, token]);
-  const save = useCallback(async (view: Omit<LibrarySavedView, 'id'>) => {
-    if (!enabled || activeToken.current !== token || !view.name.trim()) return false;
-    if (readyKey !== token) {
-      const result = await readProjectPreferenceSafely<unknown>(key);
-      if (activeToken.current === token && result.kind !== 'unavailable') {
-        try { setPreferences(unpack(result.kind === 'available' ? result.value : null)); setReadyKey(token); } catch { /* allow retry without overwriting */ }
-      }
-      return false;
-    }
-    try {
-      const next = await updateProjectPreference<LibraryPreferences>(key, (current) => {
-        const existing = unpack(current);
-        return { ...existing, saved: [...existing.saved.filter((item) => item.scope !== view.scope || item.name.toLocaleLowerCase() !== view.name.toLocaleLowerCase()),
-          { ...view, id: globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${view.name}` }] };
-      });
-      if (activeToken.current !== token) return false;
-      setPreferences(next); return true;
-    } catch { return false; }
-  }, [enabled, key, readyKey, token]);
   const saveActive = useCallback((active: LibraryViewState) => {
     if (!enabled || readyKey !== token) return;
     queue.current = queue.current.catch(() => {}).then(async () => {
@@ -78,5 +63,5 @@ export function useLibrarySavedViews(scope: ProjectPersistenceScope, enabled: bo
       await updateProjectPreference<LibraryPreferences>(key, (current) => ({ ...unpack(current), active }));
     }).catch(() => {});
   }, [enabled, key, readyKey, token]);
-  return { views: enabled && readyKey === token ? preferences.saved : [], active: enabled && readyKey === token ? preferences.active : undefined, ready: enabled && readyKey === token, save, saveActive };
+  return { active: enabled && readyKey === token ? preferences.active : undefined, ready: enabled && readyKey === token, saveActive };
 }

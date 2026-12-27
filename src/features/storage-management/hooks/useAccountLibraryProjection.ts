@@ -38,7 +38,10 @@ import {
   type AccountLibraryKind,
   type AccountLibrarySource,
 } from '../model/accountLibrary';
-import { useLibrarySavedViews, type LibrarySavedView, type LibraryViewState } from './useLibrarySavedViews';
+import { matchesMyWorkFilter, type MyWorkFilter } from '../model/myWorkFilter';
+import { useLibrarySavedViews, type LibraryViewState } from './useLibrarySavedViews';
+import { useSavedViews } from './useSavedViews';
+import type { SavedView } from '../model/savedViews';
 
 interface StudioDocumentSummary {
   id: string;
@@ -238,8 +241,10 @@ export function useAccountLibraryProjection({
   const [tagMatch, setTagMatch] = useState<'any' | 'all'>('any');
   const [sort, setSort] = useState<'recent' | 'name' | 'kind' | 'updates'>('recent');
   const [updatesOnly, setUpdatesOnly] = useState(false);
-  const savedViews = useLibrarySavedViews(persistenceScope, manageLibraryView);
-  const { active: savedActive, ready: savedViewsReady, saveActive } = savedViews;
+  // The Library's current filter state stays in its own key; saved views are the one list shared with the Desk.
+  const libraryViewState = useLibrarySavedViews(persistenceScope, manageLibraryView);
+  const savedViews = useSavedViews(persistenceScope, manageLibraryView);
+  const { active: savedActive, ready: savedViewsReady, saveActive } = libraryViewState;
   const viewInteracted = useRef(false);
   const viewScope = useRef({ scope: persistenceScope, epoch: 0 });
   if (viewScope.current.scope !== persistenceScope) {
@@ -267,11 +272,11 @@ export function useAccountLibraryProjection({
   useEffect(() => {
     if (savedViewsReady && restoredViewEpoch === viewEpoch) saveActive(activeViewRef.current);
   }, [activeViewSignature, restoredViewEpoch, savedViewsReady, saveActive, viewEpoch]);
-  const saveView = (name: string, includeSearch: boolean, scope: LibrarySavedView['scope'], sharedType: string) => savedViews.save({
+  const saveView = (name: string, includeSearch: boolean, scope: SavedView['scope'], sharedType: string) => savedViews.save({
     name: name.trim(), scope, sharedType, ...(includeSearch ? { query } : {}), kinds: kindFilters, sources: sourceFilters,
     types: typeFilters, tags: tagFilters, tagMatch, sort, updatesOnly,
   });
-  const applySavedView = (view: LibrarySavedView) => {
+  const applySavedView = (view: SavedView) => {
     viewInteracted.current = true;
     if (view.query !== undefined) setQuery(view.query);
     if (view.scope === 'personal') {
@@ -613,22 +618,8 @@ export function useAccountLibraryProjection({
   }), privateOrganization), [cardCounts, cardSets, driveBindingFileId, driveLibrary?.projects, localResources, localWorkFolders, personalLibrary?.items, privateOrganization, setNames, templateReferences, userTemplates, workingDrafts]);
 
   const visibleItems = useMemo(() => {
-    const normalizedQuery = deferredQuery.trim().toLocaleLowerCase();
-    const filtered = items.filter((item) => {
-      if (kindFilters.length && !kindFilters.includes(item.kind)) return false;
-      if (sourceFilters.length && !item.locations.some((location) => sourceFilters.includes(location.source))) return false;
-      if (typeFilters.length && (!item.organization.type || !typeFilters.includes(item.organization.type))) return false;
-      if (tagFilters.length) {
-        const itemTags = new Set(item.organization.tags);
-        if (tagMatch === 'all' && !tagFilters.every((tag) => itemTags.has(tag))) return false;
-        if (tagMatch === 'any' && !tagFilters.some((tag) => itemTags.has(tag))) return false;
-      }
-      if (!normalizedQuery) return true;
-      return [item.name, ...item.details, ...item.locations.map((location) => location.label), item.organization.type ?? '', ...item.organization.tags]
-        .join(' ')
-        .toLocaleLowerCase()
-        .includes(normalizedQuery);
-    });
+    const filter: MyWorkFilter = { query: deferredQuery, kinds: kindFilters, sources: sourceFilters, types: typeFilters, tags: tagFilters, tagMatch };
+    const filtered = items.filter((item) => matchesMyWorkFilter(item, filter));
     return filtered.toSorted((left, right) => {
       if (sort === 'name') return left.name.localeCompare(right.name);
       if (sort === 'kind') return left.kind.localeCompare(right.kind) || left.name.localeCompare(right.name);

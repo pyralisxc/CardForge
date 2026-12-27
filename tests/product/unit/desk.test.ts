@@ -33,7 +33,8 @@ describe('Desk selection labels', () => {
   });
 });
 import { normalizeCardSet, type StoredDisplayCard } from '@/domain/cards';
-import { DESK_METADATA_SEPARATOR, getDeskSourceFacets, getDeskToolCard, getDeskWorkKeyboardIntent, getWorkActions, joinDeskMetadata, matchesDeskTagFilters, matchesDeskViews, matchesSourceFilter, normalizeDeskOrder, preserveDeskOrder, workDetailRecord } from '@/features/desk/model/desk';
+import { matchesMyWorkTags } from '@/features/storage-management/model/myWorkFilter';
+import { DESK_METADATA_SEPARATOR, getDeskSourceFacets, getDeskToolCard, getDeskWorkKeyboardIntent, getWorkActions, joinDeskMetadata, matchesDeskViews, matchesSourceFilter, normalizeDeskOrder, preserveDeskOrder, workDetailRecord } from '@/features/desk/model/desk';
 import { normalizeDeskViewPreferences } from '@/features/desk/hooks/useDeskViewPreferences';
 import {
   collectDeskWorldItems,
@@ -105,7 +106,7 @@ describe('Desk model', () => {
       organization: { workflow: 'card-set', type: null, tags: [], source: 'none', publicationState: 'working' },
     };
     expect(getWorkActions(localSet, true)[0]).toMatchObject({
-      id: 'desk.open-set', label: 'Open Set', ownerFeature: 'project',
+      id: 'library.open', label: 'Open Set', ownerFeature: 'project',
     });
   });
 
@@ -220,9 +221,9 @@ describe('Desk model', () => {
       details: [], sizeBytes: null, revision: null, updatedAt: null, expiresAt: null, webViewLink: null, references: { localSetId: 'postcards' },
       organization: { workflow: 'card-set', type: 'Postcards', tags: ['launch', 'print'], source: 'portable', publicationState: 'working' },
     };
-    expect(matchesDeskTagFilters(item, ['launch', 'archive'], 'any')).toBe(true);
-    expect(matchesDeskTagFilters(item, ['launch', 'print'], 'all')).toBe(true);
-    expect(matchesDeskTagFilters(item, ['launch', 'archive'], 'all')).toBe(false);
+    expect(matchesMyWorkTags(item, ['launch', 'archive'], 'any')).toBe(true);
+    expect(matchesMyWorkTags(item, ['launch', 'print'], 'all')).toBe(true);
+    expect(matchesMyWorkTags(item, ['launch', 'archive'], 'all')).toBe(false);
     expect(matchesDeskViews(item, ['my-work'])).toBe(true);
     expect(matchesDeskViews(item, ['campaigns'])).toBe(false);
   });

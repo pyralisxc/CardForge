@@ -158,14 +158,15 @@ export function useProjectDownload({ canUseProjectFiles, projectFileGateMessage,
   onDownloaded?: () => void;
 }) {
   const showProjectFileGate = useProjectFileGate(projectFileGateMessage, toast);
-  const downloadProject = useCallback(async () => {
+  /** Downloads the hook's Set, or the Set a shared action names (`targetSetId`). */
+  const downloadProject = useCallback(async (targetSetId?: string) => {
     if (!canUseProjectFiles) {
       showProjectFileGate();
       return;
     }
 
     try {
-      const activeSetId = setId === undefined ? useProjectStore.getState().activeCardSet?.id : setId;
+      const activeSetId = targetSetId ?? (setId === undefined ? useProjectStore.getState().activeCardSet?.id : setId);
       if (!activeSetId) {
         toast({ title: 'Set not downloaded', description: 'Choose a Set before downloading it. Your work is unchanged.' });
         return;

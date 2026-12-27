@@ -339,6 +339,14 @@ describe('account library model', () => {
         automation: { kind: 'published-mcp', tools: ['find_in_library', 'open_work'] },
       },
       {
+        id: 'library.generate', hierarchy: 'supporting', revisionPolicy: 'none',
+        automation: { kind: 'human-only', owner: 'cardforge' },
+      },
+      {
+        id: 'library.export', hierarchy: 'overflow', revisionPolicy: 'none',
+        automation: { kind: 'human-only', owner: 'cardforge' },
+      },
+      {
         id: 'library.save-move', hierarchy: 'supporting', revisionPolicy: 'none',
         automation: { kind: 'human-only', owner: 'cardforge' },
       },

@@ -12,7 +12,13 @@ const sourceFiles = walk('src');
 const guideFiles = sourceFiles.filter((file) => file.replaceAll('\\', '/').startsWith('src/features/guide/'));
 // A control carries a target either as a plain attribute or inside a conditional expression.
 const carriers = (text: string): string[] => [...text.matchAll(/data-guide-anchor=(?:"([^"]+)"|\{([^}]*)\})/g)].flatMap((m) => m[1] ? [m[1]] : [...m[2].matchAll(/\?\s*'([^']+)'/g)].map((q) => q[1]));
-const anchored = (id: string) => sourceFiles.some((file) => !guideFiles.includes(file) && carriers(readFileSync(file, 'utf8')).includes(id));
+// Shared menus (the Set action list) carry targets through a `…GuideAnchors` map of action id to target.
+const mappedCarriers = (text: string): string[] => [...text.matchAll(/GuideAnchors[^=]*=\s*\{([^}]*)\}/g)].flatMap((m) => [...m[1].matchAll(/:\s*'([^']+)'/g)].map((q) => q[1]));
+const anchored = (id: string) => sourceFiles.some((file) => {
+  if (guideFiles.includes(file)) return false;
+  const text = readFileSync(file, 'utf8');
+  return carriers(text).includes(id) || mappedCarriers(text).includes(id);
+});
 
 describe('guide targets', () => {
   it('every registered target is carried by a real control, so removing a guided control fails CI', () => {

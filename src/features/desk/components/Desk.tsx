@@ -41,10 +41,7 @@ import type { ContributorAccessSessionState } from '@/features/contributor-acces
 import { usePipelineReviewNotices } from '@/features/pipeline/client/review-notices';
 import type { ProjectPersistenceScope } from '@/features/project/client/persistence-workspace';
 import { useCardEditLifecycle } from '@/features/project/client/useCardEditLifecycle';
-import {
-  useBrowserStoragePersistence,
-  useProjectDownload,
-} from '@/features/project/client/ui';
+import { useBrowserStoragePersistence } from '@/features/project/client/ui';
 import {
   AccountZoneFrame,
   getAccountLibraryWorkPreview,
@@ -74,6 +71,7 @@ import { useDeskWelcome } from '../hooks/useDeskWelcome';
 import { DeskWelcomeDialog } from './DeskWelcomeDialog';
 import styles from './Desk.module.css';
 import { runSpatialTransition } from '@/shared/spatialViewTransition';
+import { splitCardBackTemplates } from '@/domain/templates';
 
 // Tool chunks usually arrive in well under half a second; showing text right
 // away makes opening Export flash a placeholder. Only show it if loading drags.
@@ -257,6 +255,9 @@ function DeskContent({
     deskCamera,
     deskMarquee,
     deskViewPreferences,
+    deskSavedViews,
+    saveDeskView,
+    applyDeskView,
     detail,
     dirtyCloseRequested,
     dirtyCloseToDesk,
@@ -320,6 +321,7 @@ function DeskContent({
     actionError,
     runAction,
     runWorkAction,
+    downloadSet,
     searchRef,
     selectedCard,
     selectedCardIndex,
@@ -388,6 +390,7 @@ function DeskContent({
     zones,
   } = useDeskController({
     onPublishedSetCreated: () => guideCompleteRef.current('start-deck'),
+    onSetDownloaded: () => guideCompleteRef.current('keep-copy'),
     protectedEditWorkId: artifactEditSession?.scope === persistenceScope ? artifactEditItem?.id : null,
     cardEditDirty: cardEdit.dirty,
     requestCardEditExit: requestCardEditHistoryExit,
@@ -591,12 +594,6 @@ function DeskContent({
     || projection.sourceStatuses.some((source) => source.phase === 'loading' || source.phase === 'incomplete' || source.phase === 'unavailable' || source.phase === 'permission-required' || source.phase === 'expired');
   const storageHasIssue = projection.failures.length > 0
     || projection.sourceStatuses.some((source) => source.phase === 'incomplete' || source.phase === 'unavailable' || source.phase === 'permission-required' || source.phase === 'expired');
-  const downloadSelectedSet = useProjectDownload({
-    canUseProjectFiles: experience.capabilities.canUseProjectFiles,
-    setId: focusedLocalSetId,
-    toast,
-    onDownloaded: () => guideCompleteRef.current('keep-copy'),
-  });
   const protectLocalWork = async () => {
     const nextStatus = await browserStoragePersistence.requestPersistence();
     if (nextStatus === 'persistent') {
@@ -649,6 +646,7 @@ function DeskContent({
           workId={focusedItem?.id}
           workActions={focusedItem && !focusedLocalSetId ? getWorkActions(focusedItem, true, experience.contributor.canSubmit, experience.capabilities.canUseProjectFiles, experience.owner && experience.signedIn).filter(action => isActionApplicable(action, { objectKind: focusedItem.kind, sources: workDetailRecord(focusedItem).actionSources, viewer })) : undefined}
           onWorkAction={action => { if (focusedItem) runWorkAction(focusedItem, action); }}
+          setActions={focusedItem && focusedLocalSetId ? getWorkActions(focusedItem, true, experience.contributor.canSubmit, experience.capabilities.canUseProjectFiles, experience.owner && experience.signedIn) : undefined}
           setName={focusedItem?.name}
           artifactName={artifactEditing ? artifactEditSession?.cardName : focusedArtifact ? getCardTitle(focusedArtifact, selectedCardIndex) : undefined}
           toolName={toolName}
@@ -678,7 +676,7 @@ function DeskContent({
           onDesignArtifactCopy={(face) => { if (focusedArtifact) designCard(focusedArtifact, face); }}
           onOpenGenerate={() => { if (focusedItem) { setGenerationRevisionScopeIds([]); openWorkLane(focusedItem, 'generate'); } }}
           onOpenLocation={() => { if (focusedItem) setLocationItem(focusedItem); }}
-          onDownloadSet={() => { void downloadSelectedSet(); }}
+          onDownloadSet={() => { void downloadSet(); }}
           onDuplicateWork={() => { if (focusedItem) duplicateWork(focusedItem); }}
           onOpenOutput={() => { if (focusedItem) openWorkLane(focusedItem, 'export'); }}
           onInspect={() => { if (focusedItem) inspectItem(focusedItem); }}
@@ -772,7 +770,7 @@ function DeskContent({
             onUpdatesOnlyChange={(updatesOnly) => deskViewPreferences.update((current) => ({ ...current, updatesOnly }))}
             activeDeskViews={activeDeskViews}
             availableDeskViews={availableDeskViews}
-            savedViews={deskViewPreferences.preferences.saved}
+            savedViews={deskSavedViews}
             activeRestrictionsLabel={`${activeDeskViews.map((view) => view === 'my-work' ? 'My work' : view === 'campaigns' ? 'Campaigns' : 'My published').join(' + ')}${deskViewPreferences.preferences.sources.length ? ` · ${deskViewPreferences.preferences.sources.length} source${deskViewPreferences.preferences.sources.length === 1 ? '' : 's'}` : ''}${deskViewPreferences.preferences.types.length ? ` · ${deskViewPreferences.preferences.types.length} type${deskViewPreferences.preferences.types.length === 1 ? '' : 's'}` : ''}${deskViewPreferences.preferences.tags.length ? ` · ${deskViewPreferences.preferences.tagMatch === 'all' ? 'all' : 'any'} ${deskViewPreferences.preferences.tags.length} tag${deskViewPreferences.preferences.tags.length === 1 ? '' : 's'}` : ''}`}
             selectedWorkItems={selectedWorkItems}
             workGridRef={workGridRef}
@@ -870,9 +868,9 @@ function DeskContent({
             onTagFiltersChange={(tags) => { noteDeskFilter(tags); deskViewPreferences.update((current) => ({ ...current, tags })); }}
             onTagMatchChange={(tagMatch) => deskViewPreferences.update((current) => ({ ...current, tagMatch }))}
             onDeskViewsChange={(views) => deskViewPreferences.update((current) => ({ ...current, views: views.length ? views : ['my-work'] }))}
-            onApplySavedView={(id) => { const saved = deskViewPreferences.preferences.saved.find((view) => view.id === id); deskViewPreferences.applySaved(id); if (saved?.query !== undefined) setQuery(saved.query); }}
+            onApplySavedView={(id) => { const view = applyDeskView(id); if (view?.query !== undefined) setQuery(view.query); }}
             onSaveView={async (name, includeSearch) => {
-              const saved = await deskViewPreferences.saveCurrent(name, includeSearch ? query : undefined);
+              const saved = await saveDeskView(name, includeSearch ? query : undefined);
               if (saved) notifyGuideStep('save-view');
               return saved;
             }}
@@ -958,8 +956,8 @@ function DeskContent({
           <DeskGenerationWorkspace
             onDirtyChange={setGenerationToolDirty}
             isLoadingTemplates={false}
-            templates={templates.filter((template) => template.templateUsage !== 'back-preset')}
-            backFaceTemplates={templates.filter((template) => template.templateUsage === 'back-preset')}
+            templates={splitCardBackTemplates(templates).fronts}
+            backFaceTemplates={splitCardBackTemplates(templates).backs}
             activeCardSet={generationSet}
             generatorSelectedTemplateId={generatorSelectedTemplateId}
             generatorSelectedBackingTemplateId={generatorSelectedBackingTemplateId}

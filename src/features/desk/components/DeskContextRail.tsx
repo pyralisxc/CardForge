@@ -5,7 +5,6 @@ import {
   ChevronRight,
   Cloud,
   Copy,
-  Download,
   Home,
   Info,
   Layers,
@@ -18,7 +17,7 @@ import {
   X,
 } from 'lucide-react';
 
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -28,11 +27,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Input } from '@/components/ui/input';
 import type { CardFace } from '@/domain/cards';
-import { isActionAvailable, type ActionDescriptor } from '@/features/app-shell/client/environment';
+import type { ActionDescriptor } from '@/features/app-shell/client/environment';
 import { useArtifactFace } from '@/features/card-rendering/client';
 import { LinkedFolderSave } from '@/features/project/client/locations';
+import { DriveSaveControls, SetActionMenuItems, SetRenameForm, type DriveSaveStatus } from '@/features/storage-management/client';
 import type { DeskCamera } from '../hooks/useDeskCamera';
 import styles from './Desk.module.css';
 
@@ -49,18 +48,7 @@ interface DeskContextRailProps {
   localSet: boolean;
   linkedFolderSetId?: string;
   onFolderSaved?: () => void;
-  workingLocationStatus?: {
-    phase: string;
-    message: string;
-    needsAttention: boolean;
-    onSave?: () => void;
-    canSave?: boolean;
-    onRepair?: () => void;
-    reconnectHref?: string;
-    onReconcile?: () => void;
-    onSaveNewCopy?: () => void;
-    onKeepInBrowser?: () => void;
-  } | null;
+  workingLocationStatus?: DriveSaveStatus | null;
   renaming: boolean;
   renameDraft: string;
   selectedDeskCount: number;
@@ -78,6 +66,8 @@ interface DeskContextRailProps {
   onRenameDraftChange: (value: string) => void;
   onCommitRename: () => void;
   onToggleRenaming: () => void;
+  /** The shared Set actions for the open local Set; its More menu lists them. */
+  setActions?: readonly ActionDescriptor[];
   onOpenWork: () => void;
   onOpenDesign: (face?: CardFace) => void;
   onOpenGenerate: () => void;
@@ -95,6 +85,13 @@ interface DeskContextRailProps {
   onDeleteSelected: () => void;
 }
 
+/** Shared actions the open Set also shows as toolbar buttons from 900px up. */
+const deskToolbarActionIds = new Set<ActionDescriptor['id']>(['library.generate', 'library.export', 'library.save-move']);
+const setActionGuideAnchors: Partial<Record<ActionDescriptor['id'], string>> = {
+  'library.generate': 'generate.add',
+  'library.export': 'output.open',
+  'library.download': 'keep.copy',
+};
 const compactMenuItemClassName = 'min-h-12';
 
 export function DeskContextRail(props: DeskContextRailProps) {
@@ -105,14 +102,6 @@ export function DeskContextRail(props: DeskContextRailProps) {
   const backLabel = artifactFocused ? 'Back to Set' : 'Back to Desk';
   const renameInputRef = useRef<HTMLInputElement>(null);
   const setActionsRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (!props.renaming || !props.localSet || props.depth !== 'set') return;
-    const frame = requestAnimationFrame(() => {
-      renameInputRef.current?.focus();
-      renameInputRef.current?.select();
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [props.depth, props.localSet, props.renaming]);
   const cancelRename = () => {
     props.onRenameDraftChange(props.setName ?? '');
     props.onToggleRenaming();
@@ -120,6 +109,18 @@ export function DeskContextRail(props: DeskContextRailProps) {
   };
   const selectMenuAction = (action: () => void) => () => {
     window.setTimeout(action, 0);
+  };
+  // The open Set keeps its own handlers for actions it also shows as buttons or
+  // edits inline; the rest of the shared list runs through the Desk runtime.
+  const runSetAction = (action: ActionDescriptor) => {
+    if (action.id === 'library.generate') return props.onOpenGenerate();
+    if (action.id === 'library.export') return props.onOpenOutput();
+    if (action.id === 'library.save-move') return props.onOpenLocation();
+    if (action.id === 'library.download') return props.onDownloadSet();
+    if (action.id === 'library.rename') return props.onToggleRenaming();
+    if (action.id === 'library.duplicate') return props.onDuplicateWork();
+    if (action.id === 'library.delete-copy') return props.onDeleteWork();
+    props.onWorkAction?.(action);
   };
   const workingLocationStatus = props.workingLocationStatus;
 
@@ -149,33 +150,25 @@ export function DeskContextRail(props: DeskContextRailProps) {
           >
             <Cloud className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span className="max-w-[22rem] truncate" title={workingLocationStatus.message}>{workingLocationStatus.message}</span>
-            {workingLocationStatus.onRepair ? <Button type="button" size="sm" variant="ghost" className="h-7 min-h-7 px-2 text-[0.66rem]" onClick={workingLocationStatus.onRepair}>Repair link</Button> : null}
-            {workingLocationStatus.reconnectHref ? <Button asChild size="sm" variant="ghost" className="h-7 min-h-7 px-2 text-[0.66rem]"><a href={workingLocationStatus.reconnectHref}>Reconnect Drive</a></Button> : null}
-            {workingLocationStatus.onSaveNewCopy ? <Button type="button" size="sm" variant="ghost" className="h-7 min-h-7 px-2 text-[0.66rem]" onClick={workingLocationStatus.onSaveNewCopy}>Save a new copy to Drive</Button> : null}
-            {workingLocationStatus.onKeepInBrowser ? <Button type="button" size="sm" variant="ghost" className="h-7 min-h-7 px-2 text-[0.66rem]" onClick={workingLocationStatus.onKeepInBrowser}>Keep in this browser only</Button> : null}
-            {workingLocationStatus.onReconcile ? <Button type="button" size="sm" variant="ghost" className="h-7 min-h-7 px-2 text-[0.66rem]" onClick={workingLocationStatus.onReconcile}>Check Drive</Button> : null}
+            <DriveSaveControls status={workingLocationStatus} density="compact" />
           </span> : null}
         </div>
       </nav>
 
       <div className={styles.contextActions}>
         {props.depth === 'work' && props.workActions ? <DropdownMenu><DropdownMenuTrigger asChild><Button id={`set-info-${props.workId}`} type="button" size="icon" variant="ghost" aria-label={`Actions for ${props.setName ?? 'this work'}`}><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger><DropdownMenuContent align="end">
-          {props.workActions.filter(action => action.availability.kind !== 'hidden').map(action => <DropdownMenuItem key={action.id} className={compactMenuItemClassName} disabled={!isActionAvailable(action)} title={action.availability.kind === 'disabled' ? action.availability.reason : undefined} onSelect={selectMenuAction(() => { if (isActionAvailable(action)) { document.getElementById(`set-info-${props.workId}`)?.focus({ preventScroll: true }); props.onWorkAction?.(action); } })}>{action.label}</DropdownMenuItem>)}
+          <SetActionMenuItems actions={props.workActions} Item={DropdownMenuItem} Separator={DropdownMenuSeparator} itemClassName={compactMenuItemClassName} onSelect={(action) => selectMenuAction(() => { document.getElementById(`set-info-${props.workId}`)?.focus({ preventScroll: true }); props.onWorkAction?.(action); })()} />
         </DropdownMenuContent></DropdownMenu> : null}
         {props.depth === 'set' ? <>
-          {props.renaming && props.localSet ? <form className={styles.contextRename}
-            onSubmit={(event) => { event.preventDefault(); props.onCommitRename(); requestAnimationFrame(() => setActionsRef.current?.focus()); }}
-            onKeyDown={(event) => {
-              if (event.key !== 'Escape') return;
-              event.preventDefault();
-              event.stopPropagation();
-              cancelRename();
-            }}
-          >
-            <Input id="set-name" ref={renameInputRef} value={props.renameDraft} onChange={(event) => props.onRenameDraftChange(event.target.value)} aria-label="Set name" />
-            <Button type="submit" size="sm">Save</Button>
-            <Button type="button" size="sm" variant="ghost" onClick={cancelRename} aria-label="Cancel rename">Cancel</Button>
-          </form> : <>
+          {props.renaming && props.localSet ? <SetRenameForm
+            className={styles.contextRename}
+            inputRef={renameInputRef}
+            autoFocus={props.depth === 'set'}
+            value={props.renameDraft}
+            onChange={props.onRenameDraftChange}
+            onSubmit={() => { props.onCommitRename(); requestAnimationFrame(() => setActionsRef.current?.focus()); }}
+            onCancel={cancelRename}
+          /> : <>
           {!props.localSet ? <Button type="button" size="sm" title="Open work" onClick={props.onOpenWork}><Pencil className="h-4 w-4" aria-hidden="true" /><span>Open work</span></Button> : null}
           {props.localSet ? <Button type="button" size="sm" variant="outline" title="Design Template" data-guide-anchor="template.design" onClick={() => props.onOpenDesign()}><Layers className="h-4 w-4" aria-hidden="true" /><span className="max-[899px]:sr-only">Design</span></Button> : null}
           {props.localSet ? <Button type="button" size="sm" variant="outline" className="max-[899px]:hidden" title="Generate" data-guide-anchor="generate.add" onClick={props.onOpenGenerate}><WandSparkles className="h-4 w-4" aria-hidden="true" /><span>Generate</span></Button> : null}
@@ -185,14 +178,18 @@ export function DeskContextRail(props: DeskContextRailProps) {
           <Button type="button" size="sm" variant="ghost" className={styles.desktopSaveAction} title="Save & move" onClick={props.onOpenLocation}><Save className="h-4 w-4" aria-hidden="true" /><span>Save &amp; move</span></Button>
           <DropdownMenu><DropdownMenuTrigger asChild><Button ref={setActionsRef} type="button" size="icon" variant="ghost" data-guide-anchor="set.more" aria-label="More Set actions" title="More Set actions"><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger><DropdownMenuContent align="end">
             {workingLocationStatus?.onSave ? <DropdownMenuItem className={`${compactMenuItemClassName} min-[900px]:hidden`} disabled={!workingLocationStatus.canSave} onSelect={selectMenuAction(workingLocationStatus.onSave)}><Save aria-hidden="true" />Save to Google Drive</DropdownMenuItem> : null}
-            {props.localSet ? <DropdownMenuItem className={`${compactMenuItemClassName} min-[900px]:hidden`} data-guide-anchor="generate.add" onSelect={selectMenuAction(props.onOpenGenerate)}><WandSparkles aria-hidden="true" />Generate</DropdownMenuItem> : null}
-            {props.localSet ? <DropdownMenuItem className={`${compactMenuItemClassName} min-[900px]:hidden`} data-guide-anchor="output.open" onSelect={selectMenuAction(props.onOpenOutput)}><Printer aria-hidden="true" />Export</DropdownMenuItem> : null}
-            <DropdownMenuItem className={`${compactMenuItemClassName} min-[900px]:hidden`} onSelect={selectMenuAction(props.onOpenLocation)}><Save aria-hidden="true" />Save &amp; move</DropdownMenuItem>
-            {props.localSet ? <DropdownMenuItem className={compactMenuItemClassName} data-guide-anchor="keep.copy" onSelect={selectMenuAction(props.onDownloadSet)}><Download aria-hidden="true" />Download Set</DropdownMenuItem> : null}
-            {props.localSet ? <DropdownMenuItem className={compactMenuItemClassName} onSelect={selectMenuAction(props.onToggleRenaming)}><Pencil aria-hidden="true" />Rename</DropdownMenuItem> : null}
-            {props.localSet ? <DropdownMenuItem className={compactMenuItemClassName} onSelect={selectMenuAction(props.onDuplicateWork)}><Copy aria-hidden="true" />Duplicate</DropdownMenuItem> : null}
-            <DropdownMenuItem className={compactMenuItemClassName} onSelect={selectMenuAction(props.onInspect)}><Info aria-hidden="true" />Details</DropdownMenuItem>
-            {props.localSet ? <><DropdownMenuSeparator /><DropdownMenuItem className={`${compactMenuItemClassName} text-destructive focus:text-destructive`} onSelect={selectMenuAction(props.onDeleteWork)}><Trash2 aria-hidden="true" />Trash</DropdownMenuItem></> : null}
+            <SetActionMenuItems
+              // On small screens these stand in for the toolbar buttons, so they keep the buttons' names.
+              actions={(props.setActions ?? []).filter((action) => action.id !== 'library.open')
+                .map((action) => (action.id === 'library.generate' ? { ...action, label: 'Generate' } : action))}
+              Item={DropdownMenuItem}
+              Separator={DropdownMenuSeparator}
+              itemClassName={compactMenuItemClassName}
+              itemClassNameFor={(action) => (deskToolbarActionIds.has(action.id) ? 'min-[900px]:hidden' : undefined)}
+              guideAnchorFor={(action) => setActionGuideAnchors[action.id]}
+              onSelect={(action) => selectMenuAction(() => runSetAction(action))()}
+              beforeDestructive={<DropdownMenuItem className={compactMenuItemClassName} onSelect={selectMenuAction(props.onInspect)}><Info aria-hidden="true" />Details</DropdownMenuItem>}
+            />
           </DropdownMenuContent></DropdownMenu>
           </>}
         </> : null}

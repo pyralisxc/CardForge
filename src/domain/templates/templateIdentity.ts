@@ -106,3 +106,14 @@ export const getAuthoredTemplatePayload = (template: TCGCardTemplate): Omit<TCGC
   void _context;
   return authored;
 };
+
+/** A card back Template ("back preset"); every Generate picker splits fronts from backs with this. */
+export const isCardBackTemplate = (template: Pick<TCGCardTemplate, 'templateUsage'>): boolean => (
+  template.templateUsage === 'back-preset'
+);
+
+/** One split of Templates into card fronts and card backs, shared by the Desk, the Library and Studio. */
+export const splitCardBackTemplates = <T extends Pick<TCGCardTemplate, 'templateUsage'>>(templates: readonly T[]): { fronts: T[]; backs: T[] } => ({
+  fronts: templates.filter((template) => !isCardBackTemplate(template)),
+  backs: templates.filter(isCardBackTemplate),
+});

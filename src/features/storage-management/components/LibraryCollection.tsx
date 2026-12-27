@@ -1,10 +1,10 @@
 "use client";
 
 import dynamic from 'next/dynamic';
-import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import {
-  Boxes, Copy, ExternalLink, Grid2X2, LayoutList, Loader2, MoreHorizontal,
-  PanelRightOpen, RefreshCcw, ThumbsDown, ThumbsUp, Trash2, UploadCloud,
+  Boxes, Copy, Grid2X2, Info, LayoutList, Loader2, MoreHorizontal,
+  PanelRightOpen, RefreshCcw, ThumbsDown, ThumbsUp, UploadCloud,
 } from 'lucide-react';
 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -27,6 +27,7 @@ import type { useAccountLibraryProjection } from '../hooks/useAccountLibraryProj
 import { ACCOUNT_LIBRARY_KINDS, getAccountLibrarySourceLabel, type AccountLibraryItem, type AccountLibrarySource } from '../model/accountLibrary';
 import type { LibraryDensity, LibraryScope } from '../model/libraryScopes';
 import { accountLibraryKindLabels } from './AccountLibraryItemRow';
+import { SetActionMenuItems } from './SetActionMenuItems';
 import { LibraryVisual, getPipelineRevisionLabel, getSharedLibraryActions, pipelineLineageFor, type LibraryViewItem } from './LibraryObjectPresentation';
 import styles from './UnifiedAccountLibrary.module.css';
 
@@ -235,8 +236,13 @@ export function LibraryCollection({
             <button type="button" className={styles.objectOpen} onClick={() => onOpenDetail(item)} aria-label={`Open ${item.name}`}>Open</button>
             {canFlip ? <button type="button" className={styles.objectFlip} onClick={() => setFaces((current) => ({ ...current, [item.id]: face === 'front' ? 'back' : 'front' }))} aria-label={`Show ${face === 'front' ? 'back' : 'front'} of ${item.name}`} title={`Show ${face === 'front' ? 'back' : 'front'}`}><RefreshCcw aria-hidden="true" /></button> : null}
             {item.scope === 'personal' ? <DropdownMenu><DropdownMenuTrigger asChild><button type="button" className={styles.objectMenu} aria-label={`Actions for ${item.name}`}><MoreHorizontal aria-hidden="true" /></button></DropdownMenuTrigger><DropdownMenuContent align="end">
-              {item.personal.kind === 'set' && onInspect ? <DropdownMenuItem onSelect={() => onInspect(item)}>Details</DropdownMenuItem> : null}
-              {personalActions(item.personal).map((action) => <Fragment key={action.id}>{action.commitment === 'destructive' ? <DropdownMenuSeparator /> : null}<DropdownMenuItem disabled={action.availability.kind === 'disabled'} title={action.availability.kind === 'disabled' ? action.availability.reason : undefined} className={action.commitment === 'destructive' ? 'text-destructive focus:text-destructive' : undefined} onSelect={() => onPersonalAction(action.id, item.personal)}>{action.id === 'library.send-pipeline' ? <UploadCloud aria-hidden="true" /> : action.id === 'library.duplicate' ? <Copy aria-hidden="true" /> : action.id === 'library.delete-copy' ? <Trash2 aria-hidden="true" /> : action.id === 'library.view-source' ? <ExternalLink aria-hidden="true" /> : null}{action.label}</DropdownMenuItem></Fragment>)}
+              <SetActionMenuItems
+                actions={personalActions(item.personal)}
+                Item={DropdownMenuItem}
+                Separator={DropdownMenuSeparator}
+                onSelect={(action) => onPersonalAction(action.id, item.personal)}
+                beforeDestructive={item.personal.kind === 'set' && onInspect ? <DropdownMenuItem onSelect={() => onInspect(item)}><Info aria-hidden="true" />Details</DropdownMenuItem> : null}
+              />
             </DropdownMenuContent></DropdownMenu> : item.scope === 'published' ? <DropdownMenu><DropdownMenuTrigger asChild><button type="button" className={styles.objectMenu} aria-label={`Actions for ${item.name}`}><MoreHorizontal aria-hidden="true" /></button></DropdownMenuTrigger><DropdownMenuContent align="end">
               {getSharedLibraryActions(item).map((action) => <DropdownMenuItem key={action.id} disabled={action.availability.kind === 'disabled'} title={action.availability.kind === 'disabled' ? action.availability.reason : undefined} onSelect={() => onPublishedAction(action.id, item)}>{action.id === 'library.copy-published-template' ? <Copy aria-hidden="true" /> : null}{action.label}</DropdownMenuItem>)}
             </DropdownMenuContent></DropdownMenu> : null}

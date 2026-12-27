@@ -4,20 +4,16 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { readProjectPreferenceSafely, writeProjectPreference } from '@/features/project/client/persistence-preferences';
 import { type ProjectPersistenceScope } from '@/features/project/client/persistence-workspace';
-import type { AccountLibraryItem, AccountLibrarySource } from '@/features/storage-management/client';
+import { matchesMyWorkFilter, type AccountLibraryItem, type AccountLibrarySource, type MyWorkFilter } from '@/features/storage-management/client';
 
 import {
   DESK_ORDER_KEY,
   getDeskSourceFacets,
   getDeskTagFacets,
   getDeskTypeFacets,
-  matchesDeskSourceFilters,
-  matchesDeskTagFilters,
-  matchesDeskTypeFilters,
   matchesDeskViews,
   normalizeDeskOrder,
   preserveDeskOrder,
-  workSourceLabel,
 } from '../model/desk';
 import { useDeskSpatialLayout } from './useDeskSpatialLayout';
 import type { DeskCameraSnapshot } from './useDeskCamera';
@@ -108,14 +104,11 @@ export function useDeskLayout({
   const tagFacets = useMemo(() => getDeskTagFacets(workItems), [workItems]);
 
   const visibleWork = useMemo(() => {
-    const normalizedQuery = query.trim().toLocaleLowerCase();
+    const filter: MyWorkFilter = { query, sources: sourceFilters, types: typeFilters, tags: tagFilters, tagMatch };
     return workItems.filter((item) => (
       matchesDeskViews(item, viewIds)
       && (!updatesOnly || item.id === focusedItemId || Boolean(item.references.localSetId && updateSetIds.has(item.references.localSetId)))
-      && matchesDeskSourceFilters(item, sourceFilters)
-      && matchesDeskTypeFilters(item, typeFilters)
-      && matchesDeskTagFilters(item, tagFilters, tagMatch)
-      && (!normalizedQuery || [item.name, ...item.details, workSourceLabel(item), item.organization.type ?? '', ...item.organization.tags].join(' ').toLocaleLowerCase().includes(normalizedQuery))
+      && matchesMyWorkFilter(item, filter)
     )).toSorted((left, right) => normalizedDeskOrder.indexOf(left.id) - normalizedDeskOrder.indexOf(right.id));
   }, [normalizedDeskOrder, query, sourceFilters, tagFilters, tagMatch, typeFilters, viewIds, workItems, updatesOnly, updateSetIds, focusedItemId]);
   const visibleItemIds = useMemo(() => visibleWork.map((item) => item.id), [visibleWork]);
