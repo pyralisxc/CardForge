@@ -44,7 +44,7 @@ export function PreferencesPanel({
       <details>
       <summary className="cursor-pointer text-sm font-semibold text-[var(--cf-text-strong)]">Google Drive autosave settings</summary>
       <div className="mt-3 space-y-4">
-      <p className="text-sm text-[var(--cf-text-muted)]">{accountState === 'guest' ? 'Sign in and connect Google Drive in Locations to use autosave.' : accountState === 'unavailable' ? 'Account access is being checked or is unavailable. Review Locations when it is available.' : 'Connect or manage Google Drive in Locations, then save a Set there to use autosave.'} <button type="button" className="underline" onClick={(event) => onOpenLocations(event.currentTarget)}>Open Locations</button></p>
+      <p className="text-sm text-[var(--cf-text-muted)]">{accountState === 'guest' ? 'Sign in and connect Google Drive in Connected accounts to use autosave.' : accountState === 'unavailable' ? 'Account access is being checked or is unavailable. Review Connected accounts when it is available.' : 'Connect or manage Google Drive in Connected accounts, then save a Set there to use autosave.'} <button type="button" className="underline" onClick={(event) => onOpenLocations(event.currentTarget)}>Open Connected accounts</button></p>
       <p className="text-sm text-[var(--cf-text-muted)]">Manual Save is the default. These preferences are remembered for this account or guest workspace in this browser, not other devices or imported Sets. Other open tabs keep their current session choices.</p>
       <fieldset disabled={!preferences.preferencesReady} className="space-y-4">
       <label className="flex items-start gap-3 text-sm text-[var(--cf-text-strong)]">

@@ -39,7 +39,7 @@ for (const width of [1280, 390]) {
 test('Profile Connected accounts retains simulated Drive returns and sign-in origin', async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 390, height: 844 });
-  for (const [status, expected] of [['google-drive-connected', 'Google Drive connected'], ['google-drive-error', 'Google Drive could not be connected']] as const) {
+  for (const [status, expected] of [['google-drive-connected', 'Google Drive connected'], ['google-drive-error', 'Google Drive wasn’t connected']] as const) {
     await page.goto(`/account?section=profile&utility=storage&storage=${status}&message=Disposable+cancel`, { waitUntil: 'networkidle' });
     const connections = page.getByRole('region', { name: 'Connected accounts', exact: true });
     await expect(connections).toBeVisible();
@@ -52,7 +52,7 @@ test('Profile Connected accounts retains simulated Drive returns and sign-in ori
   await page.goto('/account?storage=google-drive-error&message=Disposable+cancel', { waitUntil: 'networkidle' });
   const libraryLocations = page.getByRole('region', { name: 'Locations', exact: true });
   await expect(libraryLocations).toBeVisible();
-  await expect(libraryLocations.getByRole('status').filter({ hasText: 'Google Drive could not be connected' })).toContainText('Disposable cancel');
+  await expect(libraryLocations.getByRole('status').filter({ hasText: 'Google Drive wasn’t connected' })).toContainText('Disposable cancel');
   await expect(page.getByRole('region', { name: 'CardForge Library' })).toBeVisible();
   // Locations shows what is saved in Drive; linking Drive points to Profile > Connected accounts.
   await libraryLocations.getByRole('button', { name: /Google Drive/ }).first().click();

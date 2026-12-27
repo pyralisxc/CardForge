@@ -108,7 +108,7 @@ test.describe('mobile Library location tools', () => {
     await expect(conflict).toHaveCount(0);
     await page.keyboard.press('Escape');
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.getByTitle('Open Locations').click();
+    await page.getByTitle('Open Locations', { exact: true }).click();
     await page.getByRole('button', { name: /Local folders/ }).click();
     await expect(page.getByText('Default for new saves: primary-folder', { exact: true })).toBeVisible();
   });
@@ -204,14 +204,14 @@ test.describe('mobile Library location tools', () => {
     await page.evaluate(() => { sessionStorage.setItem('partial-folder-read', 'prompt'); sessionStorage.setItem('partial-folder-readwrite', 'prompt'); });
     await page.reload({ waitUntil: 'domcontentloaded' });
     await expect(page.locator('[id="library-object-local-folder-work:scale-set-100"]')).toBeVisible();
-    await page.getByTitle('Open Locations').click();
+    await page.getByTitle('Open Locations', { exact: true }).click();
     const locations = page.getByRole('region', { name: 'Locations', exact: true });
     await locations.getByRole('button', { name: /Local folders/ }).click();
     await locations.getByRole('button', { name: 'Reconnect partial-copy-folder', exact: true }).click();
     await expect(locations.getByText('Default for new saves: partial-copy-folder', { exact: true })).toBeVisible();
     await expect(locations.getByRole('region', { name: 'Local project folder contents' })).toContainText('100 Card Scale Set');
     await locations.getByRole('button', { name: 'Disconnect partial-copy-folder', exact: true }).click();
-    await page.getByRole('button', { name: 'Close locations and connections' }).click();
+    await page.getByRole('button', { name: 'Close locations' }).click();
     await page.getByRole('button', { name: 'Actions for 100 Card Scale Set', exact: true }).click();
     await page.getByRole('menuitem', { name: 'Trash', exact: true }).click();
     const folderTrash = page.getByRole('alertdialog');
@@ -221,7 +221,7 @@ test.describe('mobile Library location tools', () => {
     await folderTrash.getByLabel(/Local folder:/).check();
     await folderTrash.getByRole('button', { name: 'Delete selected copies', exact: true }).click();
     await expect(notices.getByText(/Local-folder file needs review/)).toContainText('could not confirm whether the folder file was removed', { timeout: 3000 });
-    await page.getByTitle('Open Locations').click();
+    await page.getByTitle('Open Locations', { exact: true }).click();
     await locations.getByRole('button', { name: /Local folders/ }).click();
     await locations.getByRole('button', { name: 'Open partial.cardforge', exact: true }).click();
     await expect(page.getByRole('region', { name: '100 Card Scale Set', exact: true })).toBeVisible({ timeout: 45_000 });
@@ -312,7 +312,7 @@ test.describe('mobile Library location tools', () => {
     await page.setViewportSize({ width, height: 844 });
     await seedGuestScaleWorkspace(page, 100, { additionalSets: 1, cardLimit: 0 });
     await page.goto(surface === 'Desk' ? '/account' : surface === 'Profile' ? '/account?section=profile' : '/account?section=library&tool=locations', { waitUntil: 'domcontentloaded', timeout: 120_000 });
-    if (surface === 'Desk') await page.getByTitle('Open Locations').click();
+    if (surface === 'Desk') await page.getByTitle('Open Locations', { exact: true }).click();
     let profileScroll = 0;
     if (surface === 'Profile') {
       await page.waitForLoadState('networkidle');
@@ -510,7 +510,7 @@ test.describe('mobile Library location tools', () => {
     await expect(status.getByText('Private creator desk', { exact: true })).toBeHidden();
     expect(await status.locator(':scope > div:first-child > *').evaluateAll((items) => items.every((item) => item.scrollWidth <= item.clientWidth + 1))).toBe(true);
 
-    const storageStatus = page.getByTitle('Open Locations');
+    const storageStatus = page.getByTitle('Open Locations', { exact: true });
     await expectTouchTarget(storageStatus);
     await storageStatus.tap();
     const locations = page.getByRole('region', { name: 'Locations', exact: true });
@@ -525,12 +525,12 @@ test.describe('mobile Library location tools', () => {
     // Quick Actions is one compact item in that rail rather than a sibling bar.
     await expect(status).toBeVisible();
     await expect(statusItems.getByRole('button', { name: 'Quick actions', exact: true })).toBeVisible();
-    await expect(statusItems.getByTitle('Open Locations')).toBeVisible();
+    await expect(statusItems.getByTitle('Open Locations', { exact: true })).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Creative context', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Back to Desk', exact: true })).toBeVisible();
     const setSearch = page.getByRole('button', { name: 'Search cards in this Set', exact: true });
     expect(Math.abs((await setSearch.boundingBox())!.x - deskSearchX)).toBeLessThanOrEqual(1);
-    for (const control of [statusItems.getByRole('button', { name: 'This browser · Saved', exact: true }), statusItems.getByTitle('Open Locations')]) {
+    for (const control of [statusItems.getByRole('button', { name: 'This browser · Saved', exact: true }), statusItems.getByTitle('Open Locations', { exact: true })]) {
       // The rail scrolls horizontally and its items fit differently per font; each must be reachable.
       await control.scrollIntoViewIfNeeded();
       await expect(control).toBeInViewport();

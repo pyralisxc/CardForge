@@ -170,7 +170,7 @@ test.describe('spatial touch workspace', () => {
       const b = (await locator.boundingBox())!;
       return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
     };
-    const storage = page.getByTitle('Open Locations');
+    const storage = page.getByTitle('Open Locations', { exact: true });
     await expect(storage).toBeVisible();
     await storage.tap();
     await expect(page.getByRole('region', { name: 'Locations', exact: true })).toBeVisible();

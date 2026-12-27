@@ -54,7 +54,7 @@ type PanelProps = {
  * panel it always was.
  */
 export function GoogleDriveProjectStoragePanel(props: PanelProps) {
-  const returnTo = useSafeCurrentReturnPath('/account?section=library&tool=locations');
+  const returnTo = useSafeCurrentReturnPath('/account?section=profile&utility=storage');
   const [connections, setConnections] = useState<GoogleDriveProjectConnectionSummary[] | null>(null);
   const [addingAccount, setAddingAccount] = useState(false);
   const reload = useCallback(() => {
@@ -104,7 +104,7 @@ function GoogleDriveAccountPanel({
   embedded = false,
   isSignedIn,
   persistenceScope,
-  signInReturnTo = '/account?section=library&tool=locations',
+  signInReturnTo = '/account?section=profile&utility=storage',
   accountId,
   primary = true,
   accountLabel = null,
@@ -119,7 +119,7 @@ function GoogleDriveAccountPanel({
 }) {
   const disconnectTarget = useMemo<GoogleDriveDisconnectTarget>(() => ({ accountId: accountId ?? null, primary }), [accountId, primary]);
   const router = useRouter();
-  const returnTo = useSafeCurrentReturnPath('/account?section=library&tool=locations');
+  const returnTo = useSafeCurrentReturnPath('/account?section=profile&utility=storage');
   const { toast } = useToast();
   const { activeSetName } = useProjectLibraryWorkspace();
   const [ready, setReady] = useState(false);

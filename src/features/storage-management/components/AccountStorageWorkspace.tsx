@@ -33,8 +33,6 @@ export interface LibraryStorageConnectionsToolProps {
   workspaceStorage: ReactNode;
   /** Older callers still pass connected artwork here; it now lives under Uploads in the Library. */
   connectedAssets?: ReactNode;
-  /** Older callers pass the Drive link panel; linking now lives in Profile > Connected accounts. */
-  googleDriveProjects?: ReactNode;
   localProjectFolder: ReactNode;
 }
 
@@ -67,7 +65,6 @@ function StorageToolDetail({ location, onClose }: { location: StorageToolLocatio
 export function LibraryStorageConnectionsTool({
   workspaceStorage,
   connectedAssets,
-  googleDriveProjects,
   localProjectFolder,
 }: LibraryStorageConnectionsToolProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -115,9 +112,9 @@ export function LibraryStorageConnectionsTool({
       status: 'Provider-owned', tone: 'neutral', value: 'Google Drive', icon: HardDrive,
       actionSources: [{ id: 'storage:google-drive-projects', label: 'Google Drive', source: 'google-drive', currentRevisionAvailable: true }],
       meta: [['Ownership', 'Your Google Drive'], ['Permission', 'Explicit per-file drive.file access']],
-      content: <><StorageLocationContents source="google-drive" />{googleDriveProjects ?? <p className="mt-4 text-sm text-[var(--cf-text-muted)]">Link, change or remove Google Drive in <Link className="underline" href="/account?section=profile&utility=storage">Profile &gt; Connected accounts</Link>.</p>}{connectedAssets ? <details className="mt-4"><summary className="cursor-pointer font-medium">Connected artwork and fonts</summary>{connectedAssets}</details> : <p className="mt-4 text-sm text-[var(--cf-text-muted)]">Connected artwork and fonts are under <Link className="underline" href="/account?section=library&scope=uploads">Uploads in the Library</Link>.</p>}</>,
+      content: <><StorageLocationContents source="google-drive" /><p className="mt-4 text-sm text-[var(--cf-text-muted)]">To link Google Drive, choose its Sets folder or back up your workspace, open <Link className="underline" href="/account?section=profile&utility=storage">Profile &gt; Connected accounts</Link>.</p>{connectedAssets ? <details className="mt-4"><summary className="cursor-pointer font-medium">Connected artwork and fonts</summary>{connectedAssets}</details> : <p className="mt-4 text-sm text-[var(--cf-text-muted)]">Connected artwork and fonts are under <Link className="underline" href="/account?section=library&scope=uploads">Uploads in the Library</Link>.</p>}</>,
     },
-  ], [connectedAssets, googleDriveProjects, localProjectFolder, workspaceStorage]);
+  ], [connectedAssets, localProjectFolder, workspaceStorage]);
 
   const selected = locations.find((location) => location.id === selectedId) ?? null;
   const closeDetail = () => {

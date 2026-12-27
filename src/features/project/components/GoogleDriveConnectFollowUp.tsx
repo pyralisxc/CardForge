@@ -115,13 +115,13 @@ export function GoogleDriveConnectFollowUp({ announceResult = true }: { announce
               setBusy('create');
               void createGoogleDriveProjectFolder(GOOGLE_DRIVE_ROOT_FOLDER_NAME, connection?.accountId ?? null)
                 .then(folderReady)
-                .catch((error: unknown) => { setBusy(null); toast({ title: 'Drive folder wasn’t made', description: error instanceof Error ? error.message : 'Try again from Locations.', variant: 'destructive' }); });
+                .catch((error: unknown) => { setBusy(null); toast({ title: 'Drive folder wasn’t made', description: error instanceof Error ? error.message : 'Try again from Profile → Connected accounts.', variant: 'destructive' }); });
             }}>{busy === 'create' ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}Make a “{GOOGLE_DRIVE_ROOT_FOLDER_NAME}” folder in My Drive</Button>
             <Button type="button" variant="outline" disabled={busy !== null} onClick={() => {
               setBusy('choose');
               void chooseGoogleDriveFolderForSets(connection?.accountId ?? null)
                 .then((chosen) => { if (chosen) folderReady(); else setBusy(null); })
-                .catch((error: unknown) => { setBusy(null); toast({ title: 'Drive folder wasn’t chosen', description: error instanceof Error ? error.message : 'Try again from Locations.', variant: 'destructive' }); });
+                .catch((error: unknown) => { setBusy(null); toast({ title: 'Drive folder wasn’t chosen', description: error instanceof Error ? error.message : 'Try again from Profile → Connected accounts.', variant: 'destructive' }); });
             }}>{busy === 'choose' ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}Choose a folder</Button>
             <Button type="button" variant="ghost" disabled={busy !== null} onClick={close}>Later</Button>
           </DialogFooter>

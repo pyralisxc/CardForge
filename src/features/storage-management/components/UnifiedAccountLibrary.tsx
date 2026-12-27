@@ -868,7 +868,7 @@ export function UnifiedAccountLibrary({ persistenceScope, experience, businessId
   };
   const toolCloseLabels: Record<LibraryToolId, string> = {
     'review-manage': 'Close Pipeline tool', 'pipeline-operations': 'Close Pipeline tool', 'revise-existing': 'Close Pipeline tool',
-    locations: 'Close locations and connections', contribute: 'Close contribution tool', 'edit-contribution': 'Close submission editor',
+    locations: 'Close locations', contribute: 'Close contribution tool', 'edit-contribution': 'Close submission editor',
     design: 'Close Design', 'card-edit': 'Close card editor',
   };
   return <>
@@ -1109,7 +1109,7 @@ export function UnifiedAccountLibrary({ persistenceScope, experience, businessId
         <StorageLocationsTool
           id="library-locations-title"
           eyebrow="Library tool"
-          closeLabel="Close locations and connections"
+          closeLabel="Close locations"
           onClose={() => runAction(actions[0]!)}
           closeControlRef={toolCloseControl}
           presentation={activeToolSession?.presentation}

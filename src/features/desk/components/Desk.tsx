@@ -897,7 +897,7 @@ function DeskContent({
         <AnimatePresence>{storageOpen ? <StorageLocationsTool
           id="desk-storage-title"
           eyebrow="Desk tool"
-          closeLabel="Close locations and connections"
+          closeLabel="Close locations"
           onClose={() => setStorageOpen(false)}
           manageHistory={false}
           persistenceScope={persistenceScope}
