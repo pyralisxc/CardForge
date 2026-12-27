@@ -27,9 +27,13 @@ for (const width of [320, 390]) {
     const reach = await rail.evaluate((element) => ({ scrollWidth: element.scrollWidth, clientWidth: element.clientWidth, pageOverflow: document.documentElement.scrollWidth - innerWidth }));
     for (const item of items) expect(item.right - railBox!.x).toBeLessThanOrEqual(reach.scrollWidth + 1);
     expect(reach.pageOverflow, 'the rail does not widen the page').toBeLessThanOrEqual(1);
-    const lastChip = rail.locator(':scope > *').last();
-    await lastChip.scrollIntoViewIfNeeded();
-    await expect(lastChip).toBeInViewport();
+    // Scrolled to its end, the last visible chip sits inside the rail.
+    const lastRight = await rail.evaluate((element) => {
+      element.scrollLeft = element.scrollWidth;
+      const visible = [...element.children].map((child) => child.getBoundingClientRect()).filter((rect) => rect.width > 0 && rect.height > 0);
+      return visible.at(-1)!.right - element.getBoundingClientRect().right;
+    });
+    expect(lastRight).toBeLessThanOrEqual(1);
 
     const storageRow = page.getByRole('button', { name: /Connected accounts/ });
     await storageRow.scrollIntoViewIfNeeded();
