@@ -35,6 +35,7 @@ export * from './appearanceNormalization';
 export * from './constants';
 export * from './templateFactory';
 export * from './templateIdentity';
+export * from './designGroups';
 export * from './templateValidation';
 export * from './fieldContracts';
 export * from './materializeFieldBindings';
