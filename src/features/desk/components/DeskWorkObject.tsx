@@ -111,6 +111,8 @@ export function DeskWorkObject(props: DeskWorkObjectProps) {
     if (action.id === 'library.send-pipeline' && setId) return props.onOpenPipeline(setId);
     if (action.id === 'library.duplicate') return props.onDuplicate(props.item);
     if (action.id === 'library.delete-copy' && setId) return props.onDelete(props.item);
+    // Runtime tools return focus to the tile's Actions button when they close.
+    document.getElementById(`set-info-${props.item.id}`)?.focus({ preventScroll: true });
     props.onRunWorkAction?.(props.item, action);
   };
 

@@ -144,7 +144,10 @@ export function useDeskController({
   const updateDeskView = deskViewPreferences.update;
   // One saved-views list with the Library; the Desk lists the views about your own work.
   const savedViews = useSavedViews(persistenceScope);
-  const deskSavedViews = useMemo(() => savedViews.views.filter((view) => view.scope === 'personal'), [savedViews.views]);
+  // Views limited to kinds the Desk never shows (like Templates) stay in the Library.
+  const deskSavedViews = useMemo(() => savedViews.views.filter((view) => (
+    view.scope === 'personal' && view.kinds.every((kind) => visibleWorkKinds.has(kind))
+  )), [savedViews.views]);
   const saveDeskView = useCallback((name: string, query?: string) => {
     const current = deskViewPreferences.preferences;
     return savedViews.save({

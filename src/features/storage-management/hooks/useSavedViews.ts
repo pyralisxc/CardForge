@@ -6,6 +6,7 @@ import { readProjectPreferenceSafely, updateProjectPreference } from '@/features
 import type { ProjectPersistenceScope } from '@/features/project/client/persistence-workspace';
 
 import {
+  cleanSavedViewName,
   mergeLegacySavedViews,
   readSavedViewsDocument,
   removeSavedView,
@@ -96,10 +97,15 @@ export function useSavedViews(scope: ProjectPersistenceScope, enabled = true) {
     }
   }, [key, ready, token]);
 
-  const save = useCallback((view: Omit<SavedView, 'id'>) => change((current) => upsertSavedView(current, {
-    ...view,
-    id: globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${view.name}`,
-  })), [change]);
+  const save = useCallback(async (view: Omit<SavedView, 'id'>) => {
+    const name = cleanSavedViewName(view.name);
+    if (!name) return false;
+    return change((current) => upsertSavedView(current, {
+      ...view,
+      name,
+      id: globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${name}`,
+    }));
+  }, [change]);
   const remove = useCallback((id: string) => change((current) => removeSavedView(current, id)), [change]);
   const rename = useCallback((id: string, name: string) => change((current) => renameSavedView(current, id, name)), [change]);
 

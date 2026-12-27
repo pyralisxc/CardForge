@@ -133,7 +133,9 @@ export const getAccountLibraryEnvironmentActions = (
       // Library index to have already resolved one. Keep the authored-work path
       // available when a provider row is otherwise readable.
       requiredPermission: openPermission(item),
-      availability: localSetId || references.localTemplateId ? availability : projectFileAvailability,
+      // The Desk always offered Open; in the Library, provider files wait for project files.
+      availability: place === 'desk' || localSetId || references.localTemplateId || references.campaignId || references.pipelineLineageId
+        ? availability : projectFileAvailability,
       commitment: references.driveFileId ? 'permission' : 'none',
       automation: openAutomation(item),
       result: opensTool ? 'tool-opened' : 'navigation',

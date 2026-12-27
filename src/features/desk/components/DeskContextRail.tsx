@@ -157,7 +157,7 @@ export function DeskContextRail(props: DeskContextRailProps) {
 
       <div className={styles.contextActions}>
         {props.depth === 'work' && props.workActions ? <DropdownMenu><DropdownMenuTrigger asChild><Button id={`set-info-${props.workId}`} type="button" size="icon" variant="ghost" aria-label={`Actions for ${props.setName ?? 'this work'}`}><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger><DropdownMenuContent align="end">
-          <SetActionMenuItems actions={props.workActions} Item={DropdownMenuItem} Separator={DropdownMenuSeparator} itemClassName={compactMenuItemClassName} onSelect={(action) => selectMenuAction(() => props.onWorkAction?.(action))()} />
+          <SetActionMenuItems actions={props.workActions} Item={DropdownMenuItem} Separator={DropdownMenuSeparator} itemClassName={compactMenuItemClassName} onSelect={(action) => selectMenuAction(() => { document.getElementById(`set-info-${props.workId}`)?.focus({ preventScroll: true }); props.onWorkAction?.(action); })()} />
         </DropdownMenuContent></DropdownMenu> : null}
         {props.depth === 'set' ? <>
           {props.renaming && props.localSet ? <SetRenameForm

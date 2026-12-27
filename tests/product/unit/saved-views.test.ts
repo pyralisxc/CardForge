@@ -42,3 +42,14 @@ describe('one saved-views list for the Desk and the Library', () => {
     expect(renameSavedView(views, 'c', 'Playtest')?.find((entry) => entry.id === 'c')?.name).toBe('Playtest');
   });
 });
+
+describe('saving a view from one place keeps a same-named view from the other place', () => {
+  it('names the new view for its place instead of replacing', () => {
+    const libraryView = view({ id: 'lib', name: 'Fantasy', kinds: ['template'], sort: 'name' });
+    const deskView = view({ id: 'desk', name: 'Fantasy', deskViews: ['my-work'] });
+    const after = upsertSavedView([libraryView], deskView);
+    expect(after.map((entry) => [entry.id, entry.name])).toEqual([['lib', 'Fantasy'], ['desk', 'Fantasy (Desk)']]);
+    // Saving it again on the Desk replaces the Desk's own copy, never the Library's.
+    expect(upsertSavedView(after, view({ id: 'desk2', name: 'fantasy', deskViews: ['my-work'] })).map((entry) => entry.id)).toEqual(['lib', 'desk2']);
+  });
+});

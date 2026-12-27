@@ -43,6 +43,7 @@ const SORTS: readonly SavedViewSort[] = ['recent', 'name', 'kind', 'updates'];
 const cleanText = (value: unknown, maximum: number): string | null => (
   typeof value === 'string' ? value.trim().replace(/\s+/gu, ' ').slice(0, maximum) || null : null
 );
+export const cleanSavedViewName = (value: unknown): string | null => cleanText(value, SAVED_VIEW_NAME_MAX);
 const strings = (value: unknown, maximum: number): string[] => Array.from(new Set(
   Array.isArray(value) ? value.map((entry) => cleanText(entry, maximum)).filter((entry): entry is string => Boolean(entry)) : [],
 ));
@@ -83,11 +84,20 @@ export const readSavedViewsDocument = (value: unknown): SavedViewsDocument | nul
 
 const sameName = (left: string, right: string) => left.toLocaleLowerCase() === right.toLocaleLowerCase();
 
-/** Adds a view, replacing one with the same name in the same scope. */
-export const upsertSavedView = (views: readonly SavedView[], view: SavedView): SavedView[] => [
-  ...views.filter((existing) => existing.scope !== view.scope || !sameName(existing.name, view.name)),
-  view,
-];
+const madeOnDesk = (view: SavedView) => Boolean(view.deskViews?.length);
+
+/**
+ * Adds a view. Saving again under the same name in the same scope, from the same place,
+ * replaces that view; a same-named view made in the other place is kept, and the new one
+ * is named for its place (" (Desk)" or " (Library)") so neither is lost.
+ */
+export const upsertSavedView = (views: readonly SavedView[], view: SavedView): SavedView[] => {
+  const clash = (candidate: SavedView, name: string) => candidate.scope === view.scope && sameName(candidate.name, name);
+  const kept = views.filter((existing) => !(clash(existing, view.name) && madeOnDesk(existing) === madeOnDesk(view)));
+  const otherPlace = kept.some((existing) => clash(existing, view.name));
+  const name = otherPlace ? `${view.name} (${madeOnDesk(view) ? 'Desk' : 'Library'})`.slice(0, SAVED_VIEW_NAME_MAX) : view.name;
+  return [...kept.filter((existing) => !(clash(existing, name) && madeOnDesk(existing) === madeOnDesk(view))), { ...view, name }];
+};
 
 export const removeSavedView = (views: readonly SavedView[], id: string): SavedView[] => views.filter((view) => view.id !== id);
 

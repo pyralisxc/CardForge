@@ -806,7 +806,7 @@ export function UnifiedAccountLibrary({ persistenceScope, experience, businessId
     </div>
     {hasLinkedDrive ? <section className="space-y-2 border-t pt-4" aria-label="Google Drive save">
       <p role="status" className="text-sm text-muted-foreground">{driveWorkingSession.state.message}</p>
-      {driveSaveStatus ? <div className="flex flex-wrap gap-2"><DriveSaveControls status={driveSaveStatus} density="panel" /></div> : null}
+      <div className="flex flex-wrap gap-2">{driveSaveStatus ? <DriveSaveControls status={driveSaveStatus} density="panel" /> : <Button type="button" variant="outline" disabled>Save to Google Drive</Button>}</div>
     </section> : null}
     {currentItem?.scope === 'personal' && currentItem.personal.references.localFolder && experience.capabilities.canUseProjectFiles ? <section className="pt-3" aria-label="Linked folder save"><LinkedFolderSave key={selectedLocalSet.id} setId={selectedLocalSet.id} onChanged={projection.refresh} /></section> : null}
     <SetTemplates key={`templates-${selectedLocalSet.id}`} presentation="contents" set={selectedLocalSet} cards={displayCards.filter((card) => (card.setId ?? cardSets[0]?.id) === selectedLocalSet.id)} templates={templates} onDesign={(id) => {

@@ -227,6 +227,18 @@ export const getWorkActions = (
     .map((action): ActionDescriptor => (action.id === 'library.delete-copy' && !canDelete
       ? { ...action, availability: { kind: 'disabled', reason: 'This Set cannot be deleted right now.' } }
       : action));
+  // The Desk has always offered Save & move on every tile; the Library offers it for Sets only.
+  if (!shared.some((action) => action.id === 'library.save-move')) {
+    const openIndex = shared.findIndex((action) => action.id === 'library.open' || action.id === 'library.continue');
+    const saveMove: ActionDescriptor = {
+      id: 'library.save-move', label: 'Save & move', ownerFeature: 'storage-management',
+      supportedObjectKinds: [item.kind], supportedSources: getAccountLibraryActionSources(item).map((source) => source.source),
+      revisionPolicy: 'none', requiredPermission: 'member', scope: 'object', hierarchy: 'supporting',
+      availability: canUseProjectFiles ? { kind: 'available' } : { kind: 'disabled', reason: 'Portable Set files are temporarily unavailable for this account.' },
+      commitment: 'none', automation: { kind: 'human-only', owner: 'cardforge' }, result: 'tool-opened',
+    };
+    shared.splice(openIndex + 1, 0, saveMove);
+  }
   if (!isOwner || !item.references.pipelineLineageId) return shared;
   const reviewManage: ActionDescriptor = {
     id: 'desk.review-manage', label: 'Review & manage', ownerFeature: 'pipeline',
